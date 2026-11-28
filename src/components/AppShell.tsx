@@ -6,7 +6,7 @@ import { LinkAdministracao } from "@/components/LinkAdministracao";
 import { Celebracao } from "@/components/Celebracao";
 import { useJornada } from "@/context/JornadaContext";
 import { nucleoAtualId, nucleoMap } from "@/data/nucleos";
-import marcaCaminhos from "@/assets/marca-horizontal-branco.png.asset.json";
+import marcaCaminhos from "@/assets/marca-horizontal-branco.png";
 
 export function AppShell({
   titulo,
@@ -39,7 +39,7 @@ export function AppShell({
         <div className={`mx-auto grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 ${jornadaResponsiva ? "gap-y-1 sm:gap-y-3" : "gap-y-3"} ${navegacao ? "xl:grid-cols-[auto_minmax(0,1fr)_auto]" : ""} ${ampla ? "max-w-7xl" : "max-w-3xl"}`}>
           <div className={`flex min-w-0 flex-col items-start sm:flex-row sm:items-center sm:gap-4 ${jornadaResponsiva ? "gap-0.5 sm:gap-4" : "gap-1.5"}`}>
             <div className={`${jornadaResponsiva ? "w-40 min-[375px]:w-[12.25rem]" : "w-[12.25rem]"} max-w-full shrink-0 sm:w-[14rem]`}>
-              <img src={marcaCaminhos.url} alt="Caminhos da Inovação" width={1069} height={176} className="block h-auto w-full object-contain" />
+              <img src={marcaCaminhos} alt="Caminhos da Inovação" width={1069} height={176} className="block h-auto w-full object-contain" />
             </div>
             <div className="min-w-0">
             <h1 className={`font-brand-condensed font-semibold ${jornadaResponsiva ? "text-base sm:text-xl text-balance leading-tight" : "text-xl truncate"}`}>
