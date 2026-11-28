@@ -1,0 +1,65 @@
+.public-header-access {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  width: max-content;
+  height: 32px;
+  padding: 0 18px;
+  gap: 10px;
+  border: 0;
+  border-radius: 999px;
+  background: #6b4fa0;
+  color: #fff;
+  font-family: "Public Sans", Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: none;
+  transition: background-color 160ms ease;
+}
+.public-header-access svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.public-header-access:hover {
+  background: #604790;
+  color: #fff;
+  text-decoration: none;
+}
+.public-header-access:focus-visible {
+  outline: 2px solid oklch(0.82 0.17 83);
+  outline-offset: 4px;
+  box-shadow: none;
+}
+.rota-shell header .rota-portal-link {
+  display: inline-flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  opacity: 0.9;
+  transition: opacity 160ms ease;
+}
+.rota-shell header .rota-portal-link:hover {
+  opacity: 1;
+}
+.rota-shell header .rota-portal-link:focus-visible {
+  outline: 2px solid oklch(0.82 0.17 83);
+  outline-offset: 4px;
+}
+@media (max-width: 1279px) {
+  .public-header-access {
+    height: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-header-access {
+    transition: none;
+  }
+}

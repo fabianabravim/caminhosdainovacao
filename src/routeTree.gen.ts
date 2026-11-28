@@ -17,6 +17,7 @@ import { Route as EntrarRouteImport } from './routes/entrar'
 import { Route as InteligenciaRouteImport } from './routes/inteligencia'
 import { Route as RankingRouteImport } from './routes/ranking'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as RotaDaInovacaoRouteImport } from './routes/rota-da-inovacao'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedCoordenacaoRouteImport } from './routes/_authenticated/coordenacao'
 import { Route as AuthenticatedJornadaRouteImport } from './routes/_authenticated/jornada'
@@ -63,6 +64,11 @@ const RankingRoute = RankingRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RotaDaInovacaoRoute = RotaDaInovacaoRouteImport.update({
+  id: '/rota-da-inovacao',
+  path: '/rota-da-inovacao',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
@@ -116,6 +122,7 @@ export interface FileRoutesByFullPath {
   '/inteligencia': typeof InteligenciaRoute
   '/ranking': typeof RankingRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/rota-da-inovacao': typeof RotaDaInovacaoRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/coordenacao': typeof AuthenticatedCoordenacaoRoute
   '/jornada': typeof AuthenticatedJornadaRoute
@@ -133,6 +140,7 @@ export interface FileRoutesByTo {
   '/inteligencia': typeof InteligenciaRoute
   '/ranking': typeof RankingRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/rota-da-inovacao': typeof RotaDaInovacaoRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/coordenacao': typeof AuthenticatedCoordenacaoRoute
   '/jornada': typeof AuthenticatedJornadaRoute
@@ -152,6 +160,7 @@ export interface FileRoutesById {
   '/inteligencia': typeof InteligenciaRoute
   '/ranking': typeof RankingRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/rota-da-inovacao': typeof RotaDaInovacaoRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/coordenacao': typeof AuthenticatedCoordenacaoRoute
   '/_authenticated/jornada': typeof AuthenticatedJornadaRoute
@@ -171,6 +180,7 @@ export interface FileRouteTypes {
     | '/inteligencia'
     | '/ranking'
     | '/reset-password'
+    | '/rota-da-inovacao'
     | '/admin'
     | '/coordenacao'
     | '/jornada'
@@ -188,6 +198,7 @@ export interface FileRouteTypes {
     | '/inteligencia'
     | '/ranking'
     | '/reset-password'
+    | '/rota-da-inovacao'
     | '/admin'
     | '/coordenacao'
     | '/jornada'
@@ -206,6 +217,7 @@ export interface FileRouteTypes {
     | '/inteligencia'
     | '/ranking'
     | '/reset-password'
+    | '/rota-da-inovacao'
     | '/_authenticated/admin'
     | '/_authenticated/coordenacao'
     | '/_authenticated/jornada'
@@ -225,6 +237,7 @@ export interface RootRouteChildren {
   InteligenciaRoute: typeof InteligenciaRoute
   RankingRoute: typeof RankingRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  RotaDaInovacaoRoute: typeof RotaDaInovacaoRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -283,6 +296,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rota-da-inovacao': {
+      id: '/rota-da-inovacao'
+      path: '/rota-da-inovacao'
+      fullPath: '/rota-da-inovacao'
+      preLoaderRoute: typeof RotaDaInovacaoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin': {
@@ -378,6 +398,7 @@ const rootRouteChildren: RootRouteChildren = {
   InteligenciaRoute: InteligenciaRoute,
   RankingRoute: RankingRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  RotaDaInovacaoRoute: RotaDaInovacaoRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
