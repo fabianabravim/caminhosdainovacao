@@ -272,7 +272,7 @@ function VisaoGeral({
 
 function Descobertas({ dados }: { dados: Dados | null }) {
   const aprovadas = useMemo(
-    () => (dados?.atividades ?? []).filter((a) => a.status === "aprovada"),
+    () => (dados?.atividades ?? []).filter((a) => a.status === "aprovada" && !a.demonstrativo),
     [dados],
   );
 

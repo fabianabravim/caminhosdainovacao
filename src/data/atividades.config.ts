@@ -42,6 +42,9 @@ export const tiposAtividade: TipoAtividadeConfig[] = [
     icone: "🔎",
     fontes: ["oportunidades_identificadas"],
   },
+  { id: "mapeamento_oportunidades", rotulo: "Mapeamento de Oportunidades", icone: "🔎", fontes: ["mapeamento_oportunidades"], somenteMissao: true },
+  { id: "mapeamento_lacunas", rotulo: "Mapeamento de Lacunas", icone: "🧩", fontes: ["lacunas_inovacao"], somenteMissao: true },
+  { id: "articulacoes_realizadas", rotulo: "Articulações Realizadas", icone: "🤝", fontes: ["articulacoes_realizadas"], somenteMissao: true },
   {
     id: "identificacao_vocacao",
     rotulo: "Identificação de vocação",
@@ -60,19 +63,35 @@ export const tiposAtividade: TipoAtividadeConfig[] = [
     icone: "🌉",
     fontes: ["colaboracoes_internucleos"],
   },
-  {
-    id: "relatorio",
-    rotulo: "Relatório / resultado de articulação",
-    icone: "📄",
-    fontes: ["resultados_articulacao"],
-  },
   { id: "outro", rotulo: "Outro", icone: "✳️", fontes: [] },
 ];
+
+/** Missões cujo vínculo técnico define o tipo interno; não oferecem classificação genérica ao usuário. */
+export const missoesComTipoAtividadeInterno = new Set([
+  "con-articulacao",
+  "con-conexao-atores",
+  "con-outro-nucleo",
+  "tra-mobilizar",
+]);
+
+const tipoRelatorioHistorico: TipoAtividadeConfig = {
+  id: "relatorio",
+  rotulo: "Relatório / resultado de articulação",
+  icone: "📄",
+  fontes: ["resultados_articulacao"],
+};
+
+// Mantém o tipo para o fluxo autorizado da Coordenação; a lista exibida é filtrada por perfil.
+tiposAtividade.push(tipoRelatorioHistorico);
 
 export const tipoAtividadeMap = tiposAtividade.reduce<Record<string, TipoAtividadeConfig>>(
   (acc, t) => ({ ...acc, [t.id]: t }),
   {},
 );
+
+export function tiposAtividadeParaPerfil(perfil: string) {
+  return tiposAtividade.filter((tipo) => !tipo.somenteMissao && (perfil !== "CONECTOR" || tipo.id !== "relatorio"));
+}
 
 /** Tipo de atividade sugerido para cada fonte de progresso das missões. */
 export function tipoAtividadePorFonte(fonte: FonteProgressoTerritorio) {

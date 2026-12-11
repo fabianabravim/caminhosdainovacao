@@ -5,12 +5,17 @@ import { BottomNav } from "@/components/BottomNav";
 import { LinkAdministracao } from "@/components/LinkAdministracao";
 import { Celebracao } from "@/components/Celebracao";
 import { useJornada } from "@/context/JornadaContext";
+import { useMeuNucleoOpcional } from "@/context/meuNucleoBase";
+import { niveis } from "@/data/jornada";
 import { nucleoAtualId, nucleoMap } from "@/data/nucleos";
+import { cn } from "@/lib/utils";
 import marcaCaminhos from "@/assets/marca-horizontal-branco.png";
 
 export function AppShell({
   titulo,
   subtitulo,
+  tituloClassName,
+  subtituloClassName,
   mostrarPontos = true,
   ampla = false,
   jornadaResponsiva = false,
@@ -19,6 +24,8 @@ export function AppShell({
 }: {
   titulo: string;
   subtitulo?: import("react").ReactNode;
+  tituloClassName?: string;
+  subtituloClassName?: string;
   /** Mostra o selo individual de pontos/nível (false na Jornada territorial). */
   mostrarPontos?: boolean;
   /** Permite experiências territoriais amplas sem alterar as demais telas. */
@@ -29,7 +36,12 @@ export function AppShell({
   navegacao?: ReactNode;
   children: ReactNode;
 }) {
-  const { pontos, nivelAtual } = useJornada();
+  const { pontos: pontosJornada, nivelAtual: nivelJornada } = useJornada();
+  const meuNucleo = useMeuNucleoOpcional();
+  const pontos = meuNucleo?.pontuacaoTotal ?? pontosJornada;
+  const nivelAtual = meuNucleo
+    ? [...niveis].reverse().find((nivel) => pontos >= nivel.pontosNecessarios) ?? niveis[0]!
+    : nivelJornada;
   const nucleo = nucleoMap[nucleoAtualId];
 
   return (
@@ -42,11 +54,11 @@ export function AppShell({
               <img src={marcaCaminhos} alt="Caminhos da Inovação" width={1069} height={176} className="block h-auto w-full object-contain" />
             </div>
             <div className="min-w-0">
-            <h1 className={`font-brand-condensed font-semibold ${jornadaResponsiva ? "text-base sm:text-xl text-balance leading-tight" : "text-xl truncate"}`}>
+            <h1 className={cn("font-brand-condensed font-semibold", jornadaResponsiva ? "text-base sm:text-xl text-balance leading-tight" : "text-xl truncate", tituloClassName)}>
               {titulo}
             </h1>
             {subtitulo ? (
-              <p className={`truncate text-primary-foreground/75 ${jornadaResponsiva ? "text-[0.625rem] sm:text-xs" : "text-xs"}`}>{subtitulo}</p>
+              <p className={cn("truncate text-primary-foreground/75", jornadaResponsiva ? "text-[0.625rem] sm:text-xs" : "text-xs", subtituloClassName)}>{subtitulo}</p>
             ) : null}
             </div>
           </div>

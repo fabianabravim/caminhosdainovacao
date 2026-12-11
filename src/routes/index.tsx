@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { SiteLayout } from "@/components/SiteLayout";
 import { HomeSections } from "@/components/home-institutional/HomeSections";
@@ -38,7 +38,7 @@ export const Route = createFileRoute("/")({
 function Home() {
   const navigate = useNavigate();
   const exploracaoRef = useRef<HTMLElement>(null);
-  const { popup, selecionado, alterarHover, selecionarNucleo, manterPopup, fechar } = useHeroMapInteraction();
+  const { popup, selecionado, alterarHover, fechar } = useHeroMapInteraction();
   const mapaRef = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(false);
   const [apresentacao, setApresentacao] = useState(false);
@@ -163,11 +163,8 @@ function Home() {
               <MapaVivo
                 conexoes={[]}
                 selecionado={selecionado}
-                onSelecionar={selecionarNucleo}
-                onHover={(id) => {
-                  if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) alterarHover(id);
-                }}
-                pontosTerritoriais
+                onSelecionar={explorarNucleo}
+                onHover={alterarHover}
                 labels
                 heroLabels
                 divisoesHero
@@ -182,9 +179,6 @@ function Home() {
               <NucleoTooltip
                 nucleoId={popup}
                 mapaRef={mapaRef}
-                onExplore={explorarNucleo}
-                onPointerEnter={() => manterPopup(popup)}
-                onPointerLeave={() => alterarHover(null)}
               />
             ) : null}
           </div>
@@ -219,17 +213,9 @@ function Stat({ valor, label }: { valor: string; label: string }) {
 function NucleoTooltip({
   nucleoId,
   mapaRef,
-  light = false,
-  onExplore,
-  onPointerEnter,
-  onPointerLeave,
 }: {
   nucleoId: string;
   mapaRef: RefObject<HTMLDivElement | null>;
-  light?: boolean;
-  onExplore?: (nucleoId: string) => void;
-  onPointerEnter?: () => void;
-  onPointerLeave?: () => void;
 }) {
   const nucleo = nucleoMap[nucleoId];
   const tooltipRef = useRef<HTMLDivElement>(null);
@@ -237,68 +223,44 @@ function NucleoTooltip({
 
   useLayoutEffect(() => {
     const atualizar = () => {
-      const frame = mapaRef.current, tooltip = tooltipRef.current;
+      const frame = mapaRef.current;
+      const tooltip = tooltipRef.current;
       const svg = frame?.querySelector<SVGSVGElement>(".home-hero-map");
       const matrix = svg?.getScreenCTM();
-      if (!frame || !tooltip || !svg || !matrix || !nucleo) return;
+      if (!frame || !tooltip || !matrix || !nucleo) return;
       const frameRect = frame.getBoundingClientRect();
       const heroRect = document.getElementById("inicio")?.getBoundingClientRect();
       const marker = new DOMPoint(nucleo.x, nucleo.y).matrixTransform(matrix);
-      const width = tooltip.offsetWidth, height = tooltip.offsetHeight, margem = 12, gap = 16;
-      const minX = margem, maxX = Math.max(minX, window.innerWidth - width - margem);
-      const minY = Math.max(margem, Math.min(80, window.innerHeight - height - margem), heroRect?.top ?? margem);
-      const maxY = Math.max(minY, Math.min(window.innerHeight - height - margem, (heroRect?.bottom ?? window.innerHeight) - height - margem));
-      const alvos = [...svg.querySelectorAll<SVGGraphicsElement>('.hero-map-label, g[role="button"] > circle:first-child')]
-        .map((element) => element.getBoundingClientRect());
-      const abaixo = { x: marker.x - width / 2, y: marker.y + gap };
-      const acima = { x: marker.x - width / 2, y: marker.y - height - gap };
-      const esquerda = { x: marker.x - width - gap, y: marker.y - height / 2 };
-      const direita = { x: marker.x + gap, y: marker.y - height / 2 };
-      const norte = nucleo.y < 320;
-      const opcoes = norte ? [abaixo, direita, esquerda, acima] : [acima, esquerda, direita, abaixo];
-      const candidatos = opcoes.map((opcao, ordem) => {
-        const x = Math.max(minX, Math.min(maxX, opcao.x));
-        const y = Math.max(minY, Math.min(maxY, opcao.y));
-        const sobreposicao = alvos.reduce((total, alvo) => total + Math.max(0, Math.min(x + width, alvo.right + 4) - Math.max(x, alvo.left - 4)) * Math.max(0, Math.min(y + height, alvo.bottom + 4) - Math.max(y, alvo.top - 4)), 0);
-        return { x, y, custo: sobreposicao * 10 + (Math.abs(x - opcao.x) + Math.abs(y - opcao.y)) * 8 + ordem * 20 };
-      });
-      const melhor = candidatos.reduce((a, b) => a.custo <= b.custo ? a : b);
-      setPosicao({ left: melhor.x - frameRect.left, top: melhor.y - frameRect.top });
+      const width = tooltip.offsetWidth;
+      const height = tooltip.offsetHeight;
+      const gap = 12;
+      const minX = Math.max(8, frameRect.left);
+      const maxX = Math.max(minX, Math.min(window.innerWidth - width - 8, frameRect.right - width));
+      const minY = Math.max(8, heroRect?.top ?? 8);
+      const maxY = Math.max(minY, Math.min(window.innerHeight - height - 8, heroRect?.bottom ? heroRect.bottom - height - 8 : window.innerHeight - height - 8));
+      const left = Math.max(minX, Math.min(maxX, marker.x + gap));
+      const top = Math.max(minY, Math.min(maxY, marker.y - height / 2));
+      setPosicao({ left: left - frameRect.left, top: top - frameRect.top });
     };
     atualizar();
     window.addEventListener("resize", atualizar);
     window.addEventListener("scroll", atualizar, true);
-    return () => { window.removeEventListener("resize", atualizar); window.removeEventListener("scroll", atualizar, true); };
+    return () => {
+      window.removeEventListener("resize", atualizar);
+      window.removeEventListener("scroll", atualizar, true);
+    };
   }, [mapaRef, nucleo]);
+
   if (!nucleo) return null;
   return (
     <div
       ref={tooltipRef}
+      role="tooltip"
       data-home-map-tooltip={nucleoId}
       style={{ left: posicao?.left ?? 0, top: posicao?.top ?? 0, visibility: posicao ? "visible" : "hidden" }}
-      className={`absolute z-20 w-[min(16rem,calc(100vw-1.5rem))] rounded-md border p-4 shadow-2xl backdrop-blur-xl ${light ? "border-primary/20 bg-[var(--paper)]/95 text-[color:var(--paper-foreground)]" : "border-primary-foreground/20 bg-[var(--brand-dark)]/92 text-primary-foreground"}`}
-      onMouseEnter={onPointerEnter}
-      onMouseLeave={onPointerLeave}
-      onFocus={onPointerEnter}
-      onBlur={onPointerLeave}
+      className="pointer-events-none absolute z-20 max-w-[min(12rem,calc(100vw-1rem))] rounded bg-[var(--brand-dark)]/95 px-2.5 py-1.5 text-xs font-semibold leading-snug text-primary-foreground shadow-lg"
     >
-      <p
-        className={`text-[0.58rem] font-semibold uppercase tracking-[0.18em] ${light ? "text-[color:var(--violet-mid)]" : "text-[color:var(--energy)]"}`}
-      >
-        Núcleo {nucleo.nome}
-      </p>
-      <p
-        className={`mt-2 text-xs leading-relaxed ${light ? "text-[color:var(--paper-muted)]" : "text-primary-foreground/70"}`}
-      >
-        {nucleo.destaque}
-      </p>
-      <button
-        type="button"
-        onClick={() => onExplore?.(nucleo.id)}
-        className={`mt-3 flex w-full items-center justify-between border-t pt-3 text-left text-[0.65rem] font-semibold uppercase tracking-[0.08em] ${light ? "border-primary/15 text-primary" : "border-primary-foreground/15 text-[color:var(--energy)]"}`}
-      >
-        Explorar território <ArrowRight className="h-4 w-4" />
-      </button>
+      {nucleo.nome}
     </div>
   );
 }

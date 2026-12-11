@@ -19,10 +19,12 @@ export interface ResultadoRegistro {
 
 export interface MeuNucleoState {
   perfil: PerfilConector;
+  abrangenciaGlobalTeste: boolean;
   participante: { nome: string; papel: string; iniciais: string };
   nucleoId: string;
   conectoresNucleo: Conector[];
   atividades: AtividadeRegistrada[];
+  atividadesCompartilhadas: AtividadeRegistrada[];
   registros: RegistroJornada[];
   missoes: MissaoTerritorialCalculada[];
   missoesPorDimensao: (d: DimensaoId) => MissaoTerritorialCalculada[];
@@ -40,7 +42,7 @@ export interface MeuNucleoState {
   indicadoresTerritoriais: (IndicadorConfig & { valor: number })[];
   indicadoresIndividuais: (IndicadorConfig & { valor: number })[];
   /** Registra a atividade e devolve o que ela poderá alimentar. */
-  registrarAtividade: (dados: DadosAtividade) => Promise<ResultadoRegistro>;
+  registrarAtividade: (dados: DadosAtividade, opcoes?: { rascunho?: boolean; id?: string | undefined }) => Promise<ResultadoRegistro>;
 }
 
 export const MeuNucleoContext = createContext<MeuNucleoState | null>(null);
@@ -49,4 +51,8 @@ export function useMeuNucleo() {
   const ctx = useContext(MeuNucleoContext);
   if (!ctx) throw new Error("useMeuNucleo precisa estar dentro de MeuNucleoProvider");
   return ctx;
+}
+
+export function useMeuNucleoOpcional() {
+  return useContext(MeuNucleoContext);
 }

@@ -62,9 +62,9 @@ function projetar([longitude, latitude]: Coordenada) {
   };
 }
 
-function anelParaPath(anel: Coordenada[]) {
+function anelParaPath(anel: Coordenada[], projecao = projetar) {
   return `${anel.map((coordenada, indice) => {
-    const { x, y } = projetar(coordenada);
+    const { x, y } = projecao(coordenada);
     return `${indice === 0 ? "M" : "L"}${x} ${y}`;
   }).join(" ")} Z`;
 }
@@ -101,12 +101,24 @@ export const municipiosES: MunicipioES[] = feicoes
     return {
       codigo: feicao.properties.codigo,
       nome: feicao.properties.nome,
-      path: aneis.map(anelParaPath).join(" "),
+      path: aneis.map((anel) => anelParaPath(anel)).join(" "),
       centro: { x: (xMin + xMax) / 2, y: (yMin + yMax) / 2 },
       limites: { x: xMin, y: yMin, largura: xMax - xMin, altura: yMax - yMin },
     };
   })
   .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+
+export function caminhosMunicipais(
+  projetarCoordenada: (longitude: number, latitude: number) => { x: number; y: number },
+) {
+  return feicoes.map(({ geometry, properties }) => ({
+    codigo: properties.codigo,
+    path: geometriaParaAneis(geometry)
+      .filter((anel) => anel.every(([longitude]) => longitude < -38.5))
+      .map((anel) => anelParaPath(anel, ([longitude, latitude]) => projetarCoordenada(longitude, latitude)))
+      .join(" "),
+  }));
+}
 
 export function normalizarBusca(valor: string) {
   return valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR");

@@ -388,3 +388,29 @@
   opacity: 0;
   animation: mapa-surge 1.6s ease-out 3.2s forwards;
 }
+
+@media print {
+  body.ouvir-print-mode * {
+    visibility: hidden !important;
+  }
+
+  body.ouvir-print-mode .ouvir-print-target,
+  body.ouvir-print-mode .ouvir-print-target * {
+    visibility: visible !important;
+  }
+
+  body.ouvir-print-mode .ouvir-print-target {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    border: 0 !important;
+    padding: 0 !important;
+    color: #111 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+
+  body.ouvir-print-mode .ouvir-no-print {
+    display: none !important;
+  }
+}

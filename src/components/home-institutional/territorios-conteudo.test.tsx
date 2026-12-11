@@ -4,7 +4,7 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { nucleos } from "./nucleos";
 import { TerritoriosSection } from "./TerritoriosSection";
@@ -330,15 +330,16 @@ function selectTab(name: string) {
 
 describe("Territórios modal and accessibility", () => {
   it("opens from map keyboard controls and synchronizes the index", async () => {
-    await renderTerritorios();
+    const { container } = await renderTerritorios();
+    await waitFor(() => expect(container.querySelectorAll("[data-area-nucleo]")).toHaveLength(14), { timeout: 15000 });
     for (const [name, key] of [
       ["Serra e Fundão", "Enter"],
       ["Caparaó", " "],
     ] as const) {
-      fireEvent.keyDown(screen.getByRole("button", { name: `Explorar núcleo ${name}` }), { key });
+      fireEvent.keyDown(screen.getByRole("button", { name: `Núcleo ${name}` }), { key });
       expect(screen.getByRole("dialog", { name })).toBeTruthy();
       closeModal();
-      expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
+      expect(screen.getByRole("button", { name: `Núcleo ${name}` }).getAttribute("aria-pressed")).toBe("true");
     }
   });
 
@@ -382,14 +383,15 @@ describe("Territórios modal and accessibility", () => {
     },
   );
 
-  it("opens the selected nucleus from a map label", async () => {
+  it("opens the selected nucleus from a territory polygon", async () => {
     const originalMatchMedia = window.matchMedia;
     vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
       ...originalMatchMedia(query),
       matches: true,
     }));
     const { container } = await renderTerritorios();
-    fireEvent.click(container.querySelector('[data-nucleo="serra"] .home-territory-label-target')!);
+    await waitFor(() => expect(container.querySelectorAll("[data-area-nucleo]")).toHaveLength(14), { timeout: 15000 });
+    fireEvent.click(container.querySelector('[data-area-nucleo="serra"]')!);
     expect(screen.getByRole("dialog", { name: "Serra e Fundão" })).toBeTruthy();
     expect(screen.getByText(nucleos.find(({ id }) => id === "serra")!.destaque!)).toBeTruthy();
   });

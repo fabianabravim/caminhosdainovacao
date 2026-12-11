@@ -1,15 +1,44 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+import { autorizacaoCorrespondeIdentidadeTeste, correspondeEmailConectorTeste, podeAdministrarUsuarios, validarNucleoUsuario } from "@/data/usuarioAutorizacao";
+import { contarConectoresPorNucleo } from "@/data/conectoresPorNucleo";
 
 const papelSchema = z.enum(["CONECTOR", "COORDENACAO", "ADMINISTRADOR"]);
-type Ctx = { supabase: { from: (t: "user_roles") => any }; userId: string };
+type Ctx = { supabase: SupabaseClient<Database>; userId: string };
 
 /** Confirma no servidor que quem chama é Administrador (lido da tabela de papéis, com RLS). */
 async function exigirAdministrador(context: Ctx) {
-  const { data, error } = await context.supabase.from("user_roles").select("role").eq("user_id", context.userId);
-  if (error || !(data ?? []).some((r: { role: string }) => r.role === "ADMINISTRADOR")) {
+  const [roles, perfil] = await Promise.all([
+    context.supabase.from("user_roles").select("role").eq("user_id", context.userId),
+    context.supabase.from("perfis").select("ativo").eq("user_id", context.userId).maybeSingle(),
+  ]);
+  if (roles.error || perfil.error || !podeAdministrarUsuarios(
+    (roles.data ?? []).map((r: { role: string }) => r.role), perfil.data?.ativo === true,
+  )) {
     throw new Error("Acesso restrito à Administração.");
+  }
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return supabaseAdmin;
+}
+
+async function consultarPermissaoDeRevisao(context: Ctx) {
+  const [papeis, perfil] = await Promise.all([
+    context.supabase.from("user_roles").select("role").eq("user_id", context.userId),
+    context.supabase.from("perfis").select("ativo").eq("user_id", context.userId).maybeSingle(),
+  ]);
+  if (papeis.error || perfil.error) throw new Error("Não foi possível verificar as permissões de revisão.");
+  const ativo = perfil.data?.ativo === true;
+  const coordenacao = ativo && (papeis.data ?? []).some(({ role }) => role === "COORDENACAO");
+  const administrador = ativo && (papeis.data ?? []).some(({ role }) => role === "ADMINISTRADOR");
+  return { podeRevisar: coordenacao || administrador, podeRevisarSuporte: coordenacao };
+}
+
+async function exigirCoordenacao(context: Ctx) {
+  if (!(await consultarPermissaoDeRevisao(context)).podeRevisar) {
+    throw new Error("Acesso restrito à Coordenação.");
   }
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   return supabaseAdmin;
@@ -22,18 +51,117 @@ export const souAdministrador = createServerFn({ method: "GET" })
     return { admin: (data ?? []).some((r) => r.role === "ADMINISTRADOR") };
   });
 
+export const souCoordenacaoOuAdministrador = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    return consultarPermissaoDeRevisao(context);
+  });
+
+export const listarMapeamentosPendentes = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = await exigirCoordenacao(context);
+    const { data: mapeamentos, error } = await admin
+      .from("mapeamentos_ambientes")
+      .select("id,conector_id,nucleo_id,nome,municipio,tipo,status,versao_atual,possivel_duplicado,possivel_duplicado_de,created_at,submitted_at,evidencias_ids,forma_realizacao,participantes_identificacao")
+      .eq("status", "em_validacao")
+      .order("submitted_at", { ascending: true });
+
+    if (error) throw new Error("Não foi possível carregar os mapeamentos para revisão.");
+    if (!mapeamentos?.length) return { mapeamentos: [] };
+
+    const ids = mapeamentos.map((item) => item.id);
+    const [respostas, revisoes] = await Promise.all([
+      admin
+        .from("respostas_mapeamento_ambiente")
+        .select("mapeamento_id,versao,respostas")
+        .in("mapeamento_id", ids),
+      admin
+        .from("revisoes_mapeamento_ambiente")
+        .select("mapeamento_id,decisao,comentario,created_at")
+        .in("mapeamento_id", ids)
+        .order("created_at", { ascending: false }),
+    ]);
+
+    if (respostas.error || revisoes.error) throw new Error("Não foi possível carregar as respostas e revisões dos mapeamentos.");
+
+    return {
+      mapeamentos: mapeamentos.map((item) => ({
+        ...item,
+        resposta: respostas.data?.find((r) => r.mapeamento_id === item.id && r.versao === item.versao_atual)?.respostas ?? {},
+        revisoes: revisoes.data?.filter((r) => r.mapeamento_id === item.id) ?? [],
+      })),
+    };
+  });
+
+/** Retorna somente totais agregados de autorizações ativas, sem expor registros pessoais. */
+export const contarConectoresAtivosPorNucleo = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = await exigirCoordenacao(context);
+    const { data, error } = await admin
+      .from("conectores_autorizados")
+      .select("nucleo_id,role,ativo")
+      .eq("role", "CONECTOR")
+      .eq("ativo", true)
+      .not("nucleo_id", "is", null);
+
+    if (error) throw new Error("Não foi possível carregar a contagem de Conectores.");
+    return contarConectoresPorNucleo(data ?? []);
+  });
+
+export const revisarMapeamentoAmbiente = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d) => z.object({
+    id: z.string().uuid(),
+    aprovar: z.boolean(),
+    comentario: z.string().trim().max(2000),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    const admin = await exigirCoordenacao(context);
+    if (!data.aprovar && !data.comentario) throw new Error("Informe os ajustes solicitados ao Conector.");
+    const { error } = await admin.rpc("revisar_mapeamento_ambiente", {
+      p_id: data.id,
+      p_revisor_id: context.userId,
+      p_aprovar: data.aprovar,
+      p_comentario: data.comentario,
+    });
+    if (error) throw new Error(error.message || "Não foi possível revisar o mapeamento.");
+    return { ok: true };
+  });
+
+export const revisarSuporte = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data) => z.object({
+    id: z.string().uuid(), versao: z.number().int().positive(), aprovar: z.boolean(), comentario: z.string().trim().max(2000),
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    // A RPC usa o usuário da sessão e verifica Coordenação ativa. Nenhuma chave privilegiada.
+    if (!data.aprovar && !data.comentario) throw Error("Informe os ajustes solicitados ao Conector.");
+    const { error } = await context.supabase.rpc("revisar_mapeamento_suporte", {
+      p_id: data.id, p_versao: data.versao, p_aprovar: data.aprovar, p_comentario: data.comentario,
+    });
+    if (error) throw Error(error.code === "PT409" ? "A versão ou a situação do cadastro já mudou. Atualize a fila."
+      : error.code === "PT403" ? "Seu perfil não pode revisar este cadastro." : "Não foi possível registrar a decisão.");
+    return { ok: true };
+  });
+
 export const listarUsuarios = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const admin = await exigirAdministrador(context);
-    const [aut, perfis, roles, nucleos] = await Promise.all([
-      admin.from("conectores_autorizados").select("id,nome,email,nucleo_id,role,ativo,demonstrativo,claimed_by,claimed_at,created_at").order("nome"),
+    const [autComEscopo, perfis, roles, nucleos] = await Promise.all([
+      (admin as any).from("conectores_autorizados").select("id,nome,email,nucleo_id,role,ativo,demonstrativo,claimed_by,claimed_at,created_at,global_test_scope").order("nome"),
       admin.from("perfis").select("user_id,nome,email,nucleo_id,ativo,created_at"),
       admin.from("user_roles").select("user_id,role"),
       admin.from("nucleos_territoriais").select("id,nome").order("nome"),
     ]);
+    const aut = autComEscopo.error && ["PGRST204", "PGRST205", "42703"].includes(autComEscopo.error.code ?? "")
+      ? await admin.from("conectores_autorizados").select("id,nome,email,nucleo_id,role,ativo,demonstrativo,claimed_by,claimed_at,created_at").order("nome")
+      : autComEscopo;
     if (aut.error || perfis.error || roles.error || nucleos.error) throw new Error("Não foi possível carregar os usuários.");
-    const usuarios = (aut.data ?? []).map((a) => {
+    type AutorizacaoUsuario = { id: string; nome: string; email: string; nucleo_id: string | null; role: string; ativo: boolean; demonstrativo: boolean; claimed_by: string | null; claimed_at: string | null; created_at: string; global_test_scope?: boolean };
+    const usuarios = ((aut.data ?? []) as AutorizacaoUsuario[]).map((a) => {
       const perfil = a.claimed_by ? perfis.data?.find((p) => p.user_id === a.claimed_by) : undefined;
       const role = a.claimed_by ? roles.data?.find((r) => r.user_id === a.claimed_by)?.role : undefined;
       return {
@@ -45,6 +173,7 @@ export const listarUsuarios = createServerFn({ method: "GET" })
         papel: role ?? a.role,
         ativo: a.ativo && (perfil ? perfil.ativo : true),
         demonstrativo: a.demonstrativo,
+        abrangenciaGlobalTeste: a.global_test_scope === true,
         acessoCriado: Boolean(a.claimed_by),
         criadoEm: a.created_at,
         souEu: a.claimed_by === context.userId,
@@ -61,34 +190,52 @@ export const salvarUsuario = createServerFn({ method: "POST" })
     email: z.string().trim().email().max(255).transform((e) => e.toLowerCase()),
     papel: papelSchema,
     nucleoId: z.string().max(60).nullable(),
+    abrangenciaGlobalTeste: z.boolean().optional().default(false),
   }).parse(d))
   .handler(async ({ data, context }) => {
     const admin = await exigirAdministrador(context);
+    const erroNucleo = validarNucleoUsuario(data.papel, data.nucleoId, data.abrangenciaGlobalTeste);
+    if (erroNucleo) throw new Error(erroNucleo);
     if (data.nucleoId) {
       const { data: n } = await admin.from("nucleos_territoriais").select("id").eq("id", data.nucleoId).maybeSingle();
       if (!n) throw new Error("Núcleo Territorial inválido.");
     }
     if (!data.id) {
-      const { data: existe } = await admin.from("conectores_autorizados").select("id").eq("email", data.email).maybeSingle();
+      const { data: existe, error: erroBusca } = await admin.from("conectores_autorizados")
+        .select("id").eq("email", data.email).maybeSingle();
+      if (erroBusca) throw new Error("Não foi possível verificar se o e-mail já está autorizado.");
       if (existe) throw new Error("Este e-mail já está cadastrado.");
-      const { error } = await admin.from("conectores_autorizados").insert({ nome: data.nome, email: data.email, role: data.papel, nucleo_id: data.nucleoId, demonstrativo: false, ativo: true });
-      if (error) throw new Error("Não foi possível autorizar o usuário.");
-      return { ok: true };
+    } else {
+      const { data: atual, error: erroAtual } = await admin.from("conectores_autorizados")
+        .select("id,email,role,ativo,claimed_by").eq("id", data.id).maybeSingle();
+      if (erroAtual) throw new Error("Não foi possível carregar o acesso selecionado.");
+      if (!atual) throw new Error("Usuário não encontrado.");
+      if (atual.claimed_by === context.userId && data.papel !== "ADMINISTRADOR") {
+        throw new Error("Você não pode alterar o seu próprio papel de Administrador.");
+      }
+      if (atual.claimed_by && data.email !== atual.email) throw new Error("O e-mail de um acesso já criado não pode ser alterado.");
     }
-    const { data: atual } = await admin.from("conectores_autorizados").select("id,email,role,claimed_by").eq("id", data.id).maybeSingle();
-    if (!atual) throw new Error("Usuário não encontrado.");
-    if (atual.claimed_by === context.userId && data.papel !== "ADMINISTRADOR") {
-      throw new Error("Você não pode alterar o seu próprio papel de Administrador.");
+    const { error } = await (admin as any).rpc("admin_salvar_usuario_autorizado", {
+      p_admin_id: context.userId,
+      p_autorizacao_id: data.id ?? null,
+      p_nome: data.nome,
+      p_email: data.email,
+      p_role: data.papel,
+      p_nucleo_id: data.nucleoId,
+      p_global_test_scope: data.abrangenciaGlobalTeste,
+    });
+    if (error?.code === "23505" || error?.code === "PT409") {
+      throw new Error(data.abrangenciaGlobalTeste
+        ? "A abrangência global já está habilitada para outra conta de teste."
+        : "Este e-mail já está cadastrado.");
     }
-    if (atual.claimed_by && data.email !== atual.email) throw new Error("O e-mail de um acesso já criado não pode ser alterado.");
-    const { error } = await admin.from("conectores_autorizados").update({ nome: data.nome, email: data.email, role: data.papel, nucleo_id: data.nucleoId }).eq("id", data.id);
-    if (error) throw new Error("Não foi possível salvar as alterações.");
-    if (atual.claimed_by) {
-      await admin.from("perfis").update({ nome: data.nome, nucleo_id: data.nucleoId }).eq("user_id", atual.claimed_by);
-      await admin.from("user_roles").delete().eq("user_id", atual.claimed_by);
-      const { error: rErr } = await admin.from("user_roles").insert({ user_id: atual.claimed_by, role: data.papel });
-      if (rErr) throw new Error("Não foi possível atualizar o papel.");
+    if (["PGRST202", "42883"].includes(error?.code ?? "")) {
+      throw new Error("O salvamento seguro exige a migration 20261208000200_criar_conector_global_autorizado.sql, após as migrations de abrangência e salvamento. Nenhuma alteração foi aplicada.");
     }
+    if (["PT400", "PT403", "PT404"].includes(error?.code ?? "")) {
+      throw new Error(error.message || "A configuração do usuário foi recusada. Nenhuma alteração foi aplicada.");
+    }
+    if (error) throw new Error("Não foi possível salvar as alterações. Nenhuma alteração foi aplicada.");
     return { ok: true };
   });
 
@@ -104,6 +251,113 @@ export const alterarStatusUsuario = createServerFn({ method: "POST" })
     if (atual.claimed_by) {
       await admin.from("perfis").update({ ativo: data.ativo }).eq("user_id", atual.claimed_by);
       await admin.auth.admin.updateUserById(atual.claimed_by, { ban_duration: data.ativo ? "none" : "876000h" });
+    }
+    return { ok: true };
+  });
+
+/** Exclusão definitiva permitida somente para a conta CONECTOR de teste.
+ * O preflight é somente leitura e qualquer erro de consulta cancela a operação.
+ */
+export const excluirUsuarioConectorTeste = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const admin = await exigirAdministrador(context);
+    const { data: autorizacao, error: erroAutorizacao } = await admin
+      .from("conectores_autorizados")
+      .select("id,email,claimed_by")
+      .eq("id", data.id)
+      .maybeSingle();
+
+    if (erroAutorizacao) throw new Error("Não foi possível verificar a autorização da conta. Nenhuma exclusão foi realizada.");
+    if (!autorizacao || !correspondeEmailConectorTeste(autorizacao.email)) {
+      throw new Error("A exclusão definitiva está disponível somente para o e-mail exato da conta CONECTOR de teste.");
+    }
+    if (autorizacao.claimed_by === context.userId) throw new Error("Não é permitido excluir a própria conta administrativa.");
+
+    const idVinculado = autorizacao.claimed_by;
+    let userId = idVinculado;
+    let emailAuth: string | null = null;
+    if (userId) {
+      const { data: conta, error } = await admin.auth.admin.getUserById(userId);
+      if (error) throw new Error("Não foi possível confirmar a identidade vinculada. Nenhuma exclusão foi realizada.");
+      if (!conta.user) throw new Error("A autorização aponta para uma identidade inexistente. Verifique o vínculo antes de excluir.");
+      emailAuth = conta.user.email ?? null;
+    }
+
+    // Recupera uma identidade ainda não reivindicada, sem aceitar IDs do navegador.
+    if (!idVinculado) {
+      let podeHaverMaisContas = false;
+      for (let page = 1; page <= 100 && !userId; page++) {
+        const { data: lista, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+        if (error) throw new Error("Não foi possível verificar a identidade de autenticação. Nenhuma exclusão foi realizada.");
+        const conta = lista.users.find((u) => correspondeEmailConectorTeste(u.email));
+        userId = conta?.id ?? null;
+        emailAuth = conta?.email ?? null;
+        podeHaverMaisContas = lista.users.length === 1000;
+        if (!podeHaverMaisContas) break;
+      }
+      if (!userId && podeHaverMaisContas) throw new Error("Não foi possível concluir a busca da identidade Auth. Nenhuma exclusão foi realizada.");
+    }
+    if (!userId || !autorizacaoCorrespondeIdentidadeTeste({
+      emailAutorizacao: autorizacao.email,
+      emailAuth,
+      claimedBy: idVinculado,
+      authUserId: userId,
+    })) {
+      throw new Error("A autorização e a identidade do Supabase Auth não correspondem à mesma conta. Nenhuma exclusão foi realizada.");
+    }
+
+    const bloqueios: string[] = [];
+    if (userId) {
+      const idUsuario = userId;
+      const consultas: Array<{ tabela: string; descricao: string; filtrar: (consulta: any) => any }> = [
+        { tabela: "atividades_conectores", descricao: "atividades registradas", filtrar: (q) => q.or(`conector_id.eq.${idUsuario},conector_participante_id.eq.${idUsuario}`) },
+        { tabela: "mapeamentos_ambientes", descricao: "cadastros de ambientes", filtrar: (q) => q.or(`conector_id.eq.${idUsuario},conector_participante_id.eq.${idUsuario}`) },
+        { tabela: "revisoes_mapeamento_ambiente", descricao: "revisões de ambientes", filtrar: (q) => q.eq("revisor_id", idUsuario) },
+        { tabela: "pontuacoes_missoes", descricao: "histórico de pontuação", filtrar: (q) => q.eq("user_id", idUsuario) },
+        { tabela: "evidencias_fotograficas", descricao: "evidências fotográficas", filtrar: (q) => q.eq("autor_id", idUsuario) },
+        { tabela: "mapeamentos_suportes", descricao: "cadastros de suporte", filtrar: (q) => q.or(`conector_id.eq.${idUsuario},conector_participante_id.eq.${idUsuario}`) },
+        { tabela: "revisoes_mapeamento_suporte", descricao: "revisões de suporte", filtrar: (q) => q.eq("revisor_id", idUsuario) },
+        { tabela: "entrevistas_ouvir", descricao: "entrevistas OUVIR", filtrar: (q) => q.eq("conector_id", idUsuario) },
+        { tabela: "avaliacoes_entrevista_ouvir", descricao: "avaliações OUVIR", filtrar: (q) => q.eq("avaliador_id", idUsuario) },
+      ];
+
+      for (const item of consultas) {
+        const consulta = (admin as any).from(item.tabela).select("id", { count: "exact", head: true });
+        const { count, error } = await item.filtrar(consulta);
+        if (error) {
+          console.error("[admin.excluirUsuarioConectorTeste] Falha no preflight", { tabela: item.tabela, codigo: error.code ?? "desconhecido" });
+          throw new Error("Não foi possível verificar todo o histórico da conta. A exclusão foi cancelada.");
+        }
+        if ((count ?? 0) > 0) bloqueios.push(`${item.descricao} (${count})`);
+      }
+    }
+
+    if (bloqueios.length) {
+      throw new Error(`A conta possui histórico que precisa ser preservado: ${bloqueios.join(", ")}. Nenhuma exclusão foi realizada.`);
+    }
+
+    // O Auth Admin API é a única etapa capaz de remover a identidade e liberar o e-mail.
+    // Ele também recusa a exclusão quando há referências FK privadas ou arquivos Storage próprios.
+    if (userId) {
+      const { error } = await admin.auth.admin.deleteUser(userId, false);
+      if (error) {
+        console.error("[admin.excluirUsuarioConectorTeste] Auth recusou exclusão", { codigo: error.code ?? "desconhecido" });
+        throw new Error("O Supabase não concluiu a exclusão da identidade. Pode haver uma referência, arquivo vinculado ou falha de serviço. Nenhum cadastro de identidade foi removido.");
+      }
+    }
+
+    // Limpa apenas os registros de identidade/autorização depois da remoção da conta Auth.
+    for (const tabela of ["user_roles", "perfis", "conectores_autorizados"] as const) {
+      const coluna = tabela === "conectores_autorizados" ? "id" : "user_id";
+      const valor = tabela === "conectores_autorizados" ? autorizacao.id : idVinculado ?? userId;
+      if (tabela !== "conectores_autorizados" && !valor) continue;
+      const { error } = await (admin as any).from(tabela).delete().eq(coluna, valor);
+      if (error) {
+        console.error("[admin.excluirUsuarioConectorTeste] Falha ao limpar autorização", { tabela, codigo: error.code ?? "desconhecido" });
+        throw new Error("A identidade Auth foi removida, mas a limpeza do cadastro administrativo falhou. Solicite a repetição da limpeza; o e-mail já pode estar liberado.");
+      }
     }
     return { ok: true };
   });

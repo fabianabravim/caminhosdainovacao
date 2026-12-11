@@ -1,4 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { useRef } from "react";
+import type { ComponentProps } from "react";
 import type { Ref } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { Check, Compass, MapPin, X } from "lucide-react";
@@ -31,6 +33,8 @@ function subscribeLayout(onChange: () => void) {
 export function TerritoriosSection({ sectionRef }: { sectionRef: Ref<HTMLElement> }) {
   const location = useLocation();
   const [selecionado, setSelecionado] = useState<string | null>(null);
+  const [territorioEmFoco, setTerritorioEmFoco] = useState<{ id: string; x: number; y: number } | null>(null);
+  const mapaRef = useRef<HTMLDivElement>(null);
   const [modalAberto, setModalAberto] = useState(false);
   const [abaAtiva, setAbaAtiva] = useState<"municipios" | "vocoes" | "potencialidades">(
     "municipios",
@@ -71,6 +75,16 @@ export function TerritoriosSection({ sectionRef }: { sectionRef: Ref<HTMLElement
     setModalAberto(true);
   };
   const fecharModal = () => setModalAberto(false);
+  const acompanharTerritorio: NonNullable<ComponentProps<typeof MapaVivo>["onHoverArea"]> = (area) => {
+    const mapa = mapaRef.current;
+    if (!area || !mapa) { setTerritorioEmFoco(null); return; }
+    const bounds = mapa.getBoundingClientRect();
+    setTerritorioEmFoco({
+      id: area.id,
+      x: Math.max(8, Math.min(bounds.width - 220, area.clientX - bounds.left + 12)),
+      y: Math.max(8, Math.min(bounds.height - 40, area.clientY - bounds.top - 16)),
+    });
+  };
   const fontes = [
     ...new Map(
       [
@@ -111,6 +125,7 @@ export function TerritoriosSection({ sectionRef }: { sectionRef: Ref<HTMLElement
         <div className="home-territory-explorer">
           <div className="home-territory-map-area">
             <div
+              ref={mapaRef}
               className="home-territory-map"
               style={{
                 aspectRatio: desktop
@@ -122,10 +137,20 @@ export function TerritoriosSection({ sectionRef }: { sectionRef: Ref<HTMLElement
                 conexoes={[]}
                 selecionado={selecionado}
                 onSelecionar={abrirModal}
+                onHoverArea={acompanharTerritorio}
                 destaque=""
                 territorios
-                labels={desktop}
+                labels
               />
+              {territorioEmFoco ? (
+                <div
+                  role="tooltip"
+                  className="pointer-events-none absolute z-20 max-w-[min(13rem,80%)] rounded-md bg-[#463868] px-3 py-1.5 text-xs font-semibold leading-snug text-white shadow-md"
+                  style={{ left: territorioEmFoco.x, top: territorioEmFoco.y }}
+                >
+                  {nucleoMap[territorioEmFoco.id]?.nome}
+                </div>
+              ) : null}
             </div>
             <p className="home-territory-source">Fonte cartográfica: GEOBASES / IDAF</p>
           </div>
@@ -144,7 +169,6 @@ export function TerritoriosSection({ sectionRef }: { sectionRef: Ref<HTMLElement
                     className="home-territory-index-button"
                     data-nucleo-indice={item.id}
                     aria-pressed={selecionado === item.id}
-                    aria-controls="home-territory-selection"
                     onClick={() => abrirModal(item.id)}
                   >
                     <Check

@@ -115,8 +115,17 @@ export function InstitutionalFooter({ homeAnchors = false }: { homeAnchors?: boo
             className="h-auto max-h-20 w-full max-w-48 object-contain"
           />
         </div>
-        <div className="grid gap-4 py-7 text-xs leading-6 text-primary-foreground/60">
+        <div className="flex flex-col gap-3 py-7 text-xs leading-6 text-primary-foreground/60 sm:flex-row sm:items-center sm:justify-between">
           <p>Instituto Jones dos Santos Neves · Governo do Estado do Espírito Santo</p>
+          <p className="flex flex-col gap-1 sm:items-end">
+            <span>Contato: Instituto Jones dos Santos Neves (IJSN)</span>
+            <a
+              href="tel:+552736361633"
+              className="w-fit text-primary-foreground/80 underline decoration-primary-foreground/30 underline-offset-4 transition hover:text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            >
+              (27) 3636-1633
+            </a>
+          </p>
         </div>
       </div>
     </footer>

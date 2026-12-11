@@ -2,22 +2,24 @@ import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent } from "react";
-import { KeyRound, Pencil, Plus, Power, Search, ShieldCheck } from "lucide-react";
+import { KeyRound, Pencil, Plus, Power, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { alterarStatusUsuario, definirSenhaCoordenacao, enviarRedefinicaoSenha, listarUsuarios, salvarUsuario, souAdministrador } from "@/lib/admin.functions";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { alterarStatusUsuario, definirSenhaCoordenacao, enviarRedefinicaoSenha, excluirUsuarioConectorTeste, listarUsuarios, salvarUsuario, souAdministrador } from "@/lib/admin.functions";
+import { validarNucleoUsuario } from "@/data/usuarioAutorizacao";
 
 const EMAIL_COORDENACAO = "projeto.caminhosdainovacao@gmail.com";
 const EMAIL_CONECTOR_TESTE = "conector.caminhosdainovacao@gmail.com";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({ meta: [
-    { title: "Administração de usuários — Caminhos da Inovação" },
+    { title: "Administração de usuários ? Caminhos da Inovação" },
     { name: "description", content: "Gestão de acessos, papéis e Núcleos Territoriais dos usuários da plataforma." },
-    { property: "og:title", content: "Administração de usuários — Caminhos da Inovação" },
+    { property: "og:title", content: "Administração de usuários ? Caminhos da Inovação" },
     { property: "og:description", content: "Área restrita para gestão de usuários da Jornada da Inovação Capixaba." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
@@ -33,7 +35,7 @@ const selectCls = "h-10 w-full rounded-md border border-input bg-background px-3
 function AdminPage() {
   const checar = useServerFn(souAdministrador);
   const acesso = useQuery({ queryKey: ["admin", "acesso"], queryFn: () => checar() });
-  if (acesso.isLoading) return <AppShell titulo="Administração" mostrarPontos={false} ampla><p className="py-16 text-center text-sm text-muted-foreground">Verificando permissões…</p></AppShell>;
+  if (acesso.isLoading) return <AppShell titulo="Administração" mostrarPontos={false} ampla><p className="py-16 text-center text-sm text-muted-foreground">Verificando permissões?</p></AppShell>;
   if (!acesso.data?.admin) return <Navigate to="/jornada" replace />;
   return <AdminConteudo />;
 }
@@ -44,7 +46,10 @@ function AdminConteudo() {
   const alterarStatus = useServerFn(alterarStatusUsuario);
   const redefinir = useServerFn(enviarRedefinicaoSenha);
   const definirSenha = useServerFn(definirSenhaCoordenacao);
+  const excluir = useServerFn(excluirUsuarioConectorTeste);
   const [senhaCoord, setSenhaCoord] = useState<Usuario | null>(null);
+  const [excluindo, setExcluindo] = useState<Usuario | null>(null);
+  const [exclusaoEmCurso, setExclusaoEmCurso] = useState(false);
   const qc = useQueryClient();
   const { data, isLoading, error } = useQuery({ queryKey: ["admin", "usuarios"], queryFn: () => listar() });
   const [busca, setBusca] = useState("");
@@ -90,6 +95,9 @@ function AdminConteudo() {
             <Button className="rounded-full bg-energy text-brand-dark hover:bg-energy/90" onClick={() => setEditando("novo")}><Plus /> Autorizar usuário</Button>
           </div>
         </section>
+        <Link to="/admin-mapeamentos" className="panel tap flex min-h-11 items-center justify-between rounded-lg px-4 py-3 text-sm font-medium">
+          Revisar mapeamentos de ambientes <span aria-hidden>â†’</span>
+        </Link>
 
         {aviso ? <p role="status" className={`rounded-md border px-4 py-3 text-sm ${aviso.tipo === "ok" ? "border-primary/30 bg-primary/5" : "border-destructive/40 bg-destructive/5 text-destructive"}`}>{aviso.texto}</p> : null}
 
@@ -102,7 +110,7 @@ function AdminConteudo() {
           </div>
         </section>
 
-        {isLoading ? <p className="py-8 text-center text-sm text-muted-foreground">Carregando usuários…</p> : error ? <p className="text-sm text-destructive">{(error as Error).message}</p> : (
+        {isLoading ? <p className="py-8 text-center text-sm text-muted-foreground">Carregando usuários?</p> : error ? <p className="text-sm text-destructive">{(error as Error).message}</p> : (
           <section className="panel overflow-hidden rounded-lg">
             <div className="border-b border-border px-4 py-3 text-sm text-muted-foreground">{filtrados.length} usuário(s)</div>
             <ul className="divide-y divide-border/60">
@@ -114,10 +122,14 @@ function AdminConteudo() {
                   <div className="text-xs"><p className={u.ativo ? "font-semibold text-primary" : "font-semibold text-destructive"}>{u.ativo ? "Ativo" : "Inativo"}</p><p className="text-muted-foreground">{u.acessoCriado ? "Senha criada" : "Aguardando 1º acesso"} · {new Date(u.criadoEm).toLocaleDateString("pt-BR")}</p></div>
                   <div className="flex flex-wrap gap-1.5">
                     <Button size="sm" variant="outline" onClick={() => setEditando(u)}><Pencil /> Editar</Button>
+                    {u.papel === "CONECTOR" && !u.souEu ? <Button size="sm" variant={u.abrangenciaGlobalTeste ? "default" : "outline"} onClick={() => setEditando(u)}>{u.abrangenciaGlobalTeste ? "Editar escopo global" : "Configurar teste global"}</Button> : null}
                     {(u.email === EMAIL_COORDENACAO && u.papel === "COORDENACAO") || (u.email === EMAIL_CONECTOR_TESTE && u.papel === "CONECTOR")
                       ? <Button size="sm" onClick={() => setSenhaCoord(u)}><KeyRound /> {u.acessoCriado ? "Redefinir senha" : u.email === EMAIL_COORDENACAO ? "Definir senha da Coordenação" : "Definir senha"}</Button>
                       : <Button size="sm" variant="outline" onClick={() => onRedefinir(u)} title="Primeiro acesso / redefinir senha"><KeyRound /> Senha</Button>}
                     {!u.souEu ? <Button size="sm" variant="outline" onClick={() => executar(() => alterarStatus({ data: { id: u.id, ativo: !u.ativo } }), u.ativo ? "Acesso desativado." : "Acesso reativado.")}><Power /> {u.ativo ? "Desativar" : "Ativar"}</Button> : null}
+                    {u.email.trim().toLowerCase() === EMAIL_CONECTOR_TESTE && !u.souEu
+                      ? <Button size="sm" variant="destructive" onClick={() => { setAviso(null); setExcluindo(u); }}><Trash2 /> Excluir definitivamente</Button>
+                      : null}
                   </div>
                 </li>
               ))}
@@ -136,9 +148,38 @@ function AdminConteudo() {
 
       <Dialog open={senhaCoord !== null} onOpenChange={(o) => !o && setSenhaCoord(null)}>
         <DialogContent>
-          {senhaCoord ? <FormSenhaCoordenacao titulo={`${senhaCoord.acessoCriado ? "Redefinir" : "Definir"} senha — ${senhaCoord.nome}`} email={senhaCoord.email} onCancelar={() => setSenhaCoord(null)} onSalvar={async (senha) => { const ok = await executar(() => definirSenha({ data: { id: senhaCoord.id, senha } }), `Senha definida. ${senhaCoord.email} já pode entrar.`); if (ok) setSenhaCoord(null); }} /> : null}
+          {senhaCoord ? <FormSenhaCoordenacao titulo={`${senhaCoord.acessoCriado ? "Redefinir" : "Definir"} senha ? ${senhaCoord.nome}`} email={senhaCoord.email} onCancelar={() => setSenhaCoord(null)} onSalvar={async (senha) => { const ok = await executar(() => definirSenha({ data: { id: senhaCoord.id, senha } }), `Senha definida. ${senhaCoord.email} já pode entrar.`); if (ok) setSenhaCoord(null); }} /> : null}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={excluindo !== null} onOpenChange={(o) => !o && setExcluindo(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir definitivamente a conta de teste?</AlertDialogTitle>
+            <AlertDialogDescription>
+              A identidade de autenticação e a autorização de {excluindo?.email} serão removidas para liberar esse e-mail para um novo cadastro. A exclusão será cancelada se houver histórico ou arquivos vinculados. Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async (event) => {
+                event.preventDefault();
+                if (!excluindo || exclusaoEmCurso) return;
+                setExclusaoEmCurso(true);
+                try {
+                  const ok = await executar(() => excluir({ data: { id: excluindo.id } }), "Conta de teste excluída. O e-mail está disponível para novo cadastro.");
+                  if (ok) setExcluindo(null);
+                } finally {
+                  setExclusaoEmCurso(false);
+                }
+              }}
+              disabled={exclusaoEmCurso}
+            >{exclusaoEmCurso ? "Excluindo…" : "Excluir conta"}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppShell>
   );
 }
@@ -158,37 +199,49 @@ function FormSenhaCoordenacao({ titulo, email, onSalvar, onCancelar }: { titulo:
   }
   return (
     <form onSubmit={submit} className="space-y-4" autoComplete="off">
-      <DialogHeader><DialogTitle>{titulo}</DialogTitle><DialogDescription>{email} — conta de teste/institucional. A senha vai direto para o sistema de autenticação e não é guardada nem exibida pela plataforma. A senha anterior deixa de funcionar.</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>{titulo}</DialogTitle><DialogDescription>{email} ? conta de teste/institucional. A senha vai direto para o sistema de autenticação e não é guardada nem exibida pela plataforma. A senha anterior deixa de funcionar.</DialogDescription></DialogHeader>
       <div className="space-y-1.5"><Label htmlFor="nova-senha">Nova senha</Label><Input id="nova-senha" type="password" autoComplete="new-password" required minLength={10} value={senha} onChange={(e) => setSenha(e.target.value)} /></div>
       <div className="space-y-1.5"><Label htmlFor="conf-senha">Confirmar nova senha</Label><Input id="conf-senha" type="password" autoComplete="new-password" required minLength={10} value={conf} onChange={(e) => setConf(e.target.value)} /></div>
       {erro ? <p className="text-xs text-destructive">{erro}</p> : null}
       <div className="flex gap-2">
         <Button type="button" variant="outline" className="flex-1 rounded-full" onClick={onCancelar}>Cancelar</Button>
-        <Button type="submit" className="flex-1 rounded-full" disabled={enviando}>{enviando ? "Salvando…" : "Salvar senha"}</Button>
+        <Button type="submit" className="flex-1 rounded-full" disabled={enviando}>{enviando ? "Salvando?" : "Salvar senha"}</Button>
       </div>
     </form>
   );
 }
 
-function FormUsuario({ usuario, nucleos, onSalvar }: { usuario: Usuario | null; nucleos: { id: string; nome: string }[]; onSalvar: (v: { id?: string; nome: string; email: string; papel: Papel; nucleoId: string | null }) => Promise<void> }) {
+export function FormUsuario({ usuario, nucleos, onSalvar }: { usuario: Usuario | null; nucleos: { id: string; nome: string }[]; onSalvar: (v: { id?: string; nome: string; email: string; papel: Papel; nucleoId: string | null; abrangenciaGlobalTeste: boolean }) => Promise<void> }) {
   const [nome, setNome] = useState(usuario?.nome ?? "");
   const [email, setEmail] = useState(usuario?.email ?? "");
   const [papel, setPapel] = useState<Papel>((usuario?.papel as Papel) ?? "CONECTOR");
   const [nucleoId, setNucleoId] = useState(usuario?.nucleoId ?? "");
+  const [abrangenciaGlobalTeste, setAbrangenciaGlobalTeste] = useState(usuario?.abrangenciaGlobalTeste ?? false);
+  const [erroFormulario, setErroFormulario] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   async function submit(e: FormEvent) {
-    e.preventDefault(); setEnviando(true);
-    await onSalvar({ ...(usuario ? { id: usuario.id } : {}), nome, email, papel, nucleoId: nucleoId || null });
-    setEnviando(false);
+    e.preventDefault();
+    const globalTeste = papel === "CONECTOR" && abrangenciaGlobalTeste;
+    const erroNucleo = validarNucleoUsuario(papel, nucleoId || null, globalTeste);
+    if (erroNucleo) return setErroFormulario(erroNucleo);
+    setErroFormulario(null);
+    setEnviando(true);
+    try {
+      await onSalvar({ ...(usuario ? { id: usuario.id } : {}), nome, email, papel, nucleoId: nucleoId || null, abrangenciaGlobalTeste: globalTeste });
+    } finally {
+      setEnviando(false);
+    }
   }
   return (
     <form onSubmit={submit} className="space-y-4">
-      <DialogHeader><DialogTitle>{usuario ? "Editar usuário" : "Autorizar novo usuário"}</DialogTitle><DialogDescription>Nenhuma senha é definida aqui — a pessoa cria a própria senha no Primeiro acesso.</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>{usuario ? "Editar usuário" : "Autorizar novo usuário"}</DialogTitle></DialogHeader>
       <div className="space-y-1.5"><Label htmlFor="nome">Nome completo</Label><Input id="nome" required minLength={2} value={nome} onChange={(e) => setNome(e.target.value)} /></div>
       <div className="space-y-1.5"><Label htmlFor="email">E-mail</Label><Input id="email" type="email" required disabled={usuario?.acessoCriado} value={email} onChange={(e) => setEmail(e.target.value)} /></div>
-      <div className="space-y-1.5"><Label htmlFor="papel">Papel</Label><select id="papel" className={selectCls} disabled={usuario?.souEu} value={papel} onChange={(e) => setPapel(e.target.value as Papel)}>{Object.entries(papeis).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>{usuario?.souEu ? <p className="text-xs text-muted-foreground">Você não pode alterar o seu próprio papel.</p> : null}</div>
-      <div className="space-y-1.5"><Label htmlFor="nucleo">Núcleo Territorial</Label><select id="nucleo" className={selectCls} required={papel === "CONECTOR"} value={nucleoId} onChange={(e) => setNucleoId(e.target.value)}><option value="">Sem Núcleo</option>{nucleos.map((n) => <option key={n.id} value={n.id}>{n.nome}</option>)}</select></div>
-      <Button type="submit" className="w-full rounded-full" disabled={enviando}>{enviando ? "Salvando…" : "Salvar"}</Button>
+      <div className="space-y-1.5"><Label htmlFor="papel">Papel</Label><select id="papel" className={selectCls} disabled={usuario?.souEu} value={papel} onChange={(e) => { const novo = e.target.value as Papel; setPapel(novo); if (novo !== "CONECTOR") setAbrangenciaGlobalTeste(false); }}>{Object.entries(papeis).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>{usuario?.souEu ? <p className="text-xs text-muted-foreground">Você não pode alterar o seu próprio papel.</p> : null}</div>
+      {papel === "CONECTOR" && !usuario?.souEu ? <label className="flex items-start gap-2 rounded-md border border-primary/20 bg-primary/5 p-3 text-sm"><input type="checkbox" checked={abrangenciaGlobalTeste} onChange={(e) => { setAbrangenciaGlobalTeste(e.target.checked); if (e.target.checked) setNucleoId(""); }} /><span><span className="font-medium">Conector de teste com abrangência global</span><span className="mt-1 block text-xs text-muted-foreground">{abrangenciaGlobalTeste ? "Esta autorização ficará sem Núcleo fixo e poderá selecionar Núcleos ao cadastrar ambientes." : "Sem marcar esta opção, Conectores precisam de um Núcleo Territorial."}</span></span></label> : null}
+      <div className="space-y-1.5"><Label htmlFor="nucleo">Núcleo Territorial</Label><select id="nucleo" className={selectCls} disabled={papel === "CONECTOR" && abrangenciaGlobalTeste} required={papel === "CONECTOR" && !abrangenciaGlobalTeste} value={nucleoId} onChange={(e) => setNucleoId(e.target.value)}><option value="">{abrangenciaGlobalTeste ? "Sem Núcleo fixo (abrangência global)" : "Sem Núcleo"}</option>{nucleos.map((n) => <option key={n.id} value={n.id}>{n.nome}</option>)}</select></div>
+      {erroFormulario ? <p role="alert" className="text-sm text-destructive">{erroFormulario}</p> : null}
+      <Button type="submit" className="w-full rounded-full" disabled={enviando}>{enviando ? "Salvando?" : "Salvar"}</Button>
     </form>
   );
 }

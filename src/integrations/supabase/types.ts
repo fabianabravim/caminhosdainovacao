@@ -16,15 +16,21 @@ export type Database = {
     Tables: {
       atividades_conectores: {
         Row: {
+          forma_realizacao: Database["public"]["Enums"]["forma_realizacao_atividade"] | null
+          conector_participante_id: string | null
+          participantes_identificacao: Json | null
           atores: string
           conector_id: string
           created_at: string
           data: string
           demonstrativo: boolean
+          dados_especificos: Json
           descricao: string
           evidencia_documento: string | null
           evidencia_foto: string | null
           evidencia_link: string | null
+          evidencias_ids: string[] | null
+          origem_dados_secundarios: boolean
           fonte_contribuicao: string | null
           id: string
           local: string
@@ -41,15 +47,21 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          forma_realizacao?: Database["public"]["Enums"]["forma_realizacao_atividade"] | null
+          conector_participante_id?: string | null
+          participantes_identificacao?: Json | null
           atores?: string
           conector_id: string
           created_at?: string
           data: string
           demonstrativo?: boolean
+          dados_especificos?: Json
           descricao: string
           evidencia_documento?: string | null
           evidencia_foto?: string | null
           evidencia_link?: string | null
+          evidencias_ids?: string[] | null
+          origem_dados_secundarios?: boolean
           fonte_contribuicao?: string | null
           id?: string
           local?: string
@@ -66,15 +78,21 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          forma_realizacao?: Database["public"]["Enums"]["forma_realizacao_atividade"] | null
+          conector_participante_id?: string | null
+          participantes_identificacao?: Json | null
           atores?: string
           conector_id?: string
           created_at?: string
           data?: string
           demonstrativo?: boolean
+          dados_especificos?: Json
           descricao?: string
           evidencia_documento?: string | null
           evidencia_foto?: string | null
           evidencia_link?: string | null
+          evidencias_ids?: string[] | null
+          origem_dados_secundarios?: boolean
           fonte_contribuicao?: string | null
           id?: string
           local?: string
@@ -236,15 +254,308 @@ export type Database = {
         }
         Relationships: []
       }
+      evidencias_fotograficas: {
+        Row: {
+          id: string
+          autor_id: string
+          caminho: string
+          fonte: string
+          pronta: boolean
+          atividade_id: string | null
+          mapeamento_id: string | null
+          criada_em: string
+        }
+        Insert: {
+          id?: string
+          autor_id: string
+          fonte?: string
+          pronta?: boolean
+          atividade_id?: string | null
+          mapeamento_id?: string | null
+          criada_em?: string
+        }
+        Update: {
+          pronta?: boolean
+        }
+        Relationships: []
+      }
+      mapeamentos_suportes: {
+        Row: {
+          id: string; conector_id: string; nucleo_id: string; conector_participante_id: string | null
+          forma_realizacao: Database["public"]["Enums"]["forma_realizacao_atividade"]
+          participantes_identificacao: Json; municipio: string | null; ano_referencia: number | null
+          tipo: Database["public"]["Enums"]["tipo_suporte_mapeado"] | null
+          status: "rascunho" | "em_validacao" | "ajustes_solicitados" | "aprovado"
+          versao_atual: number; chave_cadastro: string; assinatura_envio: string | null; evidencias_ids: string[]
+          criado_em: string; atualizado_em: string; enviado_em: string | null
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      respostas_mapeamento_suporte: {
+        Row: { suporte_id: string; versao: number; versao_catalogo: number; respostas: Json; criada_em: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      revisoes_mapeamento_suporte: {
+        Row: { suporte_id: string; versao: number; revisor_id: string; decisao: string; comentario: string; criada_em: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      mapeamentos_ambientes: {
+        Row: {
+          forma_realizacao: Database["public"]["Enums"]["forma_realizacao_atividade"] | null
+          conector_participante_id: string | null
+          participantes_identificacao: Json | null
+          approved_at: string | null
+          evidencias_ids: string[] | null
+          conector_id: string
+          created_at: string
+          id: string
+          municipio: string | null
+          nome: string | null
+          nucleo_id: string
+          possivel_duplicado: boolean
+          possivel_duplicado_de: string | null
+          status: string
+          submitted_at: string | null
+          tipo: Database["public"]["Enums"]["tipo_ambiente_mapeado"] | null
+          updated_at: string
+          versao_atual: number
+        }
+        Insert: {
+          forma_realizacao?: Database["public"]["Enums"]["forma_realizacao_atividade"] | null
+          conector_participante_id?: string | null
+          participantes_identificacao?: Json | null
+          approved_at?: string | null
+          evidencias_ids?: string[] | null
+          conector_id: string
+          created_at?: string
+          id?: string
+          municipio?: string | null
+          nome?: string | null
+          nucleo_id: string
+          possivel_duplicado?: boolean
+          possivel_duplicado_de?: string | null
+          status?: string
+          submitted_at?: string | null
+          tipo?: Database["public"]["Enums"]["tipo_ambiente_mapeado"] | null
+          updated_at?: string
+          versao_atual?: number
+        }
+        Update: {
+          forma_realizacao?: Database["public"]["Enums"]["forma_realizacao_atividade"] | null
+          conector_participante_id?: string | null
+          participantes_identificacao?: Json | null
+          approved_at?: string | null
+          evidencias_ids?: string[] | null
+          conector_id?: string
+          created_at?: string
+          id?: string
+          municipio?: string | null
+          nome?: string | null
+          nucleo_id?: string
+          possivel_duplicado?: boolean
+          possivel_duplicado_de?: string | null
+          status?: string
+          submitted_at?: string | null
+          tipo?: Database["public"]["Enums"]["tipo_ambiente_mapeado"] | null
+          updated_at?: string
+          versao_atual?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mapeamentos_ambientes_nucleo_id_fkey"
+            columns: ["nucleo_id"]
+            isOneToOne: false
+            referencedRelation: "nucleos_territoriais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      respostas_mapeamento_ambiente: {
+        Row: {
+          created_at: string
+          id: string
+          mapeamento_id: string
+          respostas: Json
+          versao: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          mapeamento_id: string
+          respostas: Json
+          versao: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          mapeamento_id?: string
+          respostas?: Json
+          versao?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "respostas_mapeamento_ambiente_mapeamento_id_fkey"
+            columns: ["mapeamento_id"]
+            isOneToOne: false
+            referencedRelation: "mapeamentos_ambientes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      revisoes_mapeamento_ambiente: {
+        Row: {
+          comentario: string
+          created_at: string
+          decisao: string
+          id: string
+          mapeamento_id: string
+          revisor_id: string
+        }
+        Insert: {
+          comentario?: string
+          created_at?: string
+          decisao: string
+          id?: string
+          mapeamento_id: string
+          revisor_id: string
+        }
+        Update: {
+          comentario?: string
+          created_at?: string
+          decisao?: string
+          id?: string
+          mapeamento_id?: string
+          revisor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "revisoes_mapeamento_ambiente_mapeamento_id_fkey"
+            columns: ["mapeamento_id"]
+            isOneToOne: false
+            referencedRelation: "mapeamentos_ambientes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pontuacoes_missoes: {
+        Row: {
+          created_at: string
+          id: string
+          missao_id: string
+          nucleo_id: string
+          pontos: number
+          referencia_id: string
+          referencia_tipo: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          missao_id: string
+          nucleo_id: string
+          pontos: number
+          referencia_id: string
+          referencia_tipo: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          missao_id?: string
+          nucleo_id?: string
+          pontos?: number
+          referencia_id?: string
+          referencia_tipo?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pontuacoes_missoes_nucleo_id_fkey"
+            columns: ["nucleo_id"]
+            isOneToOne: false
+            referencedRelation: "nucleos_territoriais"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      salvar_mapeamento_suporte: {
+        Args: {
+          p_id: string | null; p_chave_cadastro: string; p_chave_operacao: string
+          p_forma: Database["public"]["Enums"]["forma_realizacao_atividade"]; p_participante: string | null
+          p_tipo: Database["public"]["Enums"]["tipo_suporte_mapeado"] | null
+          p_municipio: string | null; p_ano: number | null; p_respostas: Json
+          p_versao_catalogo: number; p_evidencias: string[]; p_enviar: boolean; p_versao_esperada: number
+        }
+        Returns: string
+      }
+      revisar_mapeamento_suporte: {
+        Args: { p_id: string; p_versao: number; p_aprovar: boolean; p_comentario: string }
+        Returns: undefined
+      }
+      revisar_atividade_conector: {
+        Args: { p_id: string; p_aprovar: boolean }
+        Returns: undefined
+      }
+      revisar_mapeamento_ambiente: {
+        Args: {
+          p_id: string
+          p_revisor_id: string
+          p_aprovar: boolean
+          p_comentario: string
+        }
+        Returns: undefined
+      }
+      reservar_evidencia_fotografica: {
+        Args: { p_autor: string; p_fonte: string; p_id: string }
+        Returns: string
+      }
+      listar_evidencias_fotograficas_expiradas: {
+        Args: Record<PropertyKey, never>
+        Returns: { id: string; caminho: string }[]
+      }
+      diretorio_participantes_atividade: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      salvar_mapeamento_ambiente: {
+        Args: {
+          p_id: string | null
+          p_nome: string | null
+          p_municipio: string | null
+          p_tipo: Database["public"]["Enums"]["tipo_ambiente_mapeado"] | null
+          p_respostas: Json
+          p_enviar?: boolean
+          p_evidencias?: string[]
+          p_forma: Database["public"]["Enums"]["forma_realizacao_atividade"]
+          p_participante?: string | null
+          p_chave_cadastro: string
+          p_chave_operacao: string
+        }
+        Returns: string
+      }
     }
     Enums: {
+      tipo_suporte_mapeado: "lei" | "programa" | "edital" | "orgao" | "evento" | "pesquisa" | "outros"
+      forma_realizacao_atividade: "individual" | "dupla"
       app_role: "CONECTOR" | "COORDENACAO" | "ADMINISTRADOR"
+      tipo_ambiente_mapeado:
+        | "incubadora"
+        | "aceleradora"
+        | "parque_tecnologico"
+        | "hub_inovacao"
+        | "nit"
+        | "outro"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -372,7 +683,16 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      forma_realizacao_atividade: ["individual", "dupla"],
       app_role: ["CONECTOR", "COORDENACAO", "ADMINISTRADOR"],
+      tipo_ambiente_mapeado: [
+        "incubadora",
+        "aceleradora",
+        "parque_tecnologico",
+        "hub_inovacao",
+        "nit",
+        "outro",
+      ],
     },
   },
 } as const

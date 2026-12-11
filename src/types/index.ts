@@ -213,6 +213,7 @@ export type TipoMissao = "automatica" | "validacao";
 export type FonteProgressoTerritorio =
   | "ativos_inovacao"
   | "ambientes_inovacao"
+  | "suportes_inovacao"
   | "escutas_territoriais"
   | "articulacoes"
   | "conexoes_atores"
@@ -220,6 +221,9 @@ export type FonteProgressoTerritorio =
   | "iniciativas_reveladas"
   | "vocacoes_territoriais"
   | "oportunidades_identificadas"
+  | "mapeamento_oportunidades"
+  | "lacunas_inovacao"
+  | "articulacoes_realizadas"
   | "mobilizacoes"
   | "oficinas_realizadas"
   | "resultados_articulacao";
@@ -237,7 +241,7 @@ export interface MissaoTerritorialConfig {
   descricao: string;
   icone: string;
   tipoMissao: TipoMissao;
-  /** Quantidade de registros válidos necessária para concluir. */
+  /** Quantidade para conclusão; 0 indica progresso sem meta ou conclusão. */
   metaTotal: number;
   /** Unidade exibida no progresso, ex.: "ativos identificados". */
   unidade: string;
@@ -247,8 +251,10 @@ export interface MissaoTerritorialConfig {
   exigeValidacao: boolean;
   /** Pontuação PROVISÓRIA — camada de gamificação, não o objetivo. */
   pontuacao: number;
+  /** Quando true, cada contribuição aprovada concede pontos, sem bônus de conclusão. */
+  pontuacaoPorRegistro?: boolean;
   /** Conquista apresentada quando a missão é concluída. */
-  conquista: string;
+  conquista?: string;
   /** Quantas vezes a missão pode ser realizada (0 = sem limite). */
   limite: number;
   ativo: boolean;
@@ -299,6 +305,8 @@ export interface TipoAtividadeConfig {
    * contribuição contabilizada; as demais ficam preparadas para regras futuras.
    */
   fontes: FonteProgressoTerritorio[];
+  /** Tipo interno escolhido somente pelo formulário da missão correspondente. */
+  somenteMissao?: boolean;
 }
 
 /** Ciclo de vida de uma atividade registrada pelo Conector. */
@@ -325,13 +333,21 @@ export interface DadosAtividade {
   evidenciaFoto?: string | undefined;
   evidenciaDocumento?: string | undefined;
   evidenciaLink?: string | undefined;
+  evidenciasIds?: string[];
+  origemDadosSecundarios?: boolean;
+  formaRealizacao?: "individual" | "dupla" | null;
+  conectorParticipanteId?: string | null;
   /** Missão de origem quando o registro nasce do CTA de uma missão. */
   missaoId?: string | undefined;
+  /** Respostas estruturadas de formulários oficiais associados à atividade. */
+  dadosEspecificos?: Record<string, string | string[]>;
 }
 
 /** Atividade real registrada — única coisa que o Conector cria. */
 export interface AtividadeRegistrada extends DadosAtividade {
   id: string;
+  participantesIdentificacao?: unknown;
+  demonstrativo?: boolean;
   conectorId?: string;
   nucleoId?: string;
   status: StatusAtividade;

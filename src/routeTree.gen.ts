@@ -19,12 +19,18 @@ import { Route as RankingRouteImport } from './routes/ranking'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RotaDaInovacaoRouteImport } from './routes/rota-da-inovacao'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedAdminMapeamentosRouteImport } from './routes/_authenticated/admin-mapeamentos'
 import { Route as AuthenticatedCoordenacaoRouteImport } from './routes/_authenticated/coordenacao'
 import { Route as AuthenticatedJornadaRouteImport } from './routes/_authenticated/jornada'
 import { Route as AuthenticatedMapaRouteImport } from './routes/_authenticated/mapa'
+import { Route as AuthenticatedMapeamentoAmbienteRouteImport } from './routes/_authenticated/mapeamento-ambiente'
+import { Route as AuthenticatedMapeamentoSuporteRouteImport } from './routes/_authenticated/mapeamento-suporte'
 import { Route as AuthenticatedMissoesRouteImport } from './routes/_authenticated/missoes'
+import { Route as AuthenticatedOuvirRouteImport } from './routes/_authenticated/ouvir'
+import { Route as AuthenticatedOuvirValidacaoRouteImport } from './routes/_authenticated/ouvir-validacao'
 import { Route as AuthenticatedPerfilRouteImport } from './routes/_authenticated/perfil'
 import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
+import { Route as ApiEvidenciasFotograficasRouteImport } from './routes/api/evidencias-fotograficas'
 import { Route as AuthenticatedTerritorioNucleoIdRouteImport } from './routes/_authenticated/territorio.$nucleoId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -76,6 +82,12 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAdminMapeamentosRoute =
+  AuthenticatedAdminMapeamentosRouteImport.update({
+    id: '/admin-mapeamentos',
+    path: '/admin-mapeamentos',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCoordenacaoRoute =
   AuthenticatedCoordenacaoRouteImport.update({
     id: '/coordenacao',
@@ -92,11 +104,34 @@ const AuthenticatedMapaRoute = AuthenticatedMapaRouteImport.update({
   path: '/mapa',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMapeamentoAmbienteRoute =
+  AuthenticatedMapeamentoAmbienteRouteImport.update({
+    id: '/mapeamento-ambiente',
+    path: '/mapeamento-ambiente',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMapeamentoSuporteRoute =
+  AuthenticatedMapeamentoSuporteRouteImport.update({
+    id: '/mapeamento-suporte',
+    path: '/mapeamento-suporte',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedMissoesRoute = AuthenticatedMissoesRouteImport.update({
   id: '/missoes',
   path: '/missoes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedOuvirRoute = AuthenticatedOuvirRouteImport.update({
+  id: '/ouvir',
+  path: '/ouvir',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedOuvirValidacaoRoute =
+  AuthenticatedOuvirValidacaoRouteImport.update({
+    id: '/ouvir-validacao',
+    path: '/ouvir-validacao',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPerfilRoute = AuthenticatedPerfilRouteImport.update({
   id: '/perfil',
   path: '/perfil',
@@ -107,6 +142,12 @@ const AuthenticatedRelatoriosRoute = AuthenticatedRelatoriosRouteImport.update({
   path: '/relatorios',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiEvidenciasFotograficasRoute =
+  ApiEvidenciasFotograficasRouteImport.update({
+    id: '/api/evidencias-fotograficas',
+    path: '/api/evidencias-fotograficas',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedTerritorioNucleoIdRoute =
   AuthenticatedTerritorioNucleoIdRouteImport.update({
     id: '/territorio/$nucleoId',
@@ -124,12 +165,18 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/rota-da-inovacao': typeof RotaDaInovacaoRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/admin-mapeamentos': typeof AuthenticatedAdminMapeamentosRoute
   '/coordenacao': typeof AuthenticatedCoordenacaoRoute
   '/jornada': typeof AuthenticatedJornadaRoute
   '/mapa': typeof AuthenticatedMapaRoute
+  '/mapeamento-ambiente': typeof AuthenticatedMapeamentoAmbienteRoute
+  '/mapeamento-suporte': typeof AuthenticatedMapeamentoSuporteRoute
   '/missoes': typeof AuthenticatedMissoesRoute
+  '/ouvir': typeof AuthenticatedOuvirRoute
+  '/ouvir-validacao': typeof AuthenticatedOuvirValidacaoRoute
   '/perfil': typeof AuthenticatedPerfilRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
+  '/api/evidencias-fotograficas': typeof ApiEvidenciasFotograficasRoute
   '/territorio/$nucleoId': typeof AuthenticatedTerritorioNucleoIdRoute
 }
 export interface FileRoutesByTo {
@@ -142,12 +189,18 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/rota-da-inovacao': typeof RotaDaInovacaoRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/admin-mapeamentos': typeof AuthenticatedAdminMapeamentosRoute
   '/coordenacao': typeof AuthenticatedCoordenacaoRoute
   '/jornada': typeof AuthenticatedJornadaRoute
   '/mapa': typeof AuthenticatedMapaRoute
+  '/mapeamento-ambiente': typeof AuthenticatedMapeamentoAmbienteRoute
+  '/mapeamento-suporte': typeof AuthenticatedMapeamentoSuporteRoute
   '/missoes': typeof AuthenticatedMissoesRoute
+  '/ouvir': typeof AuthenticatedOuvirRoute
+  '/ouvir-validacao': typeof AuthenticatedOuvirValidacaoRoute
   '/perfil': typeof AuthenticatedPerfilRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
+  '/api/evidencias-fotograficas': typeof ApiEvidenciasFotograficasRoute
   '/territorio/$nucleoId': typeof AuthenticatedTerritorioNucleoIdRoute
 }
 export interface FileRoutesById {
@@ -162,12 +215,18 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/rota-da-inovacao': typeof RotaDaInovacaoRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/admin-mapeamentos': typeof AuthenticatedAdminMapeamentosRoute
   '/_authenticated/coordenacao': typeof AuthenticatedCoordenacaoRoute
   '/_authenticated/jornada': typeof AuthenticatedJornadaRoute
   '/_authenticated/mapa': typeof AuthenticatedMapaRoute
+  '/_authenticated/mapeamento-ambiente': typeof AuthenticatedMapeamentoAmbienteRoute
+  '/_authenticated/mapeamento-suporte': typeof AuthenticatedMapeamentoSuporteRoute
   '/_authenticated/missoes': typeof AuthenticatedMissoesRoute
+  '/_authenticated/ouvir': typeof AuthenticatedOuvirRoute
+  '/_authenticated/ouvir-validacao': typeof AuthenticatedOuvirValidacaoRoute
   '/_authenticated/perfil': typeof AuthenticatedPerfilRoute
   '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
+  '/api/evidencias-fotograficas': typeof ApiEvidenciasFotograficasRoute
   '/_authenticated/territorio/$nucleoId': typeof AuthenticatedTerritorioNucleoIdRoute
 }
 export interface FileRouteTypes {
@@ -182,12 +241,18 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/rota-da-inovacao'
     | '/admin'
+    | '/admin-mapeamentos'
     | '/coordenacao'
     | '/jornada'
     | '/mapa'
+    | '/mapeamento-ambiente'
+    | '/mapeamento-suporte'
     | '/missoes'
+    | '/ouvir'
+    | '/ouvir-validacao'
     | '/perfil'
     | '/relatorios'
+    | '/api/evidencias-fotograficas'
     | '/territorio/$nucleoId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -200,12 +265,18 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/rota-da-inovacao'
     | '/admin'
+    | '/admin-mapeamentos'
     | '/coordenacao'
     | '/jornada'
     | '/mapa'
+    | '/mapeamento-ambiente'
+    | '/mapeamento-suporte'
     | '/missoes'
+    | '/ouvir'
+    | '/ouvir-validacao'
     | '/perfil'
     | '/relatorios'
+    | '/api/evidencias-fotograficas'
     | '/territorio/$nucleoId'
   id:
     | '__root__'
@@ -219,12 +290,18 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/rota-da-inovacao'
     | '/_authenticated/admin'
+    | '/_authenticated/admin-mapeamentos'
     | '/_authenticated/coordenacao'
     | '/_authenticated/jornada'
     | '/_authenticated/mapa'
+    | '/_authenticated/mapeamento-ambiente'
+    | '/_authenticated/mapeamento-suporte'
     | '/_authenticated/missoes'
+    | '/_authenticated/ouvir'
+    | '/_authenticated/ouvir-validacao'
     | '/_authenticated/perfil'
     | '/_authenticated/relatorios'
+    | '/api/evidencias-fotograficas'
     | '/_authenticated/territorio/$nucleoId'
   fileRoutesById: FileRoutesById
 }
@@ -238,6 +315,7 @@ export interface RootRouteChildren {
   RankingRoute: typeof RankingRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RotaDaInovacaoRoute: typeof RotaDaInovacaoRoute
+  ApiEvidenciasFotograficasRoute: typeof ApiEvidenciasFotograficasRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -312,6 +390,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/admin-mapeamentos': {
+      id: '/_authenticated/admin-mapeamentos'
+      path: '/admin-mapeamentos'
+      fullPath: '/admin-mapeamentos'
+      preLoaderRoute: typeof AuthenticatedAdminMapeamentosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/coordenacao': {
       id: '/_authenticated/coordenacao'
       path: '/coordenacao'
@@ -333,11 +418,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMapaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/mapeamento-ambiente': {
+      id: '/_authenticated/mapeamento-ambiente'
+      path: '/mapeamento-ambiente'
+      fullPath: '/mapeamento-ambiente'
+      preLoaderRoute: typeof AuthenticatedMapeamentoAmbienteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/mapeamento-suporte': {
+      id: '/_authenticated/mapeamento-suporte'
+      path: '/mapeamento-suporte'
+      fullPath: '/mapeamento-suporte'
+      preLoaderRoute: typeof AuthenticatedMapeamentoSuporteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/missoes': {
       id: '/_authenticated/missoes'
       path: '/missoes'
       fullPath: '/missoes'
       preLoaderRoute: typeof AuthenticatedMissoesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ouvir': {
+      id: '/_authenticated/ouvir'
+      path: '/ouvir'
+      fullPath: '/ouvir'
+      preLoaderRoute: typeof AuthenticatedOuvirRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ouvir-validacao': {
+      id: '/_authenticated/ouvir-validacao'
+      path: '/ouvir-validacao'
+      fullPath: '/ouvir-validacao'
+      preLoaderRoute: typeof AuthenticatedOuvirValidacaoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/perfil': {
@@ -354,6 +467,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRelatoriosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/evidencias-fotograficas': {
+      id: '/api/evidencias-fotograficas'
+      path: '/api/evidencias-fotograficas'
+      fullPath: '/api/evidencias-fotograficas'
+      preLoaderRoute: typeof ApiEvidenciasFotograficasRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/territorio/$nucleoId': {
       id: '/_authenticated/territorio/$nucleoId'
       path: '/territorio/$nucleoId'
@@ -366,10 +486,15 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedAdminMapeamentosRoute: typeof AuthenticatedAdminMapeamentosRoute
   AuthenticatedCoordenacaoRoute: typeof AuthenticatedCoordenacaoRoute
   AuthenticatedJornadaRoute: typeof AuthenticatedJornadaRoute
   AuthenticatedMapaRoute: typeof AuthenticatedMapaRoute
+  AuthenticatedMapeamentoAmbienteRoute: typeof AuthenticatedMapeamentoAmbienteRoute
+  AuthenticatedMapeamentoSuporteRoute: typeof AuthenticatedMapeamentoSuporteRoute
   AuthenticatedMissoesRoute: typeof AuthenticatedMissoesRoute
+  AuthenticatedOuvirRoute: typeof AuthenticatedOuvirRoute
+  AuthenticatedOuvirValidacaoRoute: typeof AuthenticatedOuvirValidacaoRoute
   AuthenticatedPerfilRoute: typeof AuthenticatedPerfilRoute
   AuthenticatedRelatoriosRoute: typeof AuthenticatedRelatoriosRoute
   AuthenticatedTerritorioNucleoIdRoute: typeof AuthenticatedTerritorioNucleoIdRoute
@@ -377,10 +502,15 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedAdminMapeamentosRoute: AuthenticatedAdminMapeamentosRoute,
   AuthenticatedCoordenacaoRoute: AuthenticatedCoordenacaoRoute,
   AuthenticatedJornadaRoute: AuthenticatedJornadaRoute,
   AuthenticatedMapaRoute: AuthenticatedMapaRoute,
+  AuthenticatedMapeamentoAmbienteRoute: AuthenticatedMapeamentoAmbienteRoute,
+  AuthenticatedMapeamentoSuporteRoute: AuthenticatedMapeamentoSuporteRoute,
   AuthenticatedMissoesRoute: AuthenticatedMissoesRoute,
+  AuthenticatedOuvirRoute: AuthenticatedOuvirRoute,
+  AuthenticatedOuvirValidacaoRoute: AuthenticatedOuvirValidacaoRoute,
   AuthenticatedPerfilRoute: AuthenticatedPerfilRoute,
   AuthenticatedRelatoriosRoute: AuthenticatedRelatoriosRoute,
   AuthenticatedTerritorioNucleoIdRoute: AuthenticatedTerritorioNucleoIdRoute,
@@ -399,6 +529,7 @@ const rootRouteChildren: RootRouteChildren = {
   RankingRoute: RankingRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RotaDaInovacaoRoute: RotaDaInovacaoRoute,
+  ApiEvidenciasFotograficasRoute: ApiEvidenciasFotograficasRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
