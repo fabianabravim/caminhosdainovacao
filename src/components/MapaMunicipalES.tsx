@@ -109,7 +109,10 @@ export function MapaMunicipalES() {
                   <Button
                     key={municipio.codigo}
                     variant="ghost"
-                    onClick={() => selecionar(municipio)}
+                    onClick={() => {
+                      setModo("municipios");
+                      selecionar(municipio);
+                    }}
                     className="h-auto w-full justify-start rounded-none border-b border-border/40 px-4 py-3 text-left last:border-0"
                   >
                     <MapPinned aria-hidden="true" className="text-lilac" /> {municipio.nome}
@@ -136,58 +139,59 @@ export function MapaMunicipalES() {
 
       <div className="relative mt-3 min-h-[36rem] overflow-hidden rounded-lg border border-primary/15 bg-surface/60 shadow-xl shadow-primary/5 lg:min-h-[43rem]">
         <div className="pointer-events-none absolute inset-0 opacity-50 [background-image:linear-gradient(to_right,color-mix(in_oklab,var(--border)_30%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_oklab,var(--border)_30%,transparent)_1px,transparent_1px)] [background-size:42px_42px]" />
-        <div className={cn("relative h-[36rem] w-full transition-opacity duration-500 lg:h-[43rem]", modo === "nucleos" && "opacity-35")}>
-          <svg
-            viewBox={viewBoxSelecionado}
-            preserveAspectRatio="xMidYMid meet"
-            role="img"
-            aria-label="Mapa oficial dos 78 municípios do Espírito Santo"
-            className="h-full w-full p-4 sm:p-6"
-          >
-            <defs>
-              <filter id="brilhoMunicipal" x="-30%" y="-30%" width="160%" height="160%">
-                <feGaussianBlur stdDeviation="4" result="desfoque" />
-                <feMerge><feMergeNode in="desfoque" /><feMergeNode in="SourceGraphic" /></feMerge>
-              </filter>
-            </defs>
-            <g className="anim-mapa-fill">
-              {municipiosES.map((municipio) => {
-                const ativo = municipio.codigo === selecionado?.codigo;
-                const sobre = municipio.codigo === hover?.codigo;
-                return (
-                  <path
-                    key={municipio.codigo}
-                    d={municipio.path}
-                    fillRule="evenodd"
-                    tabIndex={modo === "municipios" ? 0 : -1}
-                    role={modo === "municipios" ? "button" : undefined}
-                    aria-label={modo === "municipios" ? `Explorar município ${municipio.nome}` : undefined}
-                    aria-pressed={modo === "municipios" ? ativo : undefined}
-                    onMouseEnter={() => modo === "municipios" && setHover(municipio)}
-                    onMouseLeave={() => setHover(null)}
-                    onFocus={() => modo === "municipios" && setHover(municipio)}
-                    onBlur={() => setHover(null)}
-                    onClick={() => modo === "municipios" && selecionar(municipio)}
-                    onKeyDown={(evento) => {
-                      if (modo === "municipios" && (evento.key === "Enter" || evento.key === " ")) {
-                        evento.preventDefault();
-                        selecionar(municipio);
-                      }
-                    }}
-                    className={cn(
-                      "cursor-pointer stroke-lilac/35 [vector-effect:non-scaling-stroke] outline-none transition-[fill,stroke,opacity] duration-200 focus:stroke-glow",
-                      ativo ? "fill-primary/80 stroke-glow" : sobre ? "fill-lilac/60 stroke-glow" : "fill-primary/20 hover:fill-lilac/50",
-                    )}
-                    strokeWidth={ativo || sobre ? 1.5 : 0.65}
-                    filter={ativo ? "url(#brilhoMunicipal)" : undefined}
-                  />
-                );
-              })}
-            </g>
-          </svg>
-        </div>
+        {modo === "municipios" ? (
+          <div className="relative h-[36rem] w-full lg:h-[43rem]">
+            <svg
+              viewBox={viewBoxSelecionado}
+              preserveAspectRatio="xMidYMid meet"
+              role="img"
+              aria-label="Mapa oficial dos 78 municípios do Espírito Santo"
+              className="h-full w-full p-4 sm:p-6"
+            >
+              <defs>
+                <filter id="brilhoMunicipal" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="4" result="desfoque" />
+                  <feMerge><feMergeNode in="desfoque" /><feMergeNode in="SourceGraphic" /></feMerge>
+                </filter>
+              </defs>
+              <g className="anim-mapa-fill">
+                {municipiosES.map((municipio) => {
+                  const ativo = municipio.codigo === selecionado?.codigo;
+                  const sobre = municipio.codigo === hover?.codigo;
+                  return (
+                    <path
+                      key={municipio.codigo}
+                      d={municipio.path}
+                      fillRule="evenodd"
+                      tabIndex={0}
+                      role="button"
+                      aria-label={`Explorar município ${municipio.nome}`}
+                      aria-pressed={ativo}
+                      onMouseEnter={() => setHover(municipio)}
+                      onMouseLeave={() => setHover(null)}
+                      onFocus={() => setHover(municipio)}
+                      onBlur={() => setHover(null)}
+                      onClick={() => selecionar(municipio)}
+                      onKeyDown={(evento) => {
+                        if (evento.key === "Enter" || evento.key === " ") {
+                          evento.preventDefault();
+                          selecionar(municipio);
+                        }
+                      }}
+                      className={cn(
+                        "cursor-pointer stroke-lilac/35 [vector-effect:non-scaling-stroke] outline-none transition-[fill,stroke,opacity] duration-200 focus:stroke-glow",
+                        ativo ? "fill-primary/80 stroke-glow" : sobre ? "fill-lilac/60 stroke-glow" : "fill-primary/20 hover:fill-lilac/50",
+                      )}
+                      strokeWidth={ativo || sobre ? 1.5 : 0.65}
+                      filter={ativo ? "url(#brilhoMunicipal)" : undefined}
+                    />
+                  );
+                })}
+              </g>
+            </svg>
+          </div>
 
-        {modo === "nucleos" ? <MapaNucleosTerritorios /> : null}
+        ) : <MapaNucleosTerritorios />}
 
         {foco && modo === "municipios" ? (
           <div className="pointer-events-none absolute left-4 top-4 z-20 max-w-[calc(100%-2rem)] rounded-md border border-lilac/30 bg-background/90 px-4 py-3 shadow-xl backdrop-blur-xl sm:left-6 sm:top-6">
@@ -204,11 +208,13 @@ export function MapaMunicipalES() {
         ) : null}
 
         <p className="absolute bottom-3 left-4 z-10 max-w-[calc(100%-2rem)] text-[0.55rem] uppercase leading-relaxed tracking-[0.08em] text-muted-foreground sm:left-6">
-          Fonte cartográfica: IBGE — Malha Municipal 2024 · SIRGAS 2000
+          {modo === "municipios"
+            ? "Fonte cartográfica: IBGE — Malha Municipal 2024 · SIRGAS 2000"
+            : "Fontes cartográficas: GEOBASES / IDAF · IBGE — Malha Municipal 2024"}
         </p>
       </div>
 
-      {selecionado ? <PainelMunicipio municipio={selecionado} onFechar={() => setSelecionado(null)} /> : null}
+      {selecionado && modo === "municipios" ? <PainelMunicipio municipio={selecionado} onFechar={() => setSelecionado(null)} /> : null}
     </section>
   );
 }
@@ -219,7 +225,7 @@ function PainelCamadas({ modo }: { modo: ModoMapa }) {
       <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em]"><Layers3 className="h-4 w-4 text-lilac" /> Camadas</div>
       <div className="mt-4 space-y-3">
         <Camada label="Municípios" checked />
-        <Camada label="Núcleos Territoriais" checked={modo === "nucleos"} nota="Aguardando composição oficial" />
+        <Camada label="Núcleos Territoriais" checked={modo === "nucleos"} />
         <div className="border-t border-border/60 pt-3">
           {camadasFuturas.map((camada) => <Camada key={camada} label={camada} />)}
         </div>
@@ -228,13 +234,12 @@ function PainelCamadas({ modo }: { modo: ModoMapa }) {
   );
 }
 
-function Camada({ label, checked = false, nota }: { label: string; checked?: boolean; nota?: string }) {
+function Camada({ label, checked = false }: { label: string; checked?: boolean }) {
   return (
     <div className="mb-3 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5 last:mb-0">
       <Checkbox checked={checked} disabled aria-label={label} className="mt-0.5" />
       <div className="min-w-0">
         <p className="text-sm leading-5 text-foreground">{label}</p>
-        {nota ? <p className="text-[0.65rem] leading-4 text-muted-foreground">{nota}</p> : null}
       </div>
     </div>
   );

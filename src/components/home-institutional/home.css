@@ -1,0 +1,1008 @@
+.home-institutional {
+  --radius: 0.75rem;
+  /* Identidade oficial Caminhos da Inovação */
+  --brand-primary: oklch(0.573039 0.105868 296.945); /* #7F6AAF */
+  --brand-secondary: oklch(0.495148 0.126991 297.52); /* #6B4FA0 */
+  --brand-dark: oklch(0.378803 0.081002 295.725); /* #463868 */
+  --brand-primary-hover: color-mix(in oklab, var(--brand-primary) 88%, var(--brand-dark));
+  --brand-secondary-hover: color-mix(in oklab, var(--brand-secondary) 88%, white);
+  --energy: oklch(0.82 0.17 83); /* âmbar de energia, uso pontual */
+  --energy-soft: oklch(0.96 0.045 88);
+
+  --background: oklch(0.985 0.004 295);
+  --foreground: oklch(0.29 0.018 290);
+  --surface: oklch(1 0 0);
+  --surface-2: color-mix(in oklab, var(--brand-primary) 5%, white);
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface);
+  --popover-foreground: var(--foreground);
+  --primary: var(--brand-secondary);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: color-mix(in oklab, var(--brand-primary) 7%, white);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.96 0.006 295);
+  --muted-foreground: oklch(0.52 0.025 290);
+  --accent: var(--brand-primary);
+  --accent-foreground: var(--brand-dark);
+  --destructive: oklch(0.62 0.2 20);
+  --destructive-foreground: oklch(0.98 0.01 300);
+  --border: color-mix(in oklab, var(--brand-primary) 13%, oklch(0.91 0.004 285));
+  --input: color-mix(in oklab, var(--brand-primary) 18%, oklch(0.9 0.004 285));
+  --ring: var(--brand-primary);
+  --violet-mid: var(--brand-secondary);
+  --lilac: var(--brand-secondary);
+  --glow: var(--brand-secondary);
+  --dim-explorar: color-mix(in oklab, var(--brand-primary) 74%, white);
+  --dim-conectar: var(--brand-primary);
+  --dim-descobrir: color-mix(in oklab, var(--brand-primary) 82%, var(--brand-dark));
+  --dim-transformar: var(--brand-secondary);
+  --paper: oklch(1 0 0);
+  --paper-foreground: var(--foreground);
+  --paper-muted: var(--muted-foreground);
+  --map-fill-start: color-mix(in oklab, var(--brand-primary) 9%, white);
+  --map-fill-end: color-mix(in oklab, var(--brand-secondary) 17%, white);
+}
+
+.home-institutional,
+.home-institutional h1,
+.home-institutional h2,
+.home-institutional h3,
+.home-institutional h4,
+.home-institutional .font-brand,
+.home-institutional .font-brand-condensed,
+.home-institutional .font-display {
+  font-family: "Public Sans", Arial, sans-serif;
+  letter-spacing: 0;
+}
+.home-institutional .panel {
+  background: color-mix(in oklab, var(--surface) 98%, var(--brand-primary));
+  border: 1px solid color-mix(in oklab, var(--brand-primary) 13%, oklch(0.91 0.004 285));
+  box-shadow:
+    0 1px 2px color-mix(in oklab, var(--brand-dark) 4%, transparent),
+    0 18px 44px -34px color-mix(in oklab, var(--brand-dark) 28%, transparent);
+}
+
+.home-institutional .panel-glow {
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--brand-primary) 16%, transparent),
+    0 14px 32px -24px color-mix(in oklab, var(--brand-secondary) 22%, transparent);
+}
+
+.home-institutional .institutional-dark {
+  background: var(--brand-dark);
+  color: var(--primary-foreground);
+}
+
+.home-institutional .topo-lines {
+  background-image:
+    radial-gradient(
+      circle at 12% 35%,
+      color-mix(in oklab, var(--brand-primary) 18%, transparent) 0 1px,
+      transparent 1.5px
+    ),
+    repeating-radial-gradient(
+      ellipse at 88% 42%,
+      transparent 0 38px,
+      color-mix(in oklab, var(--brand-primary) 8%, transparent) 39px 40px
+    );
+  background-size:
+    28px 28px,
+    auto;
+}
+
+.home-institutional .route-line {
+  background-image: linear-gradient(to right, var(--brand-primary) 45%, transparent 45%);
+  background-size: 10px 2px;
+  background-repeat: repeat-x;
+}
+
+.home-institutional .surface-territory {
+  background:
+    linear-gradient(135deg, color-mix(in oklab, var(--brand-primary) 7%, white), white 48%),
+    var(--surface);
+}
+
+.home-institutional .text-gradient {
+  background: linear-gradient(
+    100deg,
+    var(--brand-dark),
+    var(--brand-secondary),
+    var(--brand-primary)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.home-institutional .tap {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease,
+    background-color 200ms ease;
+  &:active {
+    transform: scale(0.985);
+  }
+}
+
+@keyframes home-pulse-node {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes home-dash-flow {
+  to {
+    stroke-dashoffset: -240;
+  }
+}
+
+@keyframes home-rise-fade {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+}
+
+@keyframes home-halo {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.6);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+.home-institutional .anim-node {
+  animation: home-pulse-node 3.4s ease-in-out infinite;
+}
+
+.home-institutional .anim-flow {
+  stroke-dasharray: 5 9;
+  animation: home-dash-flow 7s linear infinite;
+}
+
+.home-institutional .anim-celebrate {
+  animation: home-rise-fade 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.home-institutional .anim-halo {
+  animation: home-halo 1.6s ease-out infinite;
+}
+
+@keyframes home-pulse-spark {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.35);
+  }
+}
+
+.home-institutional .anim-spark {
+  animation: home-pulse-spark 5.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Entrada institucional do mapa: contorno, preenchimento, pontos, conexões */
+@keyframes home-mapa-traco {
+  from {
+    stroke-dashoffset: 3200;
+    opacity: 0.9;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 0.55;
+  }
+}
+
+@keyframes home-mapa-surge {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.home-institutional .anim-mapa-traco {
+  stroke-dasharray: 3200;
+  animation: home-mapa-traco 2.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.home-institutional .anim-mapa-fill {
+  opacity: 0;
+  animation: home-mapa-surge 1.6s ease-out 1.5s forwards;
+}
+
+.home-institutional .anim-mapa-pontos {
+  opacity: 0;
+  animation: home-mapa-surge 1.4s ease-out 2.5s forwards;
+}
+
+.home-institutional .anim-mapa-conexoes {
+  opacity: 0;
+  animation: home-mapa-surge 1.6s ease-out 3.2s forwards;
+}
+
+.home-institutional .font-brand-condensed {
+  font-stretch: condensed;
+}
+
+/* Exclusive Home navigation. Hero already reserves 4.5rem above its content. */
+.home-institutional .home-header {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 40;
+  background: var(--brand-dark);
+  color: white;
+  border-bottom: 1px solid #ffffff26;
+}
+.home-institutional .home-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  max-width: 1440px;
+  height: 4.5rem;
+  margin-inline: auto;
+  padding-inline: 24px;
+}
+.home-institutional .home-header-identification {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.home-institutional .home-header-project {
+  display: block;
+  flex-shrink: 0;
+}
+.home-institutional .home-header-project img {
+  display: block;
+  height: 36px;
+  width: auto;
+  object-fit: contain;
+}
+.home-institutional .home-header-desktop {
+  display: none;
+  align-items: center;
+  gap: 16px;
+}
+.home-institutional .home-menu-link {
+  color: #ffffffe6;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  padding-block: 10px;
+  transition: color 160ms;
+}
+.home-institutional .home-menu-link:hover {
+  color: var(--energy);
+}
+.home-institutional .home-header-toggle:hover {
+  background: #ffffff14;
+  color: white;
+}
+.home-institutional .home-menu-rota {
+  border: 1px solid var(--energy);
+  border-radius: 999px;
+  background: transparent;
+  color: white;
+  font-size: 14px;
+  padding-inline: 15px;
+}
+.home-institutional .home-menu-rota:hover {
+  background: #ffffff14;
+  color: white;
+}
+.home-institutional .home-header-toggle {
+  color: white;
+  flex-shrink: 0;
+}
+.home-institutional .home-header :is(a, button):not(.public-header-access):focus-visible {
+  outline: 2px solid var(--energy);
+  outline-offset: 4px;
+}
+.home-institutional .home-header-mobile:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: calc(100dvh - 4.5rem);
+  overflow-y: auto;
+  padding: 16px 24px 24px;
+  border-top: 1px solid #ffffff26;
+}
+.home-institutional .home-header-mobile .home-menu-link {
+  font-size: 14px;
+  padding-block: 8px;
+}
+.home-institutional .home-header-mobile :is(button, .home-menu-rota) {
+  min-height: 40px;
+  justify-content: flex-start;
+}
+.home-institutional :is(#sobre, #jornada, #territorios, #conectores) {
+  scroll-margin-top: 88px;
+}
+@media (min-width: 1280px) {
+  .home-institutional .home-header-desktop {
+    display: flex;
+  }
+  .home-institutional .home-header-toggle,
+  .home-institutional .home-header-mobile {
+    display: none !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .home-institutional .home-header-inner {
+    height: 71px;
+    padding-inline: 16px;
+    gap: 20px;
+  }
+  .home-institutional .home-header-project img {
+    width: 190px;
+    height: auto;
+  }
+  .home-institutional .home-header-toggle {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (min-width: 640px) {
+  .home-institutional .home-header-project img {
+    height: 44px;
+  }
+}
+@media (min-width: 1280px) {
+  .home-institutional .home-header-desktop {
+    gap: 0;
+  }
+  .home-institutional .home-header-desktop .home-menu-link + .home-menu-link {
+    margin-left: 26px;
+  }
+  .home-institutional .home-header-desktop .home-menu-rota {
+    margin-left: 32px;
+  }
+  .home-institutional .home-header-desktop .home-menu-jornada {
+    margin-left: 14px;
+  }
+}
+
+/* Refinement restricted to the Home hero. */
+.home-institutional #inicio .home-hero-photo-overlay {
+  background: linear-gradient(
+    90deg,
+    var(--brand-dark) 0%,
+    color-mix(in oklab, var(--brand-dark) 82%, transparent) 42%,
+    color-mix(in oklab, var(--brand-dark) 12%, transparent) 78%,
+    color-mix(in oklab, var(--brand-dark) 75%, transparent) 115%
+  );
+}
+.home-institutional #inicio .home-hero-access {
+  height: 48px;
+  padding: 0 24px;
+  gap: 10px;
+  border-radius: 999px;
+  background: #6b4fa0;
+  color: white;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.home-institutional #inicio .home-hero-access:hover {
+  background: #604790;
+  color: white;
+}
+.home-institutional #inicio .home-hero-access:focus-visible {
+  outline: 2px solid var(--energy);
+  outline-offset: 4px;
+  box-shadow: none;
+}
+.home-institutional #inicio .hero-map-label {
+  font-size: 12px;
+  font-weight: 600;
+  fill: #463868;
+  stroke: #fff;
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.home-institutional #inicio .hero-territory-area {
+  transition: fill 150ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-institutional #inicio .hero-territory-area { transition: none; }
+}
+.home-institutional #inicio .hero-map-leader {
+  stroke: #6b4fa0;
+  stroke-width: 0.8px;
+  stroke-opacity: 0.65;
+  pointer-events: none;
+}
+.home-institutional #inicio .home-hero-map .anim-node {
+  animation: none;
+  opacity: 0.5;
+}
+@media (min-width: 1024px) {
+  .home-institutional #inicio h1 {
+    font-size: 65px;
+  }
+}
+@media (max-width: 639px) {
+  .home-institutional #inicio .hero-map-label {
+    font-size: 14px;
+  }
+}
+
+/* Match the existing visible map size without reserving an unscaled layout box. */
+@media (min-width: 1024px) {
+  .home-institutional #inicio .home-hero-map-frame {
+    width: 82%;
+    /* Reserve 72px for the header, 98px for indicators and 20px for breathing room.
+       Keep a readable map minimum and allow natural scrolling on shorter screens. */
+    max-width: min(500.2px, max(430px, calc((100svh - 190px) * 0.79)));
+    margin-inline-start: auto;
+    margin-inline-end: max(0px, calc((100% - 610px) / 2));
+  }
+  .home-institutional #inicio .hero-map-label {
+    font-size: 14px;
+  }
+}
+
+/* Additional official Home sections use the same fixed-header anchor clearance. */
+.home-institutional :is(#inovacao, #potencialidades, #na-midia) {
+  scroll-margin-top: 88px;
+}
+
+/* Remove excess vertical space from the desktop hero without changing its contents. */
+@media (min-width: 1024px) {
+  .home-institutional #inicio {
+    min-height: 724px;
+  }
+  .home-institutional #inicio .home-hero-grid {
+    min-height: 0;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+}
+@media (min-width: 1280px) {
+  .home-institutional #inicio .home-hero-grid > div:first-child {
+    margin-bottom: 32px;
+  }
+}
+
+/* Explicitly selected prose only; labels, captions and short cards retain left alignment. */
+.home-institutional .home-description,
+.home-institutional #territorios h2 + p {
+  text-align: justify;
+  text-align-last: left;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 3 3;
+  overflow-wrap: break-word;
+}
+.home-institutional #inovacao .inovacao-copy {
+  text-align: left;
+  text-align-last: left;
+  -webkit-hyphens: none;
+  hyphens: none;
+  overflow-wrap: normal;
+  word-break: normal;
+  white-space: normal;
+}
+.home-institutional #jornada .home-rota-copy > .home-description {
+  text-align: justify;
+  text-align-last: left;
+  -webkit-hyphens: none;
+  hyphens: none;
+}
+.home-institutional #inicio .home-description {
+  text-align: left;
+  -webkit-hyphens: none;
+  hyphens: none;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .home-institutional #inicio .home-description {
+    width: calc(100% + 8px);
+  }
+}
+.home-institutional .home-section-space {
+  padding-block: 48px;
+}
+@media (min-width: 640px) {
+  .home-institutional .home-section-space {
+    padding-block: 64px;
+  }
+}
+@media (min-width: 1024px) {
+  .home-institutional .home-section-space {
+    padding-block: 80px;
+  }
+}
+
+/* Short project summaries stay left aligned; justify only the wider introduction. */
+.home-institutional #sobre .home-description {
+  text-align: left;
+  text-align-last: left;
+  -webkit-hyphens: none;
+  hyphens: none;
+}
+.home-institutional #sobre .home-project-columns p {
+  text-align: left;
+  -webkit-hyphens: none;
+  hyphens: none;
+}
+@media (min-width: 768px) {
+  .home-institutional #sobre .home-description {
+    text-align: justify;
+  }
+}
+
+/* Institutional cards and a continuous light introduction for the original ROTA logo. */
+.home-institutional #potencialidades .home-description {
+  text-align: left;
+  text-align-last: left;
+  -webkit-hyphens: none;
+  hyphens: none;
+}
+.home-institutional #potencialidades .home-potential-card > p {
+  max-width: 65ch;
+}
+.home-institutional #potencialidades .home-potential-heading h3 {
+  font-size: 22px;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+@media (min-width: 640px) {
+  .home-institutional #potencialidades .home-potential-heading h3 {
+    font-size: 24px;
+  }
+}
+.home-institutional #potencialidades .home-potential-card {
+  padding: 24px;
+  border: 1px solid color-mix(in oklab, var(--brand-primary) 18%, white);
+  border-radius: 12px;
+  background: var(--surface);
+}
+@media (max-width: 639px) {
+  .home-institutional #potencialidades #home-potential-title {
+    font-size: clamp(2rem, 11vw, 3rem);
+  }
+}
+.home-institutional #jornada .home-rota-intro {
+  background: var(--surface-2);
+  color: var(--brand-dark);
+  border-bottom: 1px solid color-mix(in oklab, var(--brand-primary) 18%, white);
+}
+.home-institutional #jornada .home-rota-brand {
+  width: fit-content;
+  max-width: 100%;
+}
+.home-institutional #jornada .home-rota-logo {
+  display: block;
+  width: 260px;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+@media (min-width: 640px) {
+  .home-institutional #jornada .home-rota-logo {
+    width: 328px;
+  }
+}
+@media (min-width: 1024px) {
+  .home-institutional #potencialidades .home-potential-card {
+    padding: 28px;
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    row-gap: 20px;
+  }
+  .home-institutional #potencialidades .home-potential-card > p {
+    margin-top: 0;
+  }
+}
+.home-institutional .home-potential-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.home-institutional .home-potential-heading svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: var(--brand-secondary);
+}
+.home-institutional .home-territory-photos {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+}
+.home-institutional .home-photo-frame {
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  border-radius: 8px;
+}
+@media (min-width: 640px) {
+  .home-institutional .home-territory-photos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .home-institutional .home-photo-frame {
+    aspect-ratio: 4 / 3;
+  }
+}
+@media (min-width: 1024px) {
+  .home-institutional .home-photo-frame + .home-photo-frame {
+    margin-top: 32px;
+  }
+}
+.home-institutional #na-midia .social-instagram-embed iframe {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+}
+.home-institutional #na-midia .home-media-article-link {
+  border: 1px solid #6b4fa0;
+  border-radius: 8px;
+  padding: 12px 20px;
+  background: #fff;
+  color: #463868;
+}
+.home-institutional #na-midia .home-media-article-link:hover {
+  background: #f1edf7;
+  color: #463868;
+}
+.home-institutional .home-media-layout {
+  display: grid;
+  align-items: center;
+  gap: 40px;
+}
+.home-institutional .home-media-mark {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .home-institutional .home-media-layout {
+    grid-template-columns: minmax(0, 1.7fr) minmax(16rem, 0.8fr);
+    gap: 48px;
+  }
+  .home-institutional .home-media-mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    justify-self: end;
+    width: 100%;
+    max-width: 360px;
+    aspect-ratio: 4 / 3;
+    padding: 28px;
+    border-radius: 12px;
+    background: var(--brand-dark);
+  }
+  .home-institutional .home-media-mark img {
+    width: 100%;
+    height: auto;
+  }
+}
+@media (hover: hover) {
+  .home-institutional #jornada .home-rota-movement:hover .home-rota-marker {
+    border-color: var(--energy);
+    background: var(--energy);
+    color: var(--brand-dark);
+  }
+}
+
+/* Opt-in territorial overview; Hero, presentation and neighboring sections are unchanged. */
+.home-institutional #territorios .home-territory-layout {
+  display: grid;
+  gap: 28px;
+  padding-block: 48px;
+}
+.home-institutional #territorios .home-territory-copy {
+  min-width: 0;
+}
+.home-institutional #territorios .home-territory-copy > p:last-child {
+  max-width: 65ch;
+}
+.home-institutional #territorios h2 {
+  font-size: clamp(2rem, 7.8vw, 3.25rem);
+  line-height: 1.08;
+}
+.home-institutional #territorios h2 + p {
+  text-align: left;
+  -webkit-hyphens: none;
+  hyphens: none;
+}
+.home-institutional #territorios .home-territory-explorer {
+  display: grid;
+  gap: 24px;
+  align-items: center;
+  min-width: 0;
+}
+.home-institutional #territorios :is(.home-territory-map-area, .home-territory-index) {
+  min-width: 0;
+}
+.home-institutional #territorios .home-territory-map {
+  width: 100%;
+  max-width: 384px;
+  margin-inline: auto;
+}
+.home-institutional #territorios .home-territory-map path.anim-mapa-fill[stroke="none"] {
+  fill: #ede8f5;
+}
+.home-institutional #territorios .home-territory-map path.anim-mapa-fill[filter] {
+  display: none;
+}
+.home-institutional #territorios .home-territory-map path.anim-mapa-traco {
+  stroke: #a99ac6;
+  stroke-opacity: 1;
+}
+.home-institutional #territorios .anim-mapa-fill,
+.home-institutional #territorios .anim-mapa-traco,
+.home-institutional #territorios .anim-mapa-pontos {
+  animation: none;
+  opacity: 1;
+  stroke-dasharray: none;
+}
+.home-institutional #territorios :is(.anim-node, .anim-halo) {
+  animation: none;
+}
+.home-institutional #territorios .home-territory-node {
+  outline: none;
+}
+.home-institutional #territorios .home-territory-focus-ring {
+  opacity: 0;
+}
+.home-institutional
+  #territorios
+  .home-territory-node:is(:focus-visible, [aria-pressed="true"])
+  .home-territory-focus-ring {
+  opacity: 1;
+}
+.home-institutional #territorios .home-territory-label {
+  font-size: 15px;
+  font-weight: 500;
+  fill: #463868;
+  stroke: white;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  pointer-events: none;
+}
+.home-institutional #territorios .home-territory-leader {
+  stroke: var(--brand-secondary);
+  stroke-width: 0.9px;
+  opacity: 0.65;
+  pointer-events: none;
+}
+.home-institutional #territorios .home-territory-label-target {
+  fill: transparent;
+  stroke: transparent;
+}
+.home-institutional
+  #territorios
+  .home-territory-node:is(:focus-visible, [aria-pressed="true"])
+  .home-territory-label-target {
+  fill: var(--surface-2);
+  stroke: var(--brand-secondary);
+  stroke-width: 1px;
+}
+.home-institutional #territorios .home-territory-node:hover .home-territory-label {
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .home-institutional #territorios .home-territory-label {
+    font-size: 16px;
+  }
+}
+.home-institutional #territorios .home-territory-source {
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--paper-muted);
+  text-align: right;
+}
+.home-institutional #territorios .home-territory-index-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+@media (max-width: 640px) {
+  .home-institutional #territorios .home-territory-index-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-institutional #territorios .home-territory-source {
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+}
+.home-institutional #territorios .home-territory-index-list li {
+  min-width: 0;
+}
+.home-institutional #territorios .home-territory-index-button {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 44px;
+  padding: 10px;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--brand-dark);
+  font-size: 14px;
+  line-height: 20px;
+  white-space: normal;
+  text-align: left;
+  touch-action: manipulation;
+  box-shadow: none;
+}
+.home-institutional #territorios .home-territory-index-button[aria-pressed="true"] {
+  background: var(--surface-2);
+  border-color: var(--brand-secondary);
+  box-shadow: inset 0 0 0 1px var(--brand-secondary);
+  font-weight: 600;
+}
+.home-institutional #territorios .home-territory-index-button:hover {
+  background: var(--surface-2);
+}
+.home-institutional #territorios button:focus-visible {
+  outline: 2px solid var(--brand-secondary);
+  outline-offset: 4px;
+}
+.home-institutional #territorios .home-territory-selection {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 16px;
+}
+.home-institutional #territorios .home-territory-selection * {
+  -webkit-hyphens: none;
+  hyphens: none;
+}
+.home-institutional #territorios .home-territory-details {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+  line-height: 1.6;
+}
+.home-institutional #territorios .home-territory-details dt {
+  font-size: 14px;
+  font-weight: 600;
+}
+.home-institutional #territorios .home-territory-details dd {
+  margin-top: 4px;
+  color: var(--paper-muted);
+}
+.home-institutional #territorios .home-territory-municipios-total {
+  margin: 8px 0 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--brand-dark);
+}
+.home-institutional #territorios .home-territory-municipios-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px 12px;
+  margin-top: 8px;
+  padding-left: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+.home-institutional #territorios .home-territory-municipios-list li {
+  min-width: 0;
+  color: var(--paper-muted);
+}
+.home-institutional #territorios .home-territory-selection ul {
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.home-institutional #territorios .home-territory-references {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.home-institutional #territorios .home-territory-references ul {
+  margin-top: 8px;
+}
+.home-institutional #territorios .home-territory-references a {
+  color: var(--brand-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.home-institutional #territorios .home-territory-references a:focus-visible {
+  outline: 2px solid var(--brand-secondary);
+  outline-offset: 3px;
+}
+@media (min-width: 640px) {
+  .home-institutional #territorios .home-territory-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .home-institutional #territorios .home-territory-detail-wide {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 768px) {
+  .home-institutional #territorios .home-territory-layout {
+    padding-block: 64px;
+  }
+  .home-institutional #territorios .home-territory-explorer {
+    grid-template-columns: minmax(0, 0.45fr) minmax(0, 0.55fr);
+  }
+  .home-institutional #territorios .home-territory-map {
+    width: 100%;
+  }
+}
+@media (min-width: 1024px) {
+  .home-institutional #territorios .home-territory-copy {
+    display: grid;
+    grid-template-columns: minmax(0, 0.45fr) minmax(0, 0.55fr);
+    column-gap: 32px;
+  }
+  .home-institutional #territorios .home-territory-explorer {
+    gap: 32px;
+  }
+  .home-institutional #territorios .home-territory-copy > p:first-child {
+    grid-column: 1;
+  }
+  .home-institutional #territorios .home-territory-copy > p:last-child {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    margin-top: 0;
+  }
+  .home-institutional #territorios h2 {
+    grid-column: 1;
+    font-size: clamp(2rem, 3.25vw, 2.75rem);
+  }
+  .home-institutional #territorios .home-territory-map {
+    width: 100%;
+    max-width: 384px;
+  }
+}

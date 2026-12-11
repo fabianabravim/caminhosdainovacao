@@ -1,12 +1,14 @@
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { FileText, ListChecks, MapPinned, Users } from "lucide-react";
+import { FileCheck2, FileText, ListChecks, MapPinned, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { ConsultarEvidenciasFotograficas } from "@/components/jornada/EvidenciasFotograficas";
+import { DetalhesParticipantesAtividade } from "@/components/jornada/ParticipantesAtividade";
 import { MeuNucleoProvider } from "@/context/MeuNucleoContext";
 import { useMeuNucleo } from "@/context/meuNucleoBase";
 import { nucleos } from "@/data/nucleos";
 import { statusAtividadeLabel } from "@/data/atividades.config";
-import { supabase } from "@/integrations/supabase/client";
+import { contarConectoresAtivosPorNucleo } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/_authenticated/coordenacao")({
   head: () => ({
@@ -14,7 +16,7 @@ export const Route = createFileRoute("/_authenticated/coordenacao")({
       { title: "Área da Coordenação — Caminhos da Inovação" },
       { name: "description", content: "Visão geral do projeto Caminhos da Inovação nos 14 Núcleos Territoriais." },
       { property: "og:title", content: "Área da Coordenação — Caminhos da Inovação" },
-      { property: "og:description", content: "Acompanhamento transversal dos Núcleos, Conectores, atividades e relatórios." },
+      { property: "og:description", content: "Acompanhamento transversal dos Núcleos, Conectores e atividades." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -30,19 +32,15 @@ export const Route = createFileRoute("/_authenticated/coordenacao")({
 
 function PainelCoordenacao() {
   const { perfil, atividades } = useMeuNucleo();
-  const equipe = useQuery({
-    queryKey: ["coordenacao", "perfis"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("perfis").select("user_id,nucleo_id,ativo").eq("ativo", true).not("nucleo_id", "is", null);
-      if (error) throw error;
-      return data;
-    },
+  const conectoresPorNucleo = useQuery({
+    queryKey: ["coordenacao", "conectores-ativos-por-nucleo"],
+    queryFn: () => contarConectoresAtivosPorNucleo(),
   });
   if (perfil.perfil !== "COORDENACAO" && perfil.perfil !== "ADMINISTRADOR") return <Navigate to="/jornada" replace />;
 
-  const relatorios = atividades.filter((a) => a.tipoId.includes("relatorio"));
   const registros = atividades.filter((a) => !a.tipoId.includes("relatorio"));
-  const porNucleo = (id: string) => (equipe.data ?? []).filter((p) => p.nucleo_id === id).length;
+  const relatorios = atividades.filter((a) => a.tipoId.includes("relatorio"));
+  const porNucleo = (id: string) => conectoresPorNucleo.data?.[id] ?? 0;
 
   return (
     <div className="space-y-6">
@@ -55,10 +53,11 @@ function PainelCoordenacao() {
         </div>
       </section>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Atalho to="/mapa" Icon={MapPinned} titulo="Territórios" texto="Perfis territoriais e informações de referência." />
+        <Atalho to="/relatorios" Icon={FileText} titulo="Relatórios" texto={`${relatorios.length} relatório(s) enviado(s).`} />
+        <Atalho to="/admin-mapeamentos" Icon={FileCheck2} titulo="Revisar mapeamentos" texto="Avalie os cadastros de ambientes e suporte enviados pelos Conectores." />
         <Atalho href="#atividades" Icon={ListChecks} titulo="Atividades" texto={`${registros.length} registro(s) nos Núcleos.`} />
-        <Atalho href="#relatorios" Icon={FileText} titulo="Relatórios" texto={`${relatorios.length} relatório(s) enviado(s).`} />
       </div>
 
       <section>
@@ -69,7 +68,7 @@ function PainelCoordenacao() {
             <li key={n.id}>
               <Link to="/territorio/$nucleoId" params={{ nucleoId: n.id }} className="panel tap block rounded-lg p-4">
                 <p className="text-sm font-semibold">Núcleo {n.nome}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{equipe.isLoading ? "Carregando…" : `${porNucleo(n.id)} perfil(is) vinculado(s)`} · {atividades.filter((a) => a.nucleoId === n.id).length} atividade(s)</p>
+                <p className="mt-1 text-xs text-muted-foreground">{conectoresPorNucleo.isLoading ? "Carregando…" : conectoresPorNucleo.isError ? "Contagem indisponível" : `${porNucleo(n.id)} Conector(es) cadastrado(s)`} · {atividades.filter((a) => a.nucleoId === n.id).length} atividade(s)</p>
               </Link>
             </li>
           ))}
@@ -87,7 +86,7 @@ function PainelCoordenacao() {
   );
 }
 
-function Atalho({ to, href, Icon, titulo, texto }: { to?: "/mapa"; href?: string; Icon: typeof MapPinned; titulo: string; texto: string }) {
+function Atalho({ to, href, Icon, titulo, texto }: { to?: "/mapa" | "/admin-mapeamentos" | "/relatorios"; href?: string; Icon: typeof MapPinned; titulo: string; texto: string }) {
   const corpo = <><Icon className="h-5 w-5 text-primary" /><p className="mt-2 text-sm font-semibold">{titulo}</p><p className="mt-1 text-xs text-muted-foreground">{texto}</p></>;
   return to ? <Link to={to} className="panel tap block rounded-lg p-4">{corpo}</Link> : <a href={href} className="panel tap block rounded-lg p-4">{corpo}</a>;
 }
@@ -102,6 +101,8 @@ function Lista({ id, titulo, vazio, itens }: { id: string; titulo: string; vazio
             <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 p-4">
               <span className="min-w-0"><span className="block truncate text-sm font-medium">{a.titulo}</span><span className="text-xs text-muted-foreground">Núcleo {nucleos.find((n) => n.id === a.nucleoId)?.nome ?? a.nucleoId} · {a.data}</span></span>
               <span className="text-xs text-muted-foreground">{statusAtividadeLabel[a.status]}</span>
+              {a.status !== "rascunho" ? <ConsultarEvidenciasFotograficas ids={a.evidenciasIds ?? []} /> : null}
+              <DetalhesParticipantesAtividade forma={a.formaRealizacao} identificacao={a.participantesIdentificacao} />
             </li>
           ))}
         </ul>

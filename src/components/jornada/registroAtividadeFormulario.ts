@@ -30,8 +30,11 @@ export const registroFormularioSchema = z.object({
 export type FormularioAtividade = z.infer<typeof registroFormularioSchema>;
 export type ErrosFormulario = Partial<Record<keyof FormularioAtividade, string>>;
 
-export function errosFormulario(form: FormularioAtividade): ErrosFormulario {
-  const resultado = registroFormularioSchema.safeParse(form);
+export function errosFormulario(form: FormularioAtividade, opcoes: { tipoIdDerivadoDaMissao?: boolean } = {}): ErrosFormulario {
+  const esquema = opcoes.tipoIdDerivadoDaMissao
+    ? registroFormularioSchema.omit({ tipoId: true })
+    : registroFormularioSchema;
+  const resultado = esquema.safeParse(form);
   if (resultado.success) return {};
   return Object.fromEntries(resultado.error.issues.map((erro) => [erro.path[0], erro.message]));
 }

@@ -1,0 +1,663 @@
+/* Institutional ROTA theme and layout, scoped away from the platform pages. */
+.rota-shell {
+  --rota-main: var(--brand-primary);
+  --rota-secondary: var(--brand-secondary);
+  --rota-dark: var(--brand-dark);
+  --rota-cream: oklch(0.962 0.011 82);
+  --rota-gold: var(--energy);
+  --rota-paper: oklch(0.992 0.003 82);
+  --rota-lavender: oklch(0.956 0.018 302);
+  --font-sans: "Public Sans", system-ui, sans-serif;
+  --font-display: "Public Sans", Arial, sans-serif;
+  color: var(--rota-dark);
+  font-family: var(--font-sans);
+}
+.rota-page {
+  background: var(--rota-cream);
+  color: var(--rota-dark);
+  font-family: var(--font-sans);
+}
+.rota-page :is(h1, h2, h3, h4) {
+  font-family: var(--font-display);
+}
+.rota-hero {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--rota-cream);
+}
+.rota-hero-inner {
+  display: grid;
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: 88px 32px 96px;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: clamp(40px, 6vw, 96px);
+}
+.rota-hero-brand,
+.rota-hero-copy {
+  position: relative;
+  min-width: 0;
+}
+.rota-hero-copy {
+  max-width: 480px;
+}
+.rota-eyebrow {
+  color: var(--rota-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.8;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.rota-brand-title {
+  width: min(100%, 480px);
+  margin-top: 28px;
+  aspect-ratio: 1689 / 931;
+}
+.rota-brand-logo {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.rota-hero h2 {
+  max-width: 440px;
+  font-size: clamp(28px, 3vw, 40px);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+.rota-intro {
+  max-width: 470px;
+  margin-top: 24px;
+  color: color-mix(in oklab, var(--rota-dark) 85%, black);
+  font-size: 16px;
+  line-height: 1.9;
+}
+.rota-primary-button {
+  margin-top: 28px;
+}
+.rota-content-section {
+  padding: 80px 32px;
+}
+.rota-content-section > div {
+  width: 100%;
+  max-width: 1216px;
+  margin-inline: auto;
+}
+.rota-movements {
+  border-top: 1px solid color-mix(in oklab, var(--rota-main) 12%, transparent);
+  background: var(--rota-lavender);
+}
+.rota-movements h2 {
+  max-width: 700px;
+  letter-spacing: -0.025em;
+}
+.rota-card-path {
+  margin-top: 40px;
+}
+.rota-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+}
+.rota-movement {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid color-mix(in oklab, var(--rota-main) 20%, transparent);
+  border-radius: 8px;
+  background: var(--rota-paper);
+  transition: border-color 180ms ease;
+}
+.rota-movement-media {
+  width: 100%;
+  overflow: hidden;
+  border-bottom: 1px solid color-mix(in oklab, var(--rota-main) 12%, transparent);
+  aspect-ratio: 16 / 9;
+  background: color-mix(in oklab, var(--rota-main) 7%, var(--rota-cream));
+}
+.rota-movement-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rota-image-placeholder {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  color: var(--rota-secondary);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+.rota-letter {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: var(--rota-secondary);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+}
+.rota-editorial-copy {
+  min-width: 0;
+  padding: 32px;
+}
+.rota-movement-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.rota-movement h3 {
+  font-size: clamp(28px, 2.2vw, 32px);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+.rota-methodology {
+  margin-top: 18px;
+  color: var(--rota-dark);
+  font-size: 15px;
+  line-height: 1.9;
+}
+.rota-wiki-section {
+  background: color-mix(in oklab, var(--rota-lavender) 48%, white);
+}
+.rota-wiki-panel {
+  max-width: 1216px;
+  margin-inline: auto;
+  padding: clamp(24px, 4vw, 40px);
+  border: 1px solid color-mix(in oklab, var(--rota-main) 16%, transparent);
+  border-radius: 24px;
+  background: linear-gradient(135deg, rgb(255 255 255 / 90%), rgb(255 255 255 / 70%));
+  box-shadow: 0 18px 44px -30px rgb(70 56 104 / 28%);
+}
+.rota-wiki-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.95fr);
+  align-items: stretch;
+  gap: clamp(20px, 3vw, 32px);
+}
+.rota-wiki-copy {
+  min-width: 0;
+}
+.rota-wiki-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+.rota-wiki-icon,
+.rota-wiki-item-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in oklab, var(--rota-main) 12%, white);
+  color: var(--rota-secondary);
+}
+.rota-wiki-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+}
+.rota-wiki-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in oklab, var(--rota-main) 18%, transparent);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 70%);
+}
+.rota-wiki-status-label {
+  color: var(--rota-secondary);
+  font-size: 11px;
+  line-height: 1.6;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.rota-wiki-status-badge {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 10px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--rota-main) 10%, white);
+  color: var(--rota-secondary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.rota-wiki-aside {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(20px, 2.5vw, 28px);
+  border: 1px solid color-mix(in oklab, var(--rota-main) 18%, transparent);
+  border-radius: 20px;
+  background: color-mix(in oklab, var(--rota-secondary) 8%, white);
+}
+.rota-wiki-aside h3 {
+  color: var(--rota-dark);
+  font-size: clamp(1.2rem, 1.8vw, 1.7rem);
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+.rota-wiki-list {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rota-wiki-list li {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 40%);
+  color: var(--rota-dark);
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+.rota-wiki-item-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.rota-territory-journey {
+  padding-block: 64px;
+  background: #f2eefb;
+  color: var(--rota-dark);
+}
+.rota-territory-intro {
+  max-width: 720px;
+}
+.rota-territory-intro h2 {
+  font-size: clamp(28px, 3vw, 36px);
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.rota-territory-intro p {
+  max-width: 640px;
+  margin-top: 20px;
+  color: var(--rota-dark);
+  font-size: 16px;
+  line-height: 1.9;
+}
+.rota-territory-highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(24px, 3vw, 40px);
+  margin-top: 32px;
+}
+.rota-territory-highlights > div {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-top: 16px;
+}
+.rota-territory-highlights > div::before {
+  position: absolute;
+  top: 0;
+  width: 32px;
+  height: 1px;
+  background: var(--rota-gold);
+  content: "";
+}
+.rota-territory-highlights dt {
+  margin-top: 16px;
+  color: var(--rota-dark);
+  font-size: 14px;
+  line-height: 1.7;
+}
+.rota-territory-highlights dd {
+  display: grid;
+  max-width: 100%;
+  min-height: 80px;
+  align-content: center;
+  order: -1;
+  margin: 0;
+  color: var(--rota-secondary);
+  font-family: var(--font-display);
+  font-weight: 500;
+}
+.rota-territory-number {
+  font-size: clamp(48px, 5vw, 64px);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+.rota-territory-highlights .rota-territory-network {
+  max-width: min(100%, 260px);
+  font-size: clamp(26px, 2.6vw, 32px);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.rota-continuity-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 48px;
+}
+.rota-continuity-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  padding-top: 4px;
+}
+.rota-continuity-label svg {
+  flex-shrink: 0;
+}
+.rota-continuity-label p {
+  max-width: 180px;
+  color: var(--rota-cream);
+  line-height: 1.8;
+}
+.rota-continuity-inner > div,
+.rota-final-copy {
+  min-width: 0;
+}
+.rota-continuity .font-display {
+  max-width: 840px;
+  text-wrap: pretty;
+}
+.rota-final-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 48px;
+}
+.rota-final-copy {
+  max-width: 720px;
+}
+.rota-final h2 {
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+@media (hover: hover) and (pointer: fine) {
+  .rota-movement:hover {
+    border-color: color-mix(in oklab, var(--rota-secondary) 55%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rota-movement {
+    transition: none;
+  }
+}
+@media (max-width: 1023px) {
+  .rota-hero-inner {
+    padding-block: 64px;
+    gap: 40px;
+  }
+  .rota-cards {
+    gap: 22px;
+  }
+  .rota-editorial-copy {
+    padding: 28px 24px;
+  }
+  .rota-continuity-inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr);
+    gap: 32px;
+  }
+  .rota-final-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 32px;
+  }
+}
+@media (max-width: 767px) {
+  .rota-hero-inner {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 48px 20px 56px;
+    gap: 40px;
+  }
+  .rota-content-section {
+    padding: 56px 20px;
+  }
+  .rota-territory-highlights {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    margin-top: 32px;
+  }
+  .rota-territory-highlights dd {
+    min-height: 0;
+  }
+  .rota-cards {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .rota-card-path {
+    margin-top: 32px;
+    padding: 0;
+  }
+  .rota-editorial-copy {
+    padding: 24px 20px;
+  }
+  .rota-movement h3 {
+    font-size: 28px;
+  }
+  .rota-methodology {
+    margin-top: 14px;
+    font-size: 15px;
+  }
+  .rota-wiki-layout,
+  .rota-continuity-inner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .rota-wiki-status {
+    width: fit-content;
+  }
+  .rota-continuity-inner {
+    gap: 28px;
+  }
+  .rota-continuity-label {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+    padding-top: 0;
+  }
+  .rota-continuity-label p {
+    max-width: none;
+  }
+}
+
+/* Public ROTA harmonization. No shared tokens or Home styles are changed. */
+.rota-page {
+  --font-display: "Public Sans", Arial, sans-serif;
+  font-family: "Public Sans", Arial, sans-serif;
+}
+.rota-page :is(h2, h3),
+.rota-page .font-display,
+.rota-page .rota-letter,
+.rota-page .rota-territory-highlights dd {
+  font-family: "Public Sans", Arial, sans-serif;
+}
+.rota-page h2 {
+  font-size: clamp(28px, 2.5vw, 36px);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+.rota-page .rota-hero h2 {
+  font-size: clamp(28px, 3vw, 40px);
+}
+.rota-page .rota-movement h3 {
+  font-size: clamp(22px, 2vw, 26px);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0;
+}
+.rota-page .rota-letter {
+  font-weight: 600;
+}
+.rota-page :is(.rota-intro, .rota-methodology, .rota-territory-intro p) {
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.75;
+  letter-spacing: 0;
+}
+.rota-page .rota-territory-highlights dd {
+  font-weight: 600;
+}
+.rota-page .rota-territory-number {
+  letter-spacing: -0.025em;
+}
+.rota-page .rota-territory-highlights .rota-territory-network {
+  font-size: clamp(26px, 2.3vw, 30px);
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+.rota-page .rota-continuity .font-display {
+  font-size: clamp(22px, 2.1vw, 28px);
+  font-weight: 400;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+.rota-page .rota-content-section .text-xs {
+  font-weight: 600;
+}
+.rota-page .public-header-access {
+  align-self: auto;
+}
+/* The auxiliary text-xs rules must not resize access buttons. */
+.rota-page .rota-content-section a.public-header-access {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+/* Same treatment as the shared access button; the local navigation arrow stays downward. */
+.rota-page a.rota-primary-button {
+  min-height: 0;
+  height: 32px;
+  padding: 0 18px;
+  gap: 10px;
+  background: #6b4fa0;
+  color: #fff;
+  font-family: "Public Sans", Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+}
+.rota-page a.rota-primary-button:hover {
+  background: #604790;
+  color: #fff;
+}
+.rota-page .public-header-access:focus-visible,
+.rota-page a.rota-primary-button:focus-visible {
+  outline: 2px solid #463868;
+  outline-offset: 4px;
+  box-shadow: none;
+}
+@media (max-width: 1279px) {
+  .rota-page a.rota-primary-button {
+    height: 40px;
+  }
+}
+
+/* Photographic ROTA sections use only assets supplied with the project. */
+.rota-page .rota-hero { background: #fff; }
+.rota-page .rota-hero::before,
+.rota-page .rota-hero::after,
+.rota-page .rota-hero .rota-hero-brand::before,
+.rota-page .rota-hero .rota-hero-copy::before { display: none; }
+.rota-page .rota-hero-inner {
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  gap: clamp(32px, 5vw, 72px);
+  padding-block: 64px;
+}
+.rota-page .rota-hero-text { min-width: 0; }
+.rota-page .rota-hero .rota-brand-title { margin-top: 20px; width: min(100%, 360px); }
+.rota-page .rota-hero-copy { margin-top: 24px; }
+.rota-page .rota-hero-photo { min-width: 0; overflow: hidden; border-radius: 12px; }
+.rota-page .rota-hero-photo img { display: block; width: 100%; height: auto; }
+@media (min-width: 1024px) {
+  .rota-page .rota-hero-text { padding-bottom: 15px; }
+  .rota-page .rota-hero .rota-brand-title { width: min(100%, 420px); aspect-ratio: 1689 / 800; overflow: hidden; margin-left: -21px; }
+  .rota-page .rota-hero .rota-brand-logo { width: 100%; height: auto; transform: translateY(-17%); }
+  .rota-page .rota-hero-copy { margin-top: 8px; }
+}
+@media (max-width: 767px) {
+  .rota-page .rota-hero-inner { grid-template-columns: minmax(0, 1fr); gap: 24px; padding-block: 24px 32px; }
+  .rota-page .rota-hero-brand { text-align: center; }
+  .rota-page .rota-hero .rota-brand-title { width: min(100%, 280px); height: auto; min-height: 0; aspect-ratio: 1689 / 670; overflow: hidden; margin: 16px auto 0; }
+  .rota-page .rota-hero .rota-brand-logo { width: 100%; height: auto; transform: translateY(-17%); }
+  .rota-page .rota-hero-copy { margin-top: 20px; }
+}
+.rota-page .rota-connectors { background: #f8f6fb; }
+.rota-page .rota-connectors-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
+.rota-page .rota-connectors-layout > img { display: block; width: 100%; height: auto; border-radius: 12px; }
+.rota-page .rota-connectors-copy { min-width: 0; }
+.rota-page .rota-connectors-copy p,
+.rota-page .rota-gallery-intro { margin-top: 20px; max-width: 650px; font-size: 16px; line-height: 1.75; color: #463868; }
+.rota-page .rota-gallery { background: #fff; }
+.rota-page .rota-gallery-intro { max-width: 100%; margin-top: 16px; color: #4b5563; }
+.rota-page .rota-registro { margin-top: 48px; }
+.rota-page .rota-registro + .rota-registro { margin-top: 64px; }
+.rota-page .rota-registro .rota-registro-category { color: #463868; font-size: 32px; font-weight: 600; line-height: 1.3; }
+.rota-page .rota-registro-subtitle { margin-top: 8px; color: #6b4fa0; font-size: 16px; font-weight: 600; line-height: 1.4; }
+.rota-page .rota-registro-description { max-width: 100%; margin-top: 14px; color: #4b5563; font-size: 16px; line-height: 1.75; }
+.rota-page .rota-registro-meta { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 12px; color: #6b7280; font-size: 14px; }
+.rota-page .rota-registro-meta span { display: inline-flex; align-items: center; gap: 6px; }
+.rota-page .rota-gallery-viewport { overflow: hidden; margin-top: 32px; touch-action: pan-y pinch-zoom; }
+.rota-page .rota-gallery-viewport:focus-visible { outline: 2px solid #6b4fa0; outline-offset: 4px; }
+.rota-page .rota-gallery-track { display: flex; margin-left: -20px; }
+.rota-page .rota-gallery-slide { flex: 0 0 33.333%; min-width: 0; padding-left: 20px; }
+.rota-page .rota-gallery-item { display: block; width: 100%; aspect-ratio: 3 / 2; overflow: hidden; border: 0; border-radius: 12px; padding: 0; background: #ede8f5; cursor: zoom-in; }
+.rota-page .rota-gallery-item:focus-visible { outline: 3px solid #6b4fa0; outline-offset: 4px; }
+.rota-page .rota-gallery-item img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rota-page .rota-gallery-controls, .rota-page .rota-gallery-dots { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.rota-page .rota-gallery-controls { margin-top: 20px; }
+.rota-page .rota-gallery-controls > button, .rota-lightbox-controls button { display: grid; place-items: center; width: 38px; height: 38px; color: #6b4fa0; border: 1px solid #e5e0ed; border-radius: 50%; background: white; }
+.rota-page .rota-gallery-controls > button:disabled { opacity: .4; }
+.rota-page .rota-gallery-dots button { width: 9px; height: 9px; border-radius: 50%; background: #d6cde4; }
+.rota-page .rota-gallery-dots button[aria-current="true"] { background: #6b4fa0; }
+.rota-page .rota-gallery-controls button:focus-visible, .rota-lightbox-controls button:focus-visible { outline: 2px solid #6b4fa0; outline-offset: 3px; }
+.rota-lightbox { width: min(94vw, 1024px); max-height: 94dvh; }
+.rota-lightbox-image { display: block; width: 100%; max-height: 75dvh; object-fit: contain; }
+.rota-lightbox-credit { font-size: 12px; color: #ddd; text-align: center; }
+.rota-lightbox-controls { display: flex; justify-content: center; gap: 20px; }
+@media (min-width: 768px) and (max-width: 1023px) {
+  .rota-page .rota-gallery-slide { flex-basis: 50%; }
+}
+@media (max-width: 767px) {
+  .rota-page .rota-registro .rota-registro-category { font-size: 24px; }
+  .rota-page .rota-registro-subtitle { font-size: 14px; }
+  .rota-page .rota-connectors-layout { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .rota-page .rota-connectors-copy p { text-align: justify; text-align-last: left; hyphens: none; }
+  .rota-page .rota-registro-description { font-size: 15px; line-height: 1.6; text-align: justify; text-align-last: left; hyphens: none; }
+  .rota-page .rota-gallery-slide { flex-basis: 100%; }
+}
+
+/* Match the Home header using ROTA's existing institutional dark purple. */
+.rota-shell header {
+  background-color: var(--rota-dark);
+}

@@ -1,4 +1,5 @@
 import type { MissaoTerritorialConfig } from "@/types";
+import { missaoSuporteId } from "./mapeamentoSuporte";
 
 /**
  * MOVIMENTOS OFICIAIS DA ROTA DA INOVAÇÃO
@@ -21,13 +22,17 @@ export const nomeMovimento: Record<MovimentoId, string> = {
 export const movimentoPorMissao: Readonly<Record<string, MovimentoId>> = Object.freeze({
   "exp-mapear-ator": "reconhecer",
   "exp-ambiente": "reconhecer",
+  [missaoSuporteId]: "reconhecer",
   "des-iniciativa": "reconhecer",
   "exp-escuta": "ouvir",
   "des-oportunidade": "ouvir",
+  "des-mapeamento-oportunidades": "traduzir",
+  "des-mapeamento-lacunas": "traduzir",
   "des-vocacao": "traduzir",
   "tra-oficina": "traduzir",
   "tra-resultado": "traduzir",
   "con-articulacao": "articular",
+  "tra-articulacoes-realizadas": "articular",
   "con-conexao-atores": "articular",
   "con-outro-nucleo": "articular",
   "tra-mobilizar": "articular",
@@ -50,7 +55,7 @@ export function calcularProgressoPorMovimento(
 ): Record<MovimentoId, number> {
   return Object.fromEntries(
     ordemMovimentos.map((mov) => {
-      const lista = missoesDoMovimento(missoes, mov);
+      const lista = missoesDoMovimento(missoes, mov).filter((m) => m.metaTotal > 0);
       const meta = lista.reduce((s, m) => s + m.metaTotal, 0);
       const feito = lista.reduce((s, m) => s + Math.min(m.progressoAtual, m.metaTotal), 0);
       return [mov, meta > 0 ? Math.round((feito / meta) * 100) : 0];
@@ -59,8 +64,11 @@ export function calcularProgressoPorMovimento(
 }
 
 export function pontuacaoTotalMovimento(
-  missoes: Pick<MissaoTerritorialConfig, "id" | "ativo" | "pontuacao">[],
+  missoes: Pick<MissaoTerritorialConfig, "id" | "ativo" | "pontuacao" | "metaTotal" | "pontuacaoPorRegistro">[],
   movimento: MovimentoId,
 ): number {
-  return missoesDoMovimento(missoes, movimento).reduce((s, m) => s + m.pontuacao, 0);
+  return missoesDoMovimento(missoes, movimento).filter((m) => !m.pontuacaoPorRegistro).reduce(
+    (s, m) => s + m.pontuacao * (m.pontuacaoPorRegistro ? m.metaTotal : 1),
+    0,
+  );
 }

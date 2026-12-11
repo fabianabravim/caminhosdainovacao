@@ -85,6 +85,12 @@
   --color-brand-primary: var(--brand-primary);
   --color-brand-secondary: var(--brand-secondary);
   --color-brand-dark: var(--brand-dark);
+  --color-rota-main: var(--rota-main);
+  --color-rota-secondary: var(--rota-secondary);
+  --color-rota-dark: var(--rota-dark);
+  --color-rota-cream: var(--rota-cream);
+  --color-rota-gold: var(--rota-gold);
+  --color-rota-paper: var(--rota-paper);
   --color-energy: var(--energy);
   --color-energy-soft: var(--energy-soft);
   --font-brand: "Amsi Pro", Arial, ui-sans-serif, system-ui, sans-serif;
@@ -139,8 +145,8 @@
   --map-fill-end: color-mix(in oklab, var(--brand-secondary) 17%, white);
   --login-wash: var(--surface);
   /* Degradê branco suave apenas na lateral esquerda, onde ficam marca e textos. */
-  --login-overlay: linear-gradient(to right, color-mix(in oklab, var(--login-wash) 92%, transparent) 0%, color-mix(in oklab, var(--login-wash) 60%, transparent) 30%, color-mix(in oklab, var(--login-wash) 22%, transparent) 55%, transparent 78%);
-  --login-overlay-mobile: linear-gradient(to bottom, color-mix(in oklab, var(--login-wash) 86%, transparent) 0%, color-mix(in oklab, var(--login-wash) 56%, transparent) 38%, color-mix(in oklab, var(--login-wash) 20%, transparent) 72%, transparent 100%);
+  --login-overlay: linear-gradient(to right, color-mix(in oklab, var(--login-wash) 96%, transparent) 0%, color-mix(in oklab, var(--login-wash) 68%, transparent) 30%, color-mix(in oklab, var(--login-wash) 28%, transparent) 55%, transparent 78%);
+  --login-overlay-mobile: linear-gradient(to bottom, color-mix(in oklab, var(--login-wash) 92%, transparent) 0%, color-mix(in oklab, var(--login-wash) 64%, transparent) 38%, color-mix(in oklab, var(--login-wash) 26%, transparent) 72%, transparent 100%);
 }
 
 .rota-login-overlay {
@@ -381,4 +387,30 @@
 @utility anim-mapa-conexoes {
   opacity: 0;
   animation: mapa-surge 1.6s ease-out 3.2s forwards;
+}
+
+@media print {
+  body.ouvir-print-mode * {
+    visibility: hidden !important;
+  }
+
+  body.ouvir-print-mode .ouvir-print-target,
+  body.ouvir-print-mode .ouvir-print-target * {
+    visibility: visible !important;
+  }
+
+  body.ouvir-print-mode .ouvir-print-target {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    border: 0 !important;
+    padding: 0 !important;
+    color: #111 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+
+  body.ouvir-print-mode .ouvir-no-print {
+    display: none !important;
+  }
 }

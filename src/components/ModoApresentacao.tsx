@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { MapaVivo } from "@/components/MapaVivo";
 import { conexoes as conexoesBase, nucleos } from "@/data/nucleos";
 import { descobertas } from "@/data/descobertas";
@@ -16,10 +17,14 @@ const etapas = [
 ] as const;
 
 export function ModoApresentacao({ onSair }: { onSair: () => void }) {
+  const navigate = useNavigate();
   const [etapa, setEtapa] = useState(0);
   const [revelados, setRevelados] = useState(0);
   const [ciclo, setCiclo] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
+  const mapaRef = useRef<HTMLDivElement>(null);
+  const [selecionadoMapa, setSelecionadoMapa] = useState<string | null>(null);
+  const [tooltipMapa, setTooltipMapa] = useState<{ id: string; left: number; top: number } | null>(null);
 
   useEffect(() => {
     containerRef.current?.requestFullscreen?.().catch(() => {});
@@ -67,6 +72,15 @@ export function ModoApresentacao({ onSair }: { onSair: () => void }) {
     setCiclo((c) => c + 1);
   };
 
+  const selecionarTerritorio = (id: string) => {
+    if (window.matchMedia("(hover: none)").matches && selecionadoMapa !== id) {
+      setSelecionadoMapa(id);
+      setTooltipMapa((atual) => atual ? { ...atual, id } : atual);
+      return;
+    }
+    void navigate({ to: "/territorio/$nucleoId", params: { nucleoId: id } });
+  };
+
   const legenda = (() => {
     switch (etapa) {
       case 0:
@@ -103,17 +117,30 @@ export function ModoApresentacao({ onSair }: { onSair: () => void }) {
         style={{ transform: `scale(${zoom})` }}
       >
         <div
-          className="h-[92vh] max-w-[95vw]"
+          ref={mapaRef}
+          className="relative h-[92vh] max-w-[95vw]"
           style={{ aspectRatio: `${ES_VIEW_WIDTH} / ${ES_VIEW_HEIGHT}` }}
         >
           <MapaVivo
             conexoes={conexoesBase}
-            labels={etapa >= 6}
-            interativo={false}
-            particulas={etapa >= 4}
+            selecionado={selecionadoMapa}
+            onSelecionar={selecionarTerritorio}
+            onHover={(id) => { if (!id && !(selecionadoMapa && window.matchMedia("(hover: none)").matches)) setTooltipMapa(null); }}
+            onHoverArea={(area) => {
+              const bounds = mapaRef.current?.getBoundingClientRect();
+              if (!area || !bounds) { if (!(selecionadoMapa && window.matchMedia("(hover: none)").matches)) setTooltipMapa(null); return; }
+              setTooltipMapa({ id: area.id, left: Math.max(8, Math.min(bounds.width - 200, area.clientX - bounds.left + 12)), top: Math.max(8, Math.min(bounds.height - 44, area.clientY - bounds.top - 18)) });
+            }}
+            divisoesHero={etapa >= 6}
+            interativo={etapa >= 6}
             visiveis={visiveis}
             conexoesVisiveis={mostrarConexoes}
           />
+          {etapa >= 6 && tooltipMapa ? (
+            <div role="tooltip" className="pointer-events-none absolute z-30 max-w-[min(12rem,80vw)] rounded-md bg-[#463868] px-3 py-1.5 text-xs font-semibold leading-snug text-white shadow-lg" style={{ left: tooltipMapa.left, top: tooltipMapa.top }}>
+              {nucleos.find((nucleo) => nucleo.id === tooltipMapa.id)?.nome}
+            </div>
+          ) : null}
         </div>
       </div>
 

@@ -7,7 +7,7 @@ import { MeuNucleoProvider } from "@/context/MeuNucleoContext";
 export const Route = createFileRoute("/_authenticated/missoes")({
   head: () => ({ meta: [
     { title: "Missões do Território — ROTA da Inovação" },
-    { name: "description", content: "Acompanhe as 12 missões nos movimentos Reconhecer, Ouvir, Traduzir e Articular e o progresso validado do seu Núcleo." },
+    { name: "description", content: "Acompanhe as 13 missões nos movimentos Reconhecer, Ouvir, Traduzir e Articular e o progresso validado do seu Núcleo." },
     { property: "og:title", content: "Missões do Território — ROTA da Inovação" },
     { property: "og:description", content: "Metas territoriais nos quatro movimentos oficiais: Reconhecer, Ouvir, Traduzir e Articular." },
     { property: "og:type", content: "website" },
@@ -20,7 +20,14 @@ function MissoesPage() {
   return (
     <MeuNucleoProvider>
       <RegistroAtividadeProvider>
-        <AppShell titulo="Missões do Território" subtitulo="O que precisamos alcançar" mostrarPontos={false} ampla jornadaResponsiva>
+        <AppShell
+          titulo="Missões do Território"
+          subtitulo="O que precisamos alcançar"
+          tituloClassName="max-sm:text-[26px]"
+          subtituloClassName="max-sm:mt-2 max-sm:overflow-visible max-sm:whitespace-normal max-sm:text-clip max-sm:text-[16px]"
+          ampla
+          jornadaResponsiva
+        >
           <div className="space-y-6">
             <section className="relative overflow-hidden rounded-lg bg-brand-dark px-5 py-8 text-primary-foreground sm:px-8">
               <div className="topo-lines absolute inset-0 opacity-35" />

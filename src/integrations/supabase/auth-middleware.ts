@@ -31,6 +31,69 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
   };
 }
 
+function safeText(value: unknown, maxLength = 256): string | null {
+  if (typeof value !== 'string') return null;
+  return value.replace(/[\r\n\t]/g, ' ').slice(0, maxLength);
+}
+
+function supabaseProjectId(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const hostname = new URL(value).hostname.toLowerCase();
+    if (!hostname.endsWith('.supabase.co')) return null;
+    const projectId = hostname.slice(0, -'.supabase.co'.length);
+    return /^[a-z0-9-]{1,64}$/.test(projectId) ? projectId : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeJwtDiagnostics(token: string, configuredUrl: string) {
+  let alg: string | null = null;
+  let iss: string | null = null;
+  let aud: string | string[] | null = null;
+
+  try {
+    const [encodedHeader, encodedPayload] = token.split('.');
+    if (!encodedHeader || !encodedPayload) throw new Error('Malformed JWT');
+    const header = JSON.parse(Buffer.from(encodedHeader, 'base64url').toString('utf8')) as Record<string, unknown>;
+    const payload = JSON.parse(Buffer.from(encodedPayload, 'base64url').toString('utf8')) as Record<string, unknown>;
+    alg = safeText(header['alg'], 32);
+    iss = safeText(payload['iss']);
+    const audience = payload['aud'];
+    if (typeof audience === 'string') {
+      aud = safeText(audience, 128);
+    } else if (Array.isArray(audience)) {
+      aud = audience.slice(0, 8).map((item) => safeText(item, 128)).filter((item): item is string => item !== null);
+    }
+  } catch {
+    // Malformed JWT diagnostics stay empty; authorization remains getClaims' job.
+  }
+
+  return {
+    alg,
+    iss,
+    aud,
+    configuredProjectId: supabaseProjectId(configuredUrl),
+    issuerProjectId: supabaseProjectId(iss),
+  };
+}
+
+function logClaimsFailure(error: unknown, token: string, configuredUrl: string) {
+  const details = typeof error === 'object' && error !== null
+    ? error as { status?: unknown; code?: unknown }
+    : {};
+  const httpStatus = typeof details.status === 'number' && Number.isInteger(details.status)
+    ? details.status
+    : null;
+
+  console.error('[Supabase auth] getClaims validation failed', {
+    httpStatus,
+    errorCode: safeText(details.code, 80),
+    ...safeJwtDiagnostics(token, configuredUrl),
+  });
+}
+
 export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server(
   async ({ next }) => {
     
@@ -91,8 +154,17 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
       }
     );
 
-    const { data, error } = await supabase.auth.getClaims(token);
+    let claimsResult: Awaited<ReturnType<typeof supabase.auth.getClaims>>;
+    try {
+      claimsResult = await supabase.auth.getClaims(token);
+    } catch (error) {
+      logClaimsFailure(error, token, SUPABASE_URL);
+      throw error;
+    }
+
+    const { data, error } = claimsResult;
     if (error || !data?.claims) {
+      logClaimsFailure(error, token, SUPABASE_URL);
       throw new Error('Unauthorized: Invalid token');
     }
 

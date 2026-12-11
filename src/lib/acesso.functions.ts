@@ -49,19 +49,25 @@ export const vincularPerfilAutorizado = createServerFn({ method: "POST" })
       throw new Error("Este acesso já está vinculado a outra conta.");
     }
 
-    const { error: perfilError } = await supabaseAdmin.from("perfis").insert({
-      user_id: context.userId,
-      nome: autorizado.nome,
-      email: autorizado.email,
-      nucleo_id: autorizado.nucleo_id,
-      demonstrativo: autorizado.demonstrativo,
-    });
+    const { error: perfilError } = await supabaseAdmin.from("perfis").upsert(
+      {
+        user_id: context.userId,
+        nome: autorizado.nome,
+        email: autorizado.email,
+        nucleo_id: autorizado.nucleo_id,
+        demonstrativo: autorizado.demonstrativo,
+      },
+      { onConflict: "user_id", ignoreDuplicates: true },
+    );
     if (perfilError) throw new Error("Não foi possível criar o perfil autorizado.");
 
-    const { error: roleError } = await supabaseAdmin.from("user_roles").insert({
-      user_id: context.userId,
-      role: autorizado.role,
-    });
+    const { error: roleError } = await supabaseAdmin.from("user_roles").upsert(
+      {
+        user_id: context.userId,
+        role: autorizado.role,
+      },
+      { onConflict: "user_id,role", ignoreDuplicates: true },
+    );
     if (roleError) {
       await supabaseAdmin.from("perfis").delete().eq("user_id", context.userId);
       throw new Error("Não foi possível concluir o vínculo do perfil.");

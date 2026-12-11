@@ -1,14 +1,42 @@
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Compass, Flag, Route as RouteIcon, User } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 
 const itens = [
   { to: "/mapa", label: "Territórios", Icon: Compass },
   { to: "/missoes", label: "Missões", Icon: Flag },
-  { to: "/jornada", label: "Jornada", Icon: RouteIcon },
+  { to: "/jornada", label: "Visão geral", Icon: RouteIcon },
   { to: "/perfil", label: "Perfil", Icon: User },
 ] as const;
 
 export function BottomNav({ compacta = false }: { compacta?: boolean }) {
+  const [visivel, setVisivel] = useState(false);
+
+  useEffect(() => {
+    let ativo = true;
+    void (async () => {
+      const { data: sessao, error: erroSessao } = await supabase.auth.getUser();
+      if (erroSessao || !sessao.user) {
+        return;
+      }
+
+      const { data: papeis, error } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", sessao.user.id);
+
+      if (ativo && !error) {
+        const papeisConfirmados = papeis ?? [];
+        const perfilRestrito = papeisConfirmados.some(({ role }) => role === "COORDENACAO" || role === "ADMINISTRADOR");
+        setVisivel(!perfilRestrito && papeisConfirmados.some(({ role }) => role === "CONECTOR"));
+      }
+    })();
+    return () => { ativo = false; };
+  }, []);
+
+  if (!visivel) return null;
+
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-surface/94 shadow-[0_-12px_34px_-24px_color-mix(in_oklab,var(--brand-dark)_38%,transparent)] backdrop-blur-xl">
       <ul className="mx-auto grid max-w-3xl grid-cols-4 px-1 sm:px-3">

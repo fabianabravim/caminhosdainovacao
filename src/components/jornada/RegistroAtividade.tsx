@@ -1,14 +1,25 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Dialog, DialogPortal, DialogOverlay } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { criarEnvioUnico, errosFormulario, formularioAlterado, vinculoRegistro, type ErrosFormulario, type FormularioAtividade } from "./registroAtividadeFormulario";
-import { Camera, Check, FileText, Link as LinkIcon, Plus, X } from "lucide-react";
+import { ArrowLeft, Building2, Check, FileText, Handshake, Link as LinkIcon, Plus, X, type LucideIcon } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { tipoAtividadeMap, tiposAtividade } from "@/data/atividades.config";
+import { missoesComTipoAtividadeInterno, tipoAtividadeMap, tiposAtividadeParaPerfil, tipoAtividadePorFonte, tiposAtividade } from "@/data/atividades.config";
 import { AjudaInovacao } from "@/components/jornada/AjudaInovacao";
 import { useMeuNucleo, type ResultadoRegistro } from "@/context/meuNucleoBase";
 import { missaoTerritorialMap } from "@/data/missoes.config";
+import { apresentacaoDoMovimento } from "@/data/missoes.apresentacao";
+import { missaoSuporteId } from "@/data/mapeamentoSuporte";
+import { movimentosApresentacao } from "@/data/movimentos.apresentacao";
+import type { MovimentoId } from "@/data/movimentos";
+import { ConsultarEvidenciasFotograficas, EvidenciasFotograficas } from "./EvidenciasFotograficas";
+import { FormularioMapeamentoOportunidadesLacunas } from "./FormularioMapeamentoOportunidadesLacunas";
+import { FormularioArticulacoesRealizadas } from "./FormularioArticulacoesRealizadas";
+import { useEvidenciasFotograficas } from "@/hooks/use-evidencias-fotograficas";
+import { DetalhesParticipantesAtividade, ParticipantesAtividade } from "./ParticipantesAtividade";
+import { erroParticipantes, selecaoInicial, type SelecaoParticipantes } from "@/lib/participantesAtividade";
 import {
   RegistroAtividadeContext as Ctx,
   useRegistroAtividade,
@@ -18,24 +29,205 @@ import {
 // O hook e o contexto vivem em `registroAtividadeBase.ts` para este arquivo
 // exportar apenas componentes — compatível com Fast Refresh.
 
+const classeDialogRegistro = "panel fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] min-w-0 max-w-[640px] -translate-x-1/2 -translate-y-1/2 overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl p-4 shadow-xl sm:p-6 lg:p-8";
+const classeSobreposicaoRegistro = "bg-brand-dark/40 backdrop-filter-none";
+const missoesArticularDescontinuadas = new Set([
+  "con-articulacao",
+  "con-conexao-atores",
+  "con-outro-nucleo",
+  "tra-mobilizar",
+]);
+const missoesTraduzirSubstituidas = new Set([
+  "des-vocacao",
+  "tra-oficina",
+  "tra-resultado",
+]);
+const missoesSemNovosRegistros = new Set([
+  ...missoesArticularDescontinuadas,
+  ...missoesTraduzirSubstituidas,
+]);
+function missaoDeCadastroValida(missaoId?: string) {
+  return Boolean(missaoId && !missoesSemNovosRegistros.has(missaoId)
+    && (missaoId === "exp-ambiente" || missaoId === missaoSuporteId || missaoTerritorialMap[missaoId]));
+}
+function missaoHistoricaValida(missaoId?: string) {
+  return Boolean(missaoId && missaoTerritorialMap[missaoId]);
+}
+
 /**
  * Porta de entrada única do trabalho real: um só sistema de registro de
  * atividade, usado pelo CTA principal e pelos CTAs contextuais das missões.
  */
 export function RegistroAtividadeProvider({ children }: { children: ReactNode }) {
+  const { perfil } = useMeuNucleo();
   const [preset, setPreset] = useState<Preset | null>(null);
+  const [selecao, setSelecao] = useState<MovimentoId | "movimentos" | null>(null);
   const origem = useRef<HTMLElement | null>(null);
-  const abrir = useCallback((p?: Preset) => {
+  const navigate = useNavigate();
+  const guardarOrigem = useCallback(() => {
     origem.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    setPreset(p ?? {});
   }, []);
-  const value = useMemo(() => ({ abrir }), [abrir]);
+  const abrir = useCallback((p?: Preset) => {
+    const missaoId = p?.rascunho?.missaoId ?? p?.missaoId;
+    if (!p?.rascunho && missaoId && missoesSemNovosRegistros.has(missaoId)) return;
+    const cadastroPermitido = p?.rascunho ? missaoHistoricaValida(missaoId) : missaoDeCadastroValida(missaoId);
+    if (perfil.perfil === "CONECTOR" && !cadastroPermitido) return;
+    guardarOrigem();
+    setSelecao(p ? null : "movimentos");
+    setPreset(p ?? null);
+  }, [guardarOrigem, perfil.perfil]);
+  const iniciarFormulario = useCallback((missaoId?: string, dadosSecundarios = false) => {
+    if (missaoId && missoesSemNovosRegistros.has(missaoId)) return;
+    if (dadosSecundarios && !missaoId) return;
+    if (missaoId === "exp-ambiente") {
+      setSelecao(null);
+      void navigate({ to: "/mapeamento-ambiente", search: { cadastro: "novo" }, state: { origemRegistroMissao: missaoId } });
+      return;
+    }
+    if (missaoId === missaoSuporteId) {
+      setSelecao(null);
+      void navigate({ to: "/mapeamento-suporte", search: { cadastro: "novo" }, state: { origemRegistroMissao: missaoId } });
+      return;
+    }
+    const missao = missaoId ? missaoTerritorialMap[missaoId] : undefined;
+    setPreset({ dadosSecundarios, ...(missao ? { missaoId: missao.id, tipoId: tipoAtividadePorFonte(missao.fonteProgresso)?.id } : {}) });
+  }, [navigate]);
+  const abrirMissao = useCallback((missaoId?: string, dadosSecundarios?: boolean) => {
+    if (dadosSecundarios && !missaoId) return;
+    if (perfil.perfil === "CONECTOR" && !missaoDeCadastroValida(missaoId)) return;
+    guardarOrigem();
+    setSelecao(null);
+    iniciarFormulario(missaoId, dadosSecundarios);
+  }, [guardarOrigem, iniciarFormulario, perfil.perfil]);
+  const value = useMemo(() => ({ abrir, abrirMissao }), [abrir, abrirMissao]);
+  const fechar = () => {
+    setPreset(null);
+    setSelecao(null);
+  };
 
   return (
     <Ctx.Provider value={value}>
       {children}
-      {preset ? <ModalAtividade preset={preset} origem={origem.current} onClose={() => setPreset(null)} /> : null}
+      {preset ? (
+        preset.rascunho?.missaoId === "tra-articulacoes-realizadas" || preset.missaoId === "tra-articulacoes-realizadas"
+          ? <FormularioArticulacoesRealizadas {...(preset.rascunho ? { rascunho: preset.rascunho } : {})} origem={origem.current} onClose={fechar} />
+          : preset.rascunho?.missaoId === "des-mapeamento-oportunidades" || preset.rascunho?.missaoId === "des-mapeamento-lacunas"
+          || preset.missaoId === "des-mapeamento-oportunidades" || preset.missaoId === "des-mapeamento-lacunas"
+          ? <FormularioMapeamentoOportunidadesLacunas
+              missaoId={preset.rascunho?.missaoId ?? preset.missaoId!}
+              {...(preset.rascunho ? { rascunho: preset.rascunho } : {})}
+              origem={origem.current}
+              onClose={fechar}
+            />
+          : <ModalAtividade
+          preset={preset}
+          origem={origem.current}
+          onClose={fechar}
+          onVoltar={selecao ? () => setPreset(null) : undefined}
+        />
+      ) : selecao ? (
+        <SelecionarMissao selecao={selecao} selecionarMovimento={setSelecao} selecionarMissao={iniciarFormulario} origem={origem.current} onClose={fechar} />
+      ) : null}
     </Ctx.Provider>
+  );
+}
+
+function SelecionarMissao({ selecao, selecionarMovimento, selecionarMissao, origem, onClose }: {
+  selecao: MovimentoId | "movimentos";
+  selecionarMovimento: (movimento: MovimentoId | "movimentos") => void;
+  selecionarMissao: (missaoId?: string, dadosSecundarios?: boolean) => void;
+  origem: HTMLElement | null;
+  onClose: () => void;
+}) {
+  const { missoesPorMovimento } = useMeuNucleo();
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const movimento = movimentosApresentacao.find(({ id }) => id === selecao);
+  const apresentacao = movimento ? apresentacaoDoMovimento(movimento.id, missoesPorMovimento(movimento.id)) : undefined;
+  const missoes = apresentacao?.bloco?.cartoes.map((cartao) => ({
+    id: cartao.chave, missaoId: cartao.missaoId, titulo: cartao.titulo, descricao: cartao.descricao,
+    Icon: cartao.chave === "ambientes" ? Building2 : Handshake, dadosSecundarios: cartao.chave === "suporte",
+  })) ?? apresentacao?.missoes.filter((missao) => missao.status !== "concluida").map((missao) => ({
+    id: missao.id, missaoId: missao.id, titulo: missao.titulo, descricao: missao.descricao, Icon: FileText, dadosSecundarios: false,
+  }));
+
+  useEffect(() => { titulo.current?.focus(); }, [selecao]);
+
+  return (
+    <Dialog open onOpenChange={(aberto) => { if (!aberto) onClose(); }}>
+      <DialogPortal>
+        <DialogOverlay className={classeSobreposicaoRegistro} />
+        <DialogPrimitive.Content
+          className={`${classeDialogRegistro} max-sm:max-h-[85dvh]`}
+          onOpenAutoFocus={(event) => { event.preventDefault(); titulo.current?.focus(); }}
+          onCloseAutoFocus={(event) => { event.preventDefault(); origem?.focus(); }}
+        >
+          <div className="flex items-start justify-between gap-2 sm:gap-3">
+            <div>
+              <DialogPrimitive.Title ref={titulo} tabIndex={-1} className="font-display text-2xl font-semibold max-sm:leading-tight">Registrar atividade</DialogPrimitive.Title>
+              <DialogPrimitive.Description className="mt-0.5 text-base text-muted-foreground max-sm:leading-tight sm:mt-1">
+                {movimento ? `Selecione uma missão de ${movimento.nome}.` : "Selecione um movimento da ROTA da Inovação."}
+              </DialogPrimitive.Description>
+            </div>
+            <DialogPrimitive.Close asChild>
+              <Button type="button" variant="outline" size="icon" aria-label="Fechar" className="shrink-0 rounded-full"><X /></Button>
+            </DialogPrimitive.Close>
+          </div>
+          <div className="mt-2.5 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3">
+            {movimento
+              ? missoes?.length
+                ? missoes.map(({ id, missaoId, titulo, descricao, Icon, dadosSecundarios }) => (
+                  <CartaoSelecao key={id} titulo={titulo} descricao={descricao} Icon={Icon} onClick={() => selecionarMissao(missaoId, dadosSecundarios)} />
+                ))
+                : <p className="col-span-2 text-sm text-muted-foreground">Nenhuma missão disponível para registro neste movimento.</p>
+              : movimentosApresentacao.map(({ id, nome, descricao, Icon, fundoClasse, textoClasse }) => (
+                <CartaoSelecao
+                  key={id}
+                  titulo={`${nome.charAt(0)} – ${nome}`}
+                  descricao={descricao}
+                  Icon={Icon}
+                  tema={`${fundoClasse} ${textoClasse}`}
+                  onClick={() => selecionarMovimento(id)}
+                />
+              ))}
+          </div>
+          <div className="mt-2.5 flex flex-wrap justify-end gap-2 border-t border-border pt-2 sm:mt-5 sm:pt-4">
+            {movimento ? (
+              <Button type="button" variant="ghost" className="mr-auto min-h-11 whitespace-normal max-sm:px-2" onClick={() => selecionarMovimento("movimentos")}>
+                <ArrowLeft /> Voltar aos movimentos
+              </Button>
+            ) : null}
+            <DialogPrimitive.Close asChild>
+              <Button type="button" variant="outline" className="min-h-11 max-sm:px-2">Cancelar</Button>
+            </DialogPrimitive.Close>
+          </div>
+        </DialogPrimitive.Content>
+      </DialogPortal>
+    </Dialog>
+  );
+}
+
+function CartaoSelecao({ titulo, descricao, Icon, tema = "bg-primary/10 text-primary", onClick }: {
+  titulo: string;
+  descricao: string;
+  Icon: LucideIcon;
+  tema?: string;
+  onClick: () => void;
+}) {
+  const id = useId();
+  return (
+    <button
+      type="button"
+      aria-labelledby={`${id}-titulo`}
+      aria-describedby={`${id}-descricao`}
+      onClick={onClick}
+      className="flex min-w-0 flex-col items-center gap-1 rounded-lg border border-border bg-surface px-1 py-1.5 text-center text-foreground enabled:hover:border-primary/50 enabled:hover:bg-primary/5 enabled:hover:shadow-sm focus-visible:outline-2 focus-visible:outline-primary motion-safe:transition-[background-color,border-color,box-shadow] sm:gap-2 sm:p-4"
+    >
+      <span className={`grid size-7 place-items-center rounded-md sm:size-10 ${tema}`}>
+        <Icon aria-hidden="true" className="size-6 sm:size-8" />
+      </span>
+      <span id={`${id}-titulo`} className="break-words text-sm font-semibold leading-snug max-sm:text-base max-sm:[overflow-wrap:anywhere]">{titulo}</span>
+      <span id={`${id}-descricao`} className="break-words text-xs leading-relaxed text-muted-foreground max-sm:text-sm max-sm:leading-tight max-sm:[overflow-wrap:anywhere]">{descricao}</span>
+    </button>
   );
 }
 
@@ -87,43 +279,76 @@ const campo =
   "w-full rounded-md border border-border/80 bg-surface px-3.5 py-3 text-sm outline-none transition-[border-color,box-shadow] placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-primary/10";
 const rotuloCls = "mb-1 block text-[0.68rem] font-medium uppercase tracking-wide text-muted-foreground";
 
-function ModalAtividade({ preset, origem, onClose }: { preset: Preset; origem: HTMLElement | null; onClose: () => void }) {
-  const { registrarAtividade } = useMeuNucleo();
-  const missaoOrigem = preset.missaoId ? missaoTerritorialMap[preset.missaoId] : undefined;
-  const novoRelatorio = preset.tipoId === "relatorio";
+function ModalAtividade({ preset, origem, onClose, onVoltar }: {
+  preset: Preset;
+  origem: HTMLElement | null;
+  onClose: () => void;
+  onVoltar?: (() => void) | undefined;
+}) {
+  const { registrarAtividade, perfil } = useMeuNucleo();
+  const rascunho = preset.rascunho;
+  const missaoId = rascunho?.missaoId ?? preset.missaoId;
+  const missaoOrigem = missaoId ? missaoTerritorialMap[missaoId] : undefined;
+  const tipoAtividadeDerivadoDaMissao = Boolean(missaoId && missoesComTipoAtividadeInterno.has(missaoId));
+  const tipoIdDerivado = missaoOrigem ? tipoAtividadePorFonte(missaoOrigem.fonteProgresso)?.id : undefined;
+  const novoRelatorio = (rascunho?.tipoId ?? preset.tipoId) === "relatorio";
   const [resultado, setResultado] = useState<ResultadoRegistro | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
 
   const [inicial] = useState<FormularioAtividade>(() => ({
-    tipoId: preset.tipoId ?? tiposAtividade[0]?.id ?? "",
-    data: "",
-    municipio: "",
-    local: "",
-    titulo: "",
-    descricao: "",
-    atores: "",
-    resultados: "",
-    observacoes: "",
-    evidenciaLink: "",
+    tipoId: tipoAtividadeDerivadoDaMissao
+      ? tipoIdDerivado ?? rascunho?.tipoId ?? preset.tipoId ?? ""
+      : rascunho?.tipoId ?? preset.tipoId ?? tiposAtividade[0]?.id ?? "",
+    data: rascunho?.data ?? "",
+    municipio: rascunho?.municipio ?? "",
+    local: rascunho?.local ?? "",
+    titulo: rascunho?.titulo ?? "",
+    descricao: rascunho?.descricao ?? "",
+    atores: rascunho?.atores ?? "",
+    resultados: rascunho?.resultados ?? "",
+    observacoes: rascunho?.observacoes ?? "",
+    evidenciaLink: rascunho?.evidenciaLink ?? "",
   }));
   const [form, setForm] = useState(inicial);
+  const [participantes, setParticipantes] = useState<SelecaoParticipantes>(() => rascunho
+    ? { forma: rascunho.formaRealizacao ?? "", participanteId: rascunho.conectorParticipanteId ?? "" }
+    : selecaoInicial);
+  const [erroParticipacao, setErroParticipacao] = useState<string>();
   const [erros, setErros] = useState<ErrosFormulario>({});
   const [confirmarDescarte, setConfirmarDescarte] = useState(false);
+  const destinoDescarte = useRef(onClose);
   const [opcionaisAbertos, setOpcionaisAbertos] = useState(false);
   const formularioRef = useRef<HTMLFormElement>(null);
   const tituloRef = useRef<HTMLHeadingElement>(null);
   const envioUnico = useRef(criarEnvioUnico());
   const processando = useRef(false);
-  const [foto, setFoto] = useState<string | undefined>();
-  const [documento, setDocumento] = useState<string | undefined>();
+  const evidencias = useEvidenciasFotograficas();
+  const [documento, setDocumento] = useState(rascunho?.evidenciaDocumento);
+  const [carregandoFotos, setCarregandoFotos] = useState(Boolean(rascunho?.evidenciasIds?.length));
+  const [falhaFotos, setFalhaFotos] = useState(false);
+  const exigirFonte = Boolean(preset.dadosSecundarios || rascunho?.origemDadosSecundarios ||
+    missaoId === "exp-ambiente" || form.tipoId === "ambiente_inovacao");
+  const restaurarFotos = evidencias.restaurar;
+  useEffect(() => {
+    if (!rascunho?.evidenciasIds?.length) return;
+    void restaurarFotos(rascunho.evidenciasIds)
+      .catch(() => setFalhaFotos(true))
+      .finally(() => setCarregandoFotos(false));
+  }, [rascunho, restaurarFotos]);
 
-  const solicitarFechamento = () => {
+  const solicitarSaida = (destino: () => void) => {
     if (processando.current) return;
-    if (!resultado && formularioAlterado(form, inicial, foto, documento)) {
+    const fotosAlteradas = evidencias.fotos.length !== (rascunho?.evidenciasIds?.length ?? 0) ||
+      evidencias.fotos.some((foto) => foto.arquivo || !rascunho?.evidenciasIds?.includes(foto.chave));
+    const participantesAlterados = participantes.forma !== (rascunho?.formaRealizacao ?? "")
+      || participantes.participanteId !== (rascunho?.conectorParticipanteId ?? "");
+    if (!resultado && (formularioAlterado(form, inicial, undefined, documento !== rascunho?.evidenciaDocumento ? documento : undefined) || fotosAlteradas || participantesAlterados)) {
+      destinoDescarte.current = destino;
       setConfirmarDescarte(true);
-    } else onClose();
+    } else destino();
   };
+  const solicitarFechamento = () => solicitarSaida(onClose);
 
   useEffect(() => {
     if (resultado) tituloRef.current?.focus();
@@ -132,12 +357,12 @@ function ModalAtividade({ preset, origem, onClose }: { preset: Preset; origem: H
   const set = (nome: keyof FormularioAtividade) => (e: { target: { value: string } }) => {
     const proximo = { ...form, [nome]: e.target.value };
     setForm(proximo);
-    if (erros[nome]) setErros((anteriores) => ({ ...anteriores, [nome]: errosFormulario(proximo)[nome] }));
+    if (erros[nome]) setErros((anteriores) => ({ ...anteriores, [nome]: errosFormulario(proximo, { tipoIdDerivadoDaMissao: tipoAtividadeDerivadoDaMissao })[nome] }));
   };
   const atributos = (nome: keyof FormularioAtividade) => ({
     "aria-invalid": Boolean(erros[nome]),
     "aria-describedby": erros[nome] ? `atv-${nome}-erro` : undefined,
-    onBlur: () => setErros((anteriores) => ({ ...anteriores, [nome]: errosFormulario(form)[nome] })),
+    onBlur: () => setErros((anteriores) => ({ ...anteriores, [nome]: errosFormulario(form, { tipoIdDerivadoDaMissao: tipoAtividadeDerivadoDaMissao })[nome] })),
   });
   const erroCampo = (nome: keyof FormularioAtividade) => erros[nome]
     ? <p id={`atv-${nome}-erro`} role="alert" className="mt-1 text-sm text-destructive">{erros[nome]}</p> : null;
@@ -147,9 +372,9 @@ function ModalAtividade({ preset, origem, onClose }: { preset: Preset; origem: H
   return (
     <Dialog open onOpenChange={(aberto) => { if (!aberto) solicitarFechamento(); }}>
       <DialogPortal>
-        <DialogOverlay className="bg-brand-dark/65 backdrop-blur-sm" />
+        <DialogOverlay className={classeSobreposicaoRegistro} />
         <DialogPrimitive.Content
-          className="panel panel-glow fixed bottom-0 left-0 z-50 max-h-[calc(100dvh-env(safe-area-inset-top))] w-full min-w-0 overflow-x-hidden overflow-y-auto rounded-t-lg px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-5 sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[92dvh] sm:max-w-2xl sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-lg sm:p-6"
+          className={classeDialogRegistro}
           aria-describedby={undefined}
           onOpenAutoFocus={(e) => { e.preventDefault(); formularioRef.current?.querySelector<HTMLElement>("select")?.focus(); }}
           onCloseAutoFocus={(e) => { e.preventDefault(); origem?.focus(); }}
@@ -159,10 +384,10 @@ function ModalAtividade({ preset, origem, onClose }: { preset: Preset; origem: H
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-[0.62rem] uppercase tracking-[0.2em] text-lilac/80">
-              {resultado ? "Registro enviado" : novoRelatorio ? "Entrega formal do Conector" : "Trabalho realizado no território"}
+              {resultado ? (resultado.atividade.status === "rascunho" ? "Aguardando envio" : "Registro enviado") : novoRelatorio ? "Entrega formal do Conector" : "Trabalho realizado no território"}
             </p>
             <DialogPrimitive.Title ref={tituloRef} tabIndex={-1} className="break-words font-display text-lg font-semibold [overflow-wrap:anywhere]">
-              {resultado ? (novoRelatorio ? "Relatório enviado" : "Atividade registrada") : novoRelatorio ? "Novo Relatório" : "Registrar atividade"}
+              {resultado ? (resultado.atividade.status === "rascunho" ? "Rascunho salvo" : novoRelatorio ? "Relatório enviado" : "Atividade registrada") : novoRelatorio ? "Novo Relatório" : "Registrar atividade"}
             </DialogPrimitive.Title>
             {missaoOrigem && !resultado ? (
               <p className="mt-1 text-[0.7rem] text-muted-foreground">
@@ -183,6 +408,12 @@ function ModalAtividade({ preset, origem, onClose }: { preset: Preset; origem: H
            </Button>
         </div>
 
+        {onVoltar && !resultado ? (
+          <Button type="button" variant="ghost" size="sm" className="mt-2" disabled={enviando} onClick={() => solicitarSaida(onVoltar)}>
+            <ArrowLeft /> Voltar às missões
+          </Button>
+        ) : null}
+
         {resultado ? (
           <FeedbackRegistro resultado={resultado} onClose={onClose} />
         ) : (
@@ -190,19 +421,31 @@ function ModalAtividade({ preset, origem, onClose }: { preset: Preset; origem: H
             className="mt-4 space-y-3.5"
             onSubmit={async (e) => {
               e.preventDefault();
-              if (processando.current) return;
-              const atuais = errosFormulario(form);
+              if (processando.current || carregandoFotos || falhaFotos) return;
+              if (rascunho?.origemDadosSecundarios && !missaoId && rascunho.tipoId !== "ambiente_inovacao") {
+                setErroEnvio("Esse rascunho histórico permanece no histórico. Para um novo cadastro, use a missão Mapeamento de suporte.");
+                return;
+              }
+              const salvarRascunho = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === "rascunho";
+              const atuais = errosFormulario(form, { tipoIdDerivadoDaMissao: tipoAtividadeDerivadoDaMissao });
+              if (!tipoAtividadeDerivadoDaMissao && missaoOrigem && !tipoAtividadeMap[form.tipoId]?.fontes.includes(missaoOrigem.fonteProgresso)) {
+                atuais.tipoId = "Selecione um tipo compatível com esta missão.";
+              }
               setErros(atuais);
+              const fotosValidas = evidencias.validar(!salvarRascunho, exigirFonte);
+              const problemaParticipacao = erroParticipantes(participantes);
+              setErroParticipacao(problemaParticipacao);
               if (Object.keys(atuais).length) {
                 if (Object.keys(atuais).some((campo) => !["tipoId", "data", "titulo", "descricao"].includes(campo))) setOpcionaisAbertos(true);
                 requestAnimationFrame(() => formularioRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
                 return;
               }
+              if (!fotosValidas || problemaParticipacao || !participantes.forma) return;
               processando.current = true;
               setEnviando(true);
               setErroEnvio(null);
               try {
-                const salvo = await envioUnico.current(() => registrarAtividade({
+                const salvo = await envioUnico.current(async () => registrarAtividade({
                   tipoId: form.tipoId,
                   data: form.data,
                   municipio: form.municipio,
@@ -216,11 +459,15 @@ function ModalAtividade({ preset, origem, onClose }: { preset: Preset; origem: H
                   // porque o formulário não a coleta mais. Uso futuro previsto nos
                   // Instrumentos de Campo (GPS).
                   localizacao: "",
-                  evidenciaFoto: foto,
+                  evidenciaFoto: rascunho?.evidenciaFoto,
+                  evidenciasIds: await evidencias.enviar(),
+                  origemDadosSecundarios: exigirFonte,
+                  formaRealizacao: participantes.forma || null,
+                  conectorParticipanteId: participantes.forma === "dupla" ? participantes.participanteId : null,
                   evidenciaDocumento: documento,
                   evidenciaLink: form.evidenciaLink || undefined,
-                  missaoId: preset.missaoId,
-                }));
+                  missaoId,
+                }, { rascunho: salvarRascunho, id: rascunho?.id }));
                 if (salvo) setResultado(salvo);
               } catch (error) {
                 setErroEnvio(error instanceof Error ? error.message : "Não foi possível enviar o registro.");
@@ -230,16 +477,16 @@ function ModalAtividade({ preset, origem, onClose }: { preset: Preset; origem: H
               }
             }}
           >
-            <div>
+            {!tipoAtividadeDerivadoDaMissao ? <div>
               <label className={rotuloCls} htmlFor="atv-tipo">Tipo de atividade (obrigatório)</label>
               <select id="atv-tipo" className={campo} value={form.tipoId} onChange={set("tipoId")} {...atributos("tipoId")}>
-                {tiposAtividade.map((t) => (
+                {tiposAtividadeParaPerfil(perfil.perfil).map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.icone} {t.rotulo}
                   </option>
                 ))}
               </select>{erroCampo("tipoId")}
-            </div>
+            </div> : null}
             {form.tipoId === "identificacao_iniciativa" ? <AjudaInovacao className="pt-0.5" /> : null}
               <div>
                 <label className={rotuloCls} htmlFor="atv-data">Data (obrigatório)</label>
@@ -273,19 +520,9 @@ function ModalAtividade({ preset, origem, onClose }: { preset: Preset; origem: H
               <textarea id="atv-resultados" className={campo} rows={2} maxLength={10000} value={form.resultados} onChange={set("resultados")} {...atributos("resultados")} />{erroCampo("resultados")}
             </div>
             <div>
-              <span className={rotuloCls}>Referências de evidências (opcionais)</span>
-              <p id="atv-arquivos-aviso" className="text-sm text-muted-foreground">Somente o nome do arquivo será registrado. O conteúdo da foto ou documento não será enviado nem armazenado.</p>
+              <span className={rotuloCls}>Referências adicionais (opcionais)</span>
+              <p id="atv-arquivos-aviso" className="text-sm text-muted-foreground">Para documentos, somente o nome do arquivo será registrado.</p>
               <div className="space-y-2">
-                <label className="tap flex min-w-0 focus-within:ring-2 focus-within:ring-ring cursor-pointer items-center justify-center gap-2 break-words rounded-md border border-dashed border-primary/30 bg-primary/5 px-3.5 py-4 text-center text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="sr-only"
-                    aria-describedby="atv-arquivos-aviso"
-                    onChange={(e) => setFoto(e.target.files?.[0]?.name)}
-                  />
-                   <Camera className="h-4 w-4 text-primary" /> {foto ? foto : "Selecionar nome de foto (opcional)"}
-                </label>
                 <label className="tap flex min-w-0 focus-within:ring-2 focus-within:ring-ring cursor-pointer items-center justify-center gap-2 break-words rounded-md border border-dashed border-primary/30 bg-primary/5 px-3.5 py-4 text-center text-sm text-muted-foreground [overflow-wrap:anywhere]">
                   <input
                     type="file"
@@ -312,13 +549,22 @@ function ModalAtividade({ preset, origem, onClose }: { preset: Preset; origem: H
               </div>
             </details>
 
+            <ParticipantesAtividade valor={participantes} responsavelId={perfil.userId} aoAlterar={(valor) => {
+              setParticipantes(valor);
+              setErroParticipacao(undefined);
+            }} ocupado={enviando} erro={erroParticipacao} />
+            <EvidenciasFotograficas fotos={evidencias.fotos} aoAlterar={evidencias.alterar} exigirFonte={exigirFonte} ocupado={enviando || carregandoFotos || falhaFotos} progresso={evidencias.progresso} erro={evidencias.erro} />
+            {falhaFotos ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar as fotos do rascunho. Feche e tente abrir novamente.</p> : null}
             <Button
               type="submit"
-              disabled={enviando}
+              disabled={enviando || carregandoFotos || falhaFotos}
               className="tap panel-glow h-auto w-full rounded-full bg-primary px-5 py-3.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >
               {enviando ? "ENVIANDO…" : novoRelatorio ? "ENVIAR RELATÓRIO" : "ENVIAR REGISTRO"}
             </Button>
+            {rascunho?.status !== "ajustes_solicitados" ? <Button type="submit" value="rascunho" variant="outline" className="w-full" disabled={enviando || carregandoFotos || falhaFotos}>
+              Salvar rascunho
+            </Button> : null}
             {erroEnvio ? <p role="alert" className="text-center text-sm text-destructive">{erroEnvio}</p> : null}
             <p className="text-center text-[0.68rem] text-muted-foreground">
               {tipo && tipo.fontes.length > 0
@@ -335,7 +581,7 @@ function ModalAtividade({ preset, origem, onClose }: { preset: Preset; origem: H
           <AlertDialogDescription>Os dados preenchidos serão perdidos. Nenhuma atividade foi enviada.</AlertDialogDescription>
           <div className="flex flex-wrap justify-end gap-2">
             <AlertDialogCancel>Continuar preenchendo</AlertDialogCancel>
-            <AlertDialogAction onClick={onClose}>Descartar</AlertDialogAction>
+            <AlertDialogAction onClick={() => destinoDescarte.current()}>Descartar</AlertDialogAction>
           </div>
         </AlertDialogContent>
       </AlertDialog>
@@ -355,6 +601,15 @@ function FeedbackRegistro({
   const vinculo = vinculoRegistro(atividade);
   const tipo = tipoAtividadeMap[atividade.tipoId];
   const emValidacao = atividade.status === "em_validacao";
+
+  if (atividade.status === "rascunho") {
+    return (
+      <div className="mt-4 space-y-4">
+        <p className="text-sm text-muted-foreground">Você pode continuar o preenchimento em Minhas atividades.</p>
+        <Button type="button" onClick={onClose}>Fechar</Button>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-4 space-y-4">
@@ -379,7 +634,9 @@ function FeedbackRegistro({
       ) : (
         <p className="text-sm text-muted-foreground">Nenhuma missão contabilizada neste registro. A atividade permanece no seu histórico.</p>
       )}
-      {atividade.evidenciaFoto || atividade.evidenciaDocumento ? <p className="text-sm text-muted-foreground">Apenas os nomes dos arquivos foram registrados; seus conteúdos não foram enviados.</p> : null}
+      <ConsultarEvidenciasFotograficas ids={atividade.evidenciasIds ?? []} />
+      <DetalhesParticipantesAtividade forma={atividade.formaRealizacao} identificacao={atividade.participantesIdentificacao} />
+      {atividade.evidenciaFoto || atividade.evidenciaDocumento ? <p className="text-sm text-muted-foreground">Os nomes de arquivos legados e de documentos são referências textuais.</p> : null}
 
       <div className="rounded-2xl border border-border/60 bg-surface/60 p-3.5 text-[0.74rem] text-muted-foreground">
         <p>

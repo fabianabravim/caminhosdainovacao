@@ -5,11 +5,11 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { verificarAcessoAutorizado, vincularPerfilAutorizado } from "@/lib/acesso.functions";
-import fotoConectores from "@/assets/conectores-reuniao-original.jpg.asset.json";
-import logoCaminhos from "@/assets/marca-horizontal-branco.png.asset.json";
-import logoIjsn from "@/assets/ijsn-branco.png.asset.json";
-import logoGoverno from "@/assets/governo-es-branco.png.asset.json";
-import marcaRota from "@/assets/marca-rota-quatro-circulos-transp.png.asset.json";
+import fotoConectores from "@/assets/img_4285.webp";
+import logoCaminhos from "@/assets/marca-horizontal-branco.png";
+import logoIjsn from "@/assets/ijsn-branco.png";
+import logoGoverno from "@/assets/governo-es-branco.png";
+import marcaRota from "@/assets/Logo ROTA da Inovação em Roxo e Dourado.png";
 
 const searchSchema = z.object({ retorno: z.string().optional().catch(undefined) });
 
@@ -148,7 +148,7 @@ function Entrar() {
     <div className="relative flex min-h-svh flex-col overflow-hidden bg-background">
       {/* Fotografia original; o tratamento claro é apenas uma sobreposição visual. */}
       <div className="absolute inset-0">
-        <img src={fotoConectores.url} alt="Conectores do Caminhos da Inovação reunidos em trabalho colaborativo" className="h-full w-full object-cover object-center" />
+        <img src={fotoConectores} alt="Conectores do Caminhos da Inovação reunidos em trabalho colaborativo" className="h-full w-full object-cover object-center" />
       </div>
       <div aria-hidden="true" className="rota-login-overlay absolute inset-0" />
 
@@ -156,7 +156,7 @@ function Entrar() {
       <div className="relative mx-auto flex w-full max-w-7xl flex-1 items-center px-4 py-5 sm:px-8 sm:py-8 md:px-16 lg:px-24 lg:py-10 xl:px-28 2xl:px-32">
         <div className="grid w-full grid-cols-1 items-center gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] md:gap-10 lg:gap-16">
           <div className="mx-auto w-full max-w-md text-center md:mx-0 md:max-w-lg md:text-left">
-            <img src={marcaRota.url} alt="ROTA da Inovação" className="mx-auto h-auto w-[15rem] md:mx-0 md:w-[min(23.75rem,100%)]" draggable={false} />
+            <img src={marcaRota} alt="ROTA da Inovação" className="mx-auto h-auto w-[15rem] md:mx-0 md:w-[min(23.75rem,100%)]" draggable={false} />
             <h1 className="mt-3 font-brand text-3xl font-bold text-brand-dark sm:text-4xl lg:text-5xl">Bem-vindo(a)!</h1>
             <p className="mx-auto mt-2.5 max-w-md text-base leading-snug text-brand-dark sm:text-lg md:mx-0 md:max-w-[24rem] lg:text-xl">Conectando territórios, pessoas e oportunidades para um Espírito Santo mais inovador.</p>
           </div>
@@ -203,11 +203,11 @@ function Entrar() {
       </div>
       <footer className="relative mt-auto bg-brand-dark px-4 pt-5 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)+0.75rem))] sm:px-8 md:px-16 lg:px-24 xl:px-28 2xl:px-32">
         <div className="mx-auto flex max-w-7xl flex-col items-center gap-5 sm:flex-row sm:justify-between sm:gap-8" aria-label="Marcas institucionais">
-          <img src={logoCaminhos.url} alt="Caminhos da Inovação" className="h-9 w-auto object-contain sm:h-10 lg:h-12" draggable={false} />
+          <img src={logoCaminhos} alt="Caminhos da Inovação" className="h-9 w-auto object-contain sm:h-10 lg:h-12" draggable={false} />
           <div className="flex items-center gap-7 sm:gap-10">
-            <img src={logoIjsn.url} alt="Instituto Jones dos Santos Neves — IJSN" className="h-9 w-auto object-contain sm:h-10 lg:h-11" draggable={false} />
+            <img src={logoIjsn} alt="Instituto Jones dos Santos Neves — IJSN" className="h-9 w-auto object-contain sm:h-10 lg:h-11" draggable={false} />
             <span aria-hidden="true" className="h-10 w-px bg-primary-foreground/30" />
-            <img src={logoGoverno.url} alt="Governo do Estado do Espírito Santo" className="h-9 w-auto object-contain sm:h-10 lg:h-11" draggable={false} />
+            <img src={logoGoverno} alt="Governo do Estado do Espírito Santo" className="h-[2.7rem] w-auto object-contain sm:h-12 lg:h-[3.3rem]" draggable={false} />
           </div>
         </div>
       </footer>

@@ -12,15 +12,10 @@ const statusRelatorioLabel: Record<StatusAtividade, string> = {
   ajustes_solicitados: "Ajustes solicitados",
 };
 
-/**
- * "O que preciso entregar" — entregas do Conector.
- * Valores demonstrativos: nada é inventado, tudo começa zerado e é alimentado
- * pelos registros de atividade do tipo relatório.
- */
 export function RelatoriosJornada() {
   const { atividades, indicadoresIndividuais, perfil } = useMeuNucleo();
   const { abrir } = useRegistroAtividade();
-  const relatorios = atividades.filter((a) => a.conectorId === perfil.userId && a.tipoId === "relatorio");
+  const relatorios = atividades.filter((a) => a.tipoId === "relatorio" && (perfil.perfil !== "CONECTOR" || a.conectorId === perfil.userId));
 
   return (
     <section className="min-w-0 space-y-4">
@@ -28,37 +23,29 @@ export function RelatoriosJornada() {
         <div className="min-w-0">
           <p className="text-[0.62rem] font-semibold uppercase tracking-[0.18em] text-primary">Entregas formais</p>
           <h3 className="mt-1 text-xl font-semibold">Relatórios e entregas</h3>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            O que precisa ser entregue à Coordenação. As entregas seguem o mesmo fluxo de validação.
-          </p>
+          <p className="mt-0.5 text-sm text-muted-foreground">Consulte os relatórios existentes e acompanhe a análise.</p>
         </div>
-        <Button
-          type="button"
-          onClick={() => abrir({ tipoId: "relatorio" })}
-          className="tap panel-glow h-auto w-full rounded-full px-4 py-2.5 text-sm font-semibold sm:w-auto"
-        >
-          + Novo Relatório
-        </Button>
+        {perfil.perfil !== "CONECTOR" ? (
+          <Button type="button" onClick={() => abrir({ tipoId: "relatorio" })} className="tap panel-glow h-auto w-full rounded-full px-4 py-2.5 text-sm font-semibold sm:w-auto">
+            + Novo Relatório
+          </Button>
+        ) : null}
       </div>
 
-      <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-3">
-        {indicadoresIndividuais.slice(0, 3).map((i) => (
-          <div key={i.id} className="panel flex min-w-0 items-center gap-2.5 rounded-lg border-l-4 border-l-primary/30 px-3.5 py-3">
-            <span className="shrink-0 text-base" aria-hidden>{i.icone}</span>
-            <p className="text-xs font-medium text-foreground [overflow-wrap:anywhere]">
-              {i.rotulo}
-            </p>
-          </div>
-        ))}
-      </div>
+      {perfil.perfil !== "CONECTOR" ? (
+        <div className="grid min-w-0 grid-cols-1 gap-2.5 sm:grid-cols-3">
+          {indicadoresIndividuais.slice(0, 3).map((indicador) => (
+            <div key={indicador.id} className="panel flex min-w-0 items-center gap-2.5 rounded-lg border-l-4 border-l-primary/30 px-3.5 py-3">
+              <span className="shrink-0 text-base" aria-hidden>{indicador.icone}</span>
+              <p className="text-xs font-medium text-foreground [overflow-wrap:anywhere]">{indicador.rotulo}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {relatorios.length === 0 ? (
         <div className="panel topo-lines rounded-lg border-dashed p-8 text-center">
           <p className="font-display text-sm font-semibold">Nenhuma entrega registrada ainda</p>
-          <p className="mx-auto mt-1.5 max-w-md text-[0.78rem] leading-relaxed text-muted-foreground">
-            Ao enviar um relatório, ele fica em validação e, quando aprovado, atualiza sozinho as
-            missões e o progresso do Núcleo.
-          </p>
         </div>
       ) : (
         <div className="panel min-w-0 overflow-hidden rounded-lg">
@@ -66,28 +53,18 @@ export function RelatoriosJornada() {
             <span>Competência / Período</span><span>Data de envio</span><span>Status</span><span>Resultado da análise</span>
           </div>
           <ul className="min-w-0 divide-y divide-border/50">
-          {relatorios.map((r) => (
-            <li key={r.id} className="grid min-w-0 grid-cols-1 gap-2 p-4 md:grid-cols-[minmax(8rem,1fr)_7rem_8rem_minmax(10rem,1.5fr)] md:items-center md:gap-3">
-              <p className="font-display text-sm font-semibold [overflow-wrap:anywhere]">{r.titulo}</p>
-              <p className="text-[0.72rem] text-muted-foreground">
-                {r.data ? new Date(`${r.data}T12:00:00`).toLocaleDateString("pt-BR") : "—"}
-              </p>
-              <span className={`w-fit rounded-full border px-2.5 py-0.5 text-[0.64rem] font-semibold ${estiloStatusAtividade[r.status]}`}>
-                {statusRelatorioLabel[r.status]}
-              </span>
-              <p className="text-[0.72rem] text-muted-foreground">
-                {r.status === "rascunho"
-                  ? "Aguardando envio"
-                  : r.status === "enviada"
-                    ? "Enviado para acompanhamento"
-                    : r.status === "ajustes_solicitados"
-                      ? "Ajustes indicados pela Coordenação"
-                      : r.status === "aprovada"
-                        ? "Relatório aprovado"
-                        : "Aguardando análise"}
-              </p>
-            </li>
-          ))}
+            {relatorios.map((relatorio) => (
+              <li key={relatorio.id} className="grid min-w-0 grid-cols-1 gap-2 p-4 md:grid-cols-[minmax(8rem,1fr)_7rem_8rem_minmax(10rem,1.5fr)] md:items-center md:gap-3">
+                <p className="font-display text-sm font-semibold [overflow-wrap:anywhere]">{relatorio.titulo}</p>
+                <p className="text-[0.72rem] text-muted-foreground">{relatorio.data ? new Date(`${relatorio.data}T12:00:00`).toLocaleDateString("pt-BR") : "—"}</p>
+                <span className={`w-fit rounded-full border px-2.5 py-0.5 text-[0.64rem] font-semibold ${estiloStatusAtividade[relatorio.status]}`}>
+                  {statusRelatorioLabel[relatorio.status]}
+                </span>
+                <p className="text-[0.72rem] text-muted-foreground">
+                  {relatorio.status === "rascunho" ? "Aguardando envio" : relatorio.status === "enviada" ? "Enviado para acompanhamento" : relatorio.status === "ajustes_solicitados" ? "Ajustes indicados pela Coordenação" : relatorio.status === "aprovada" ? "Relatório aprovado" : "Aguardando análise"}
+                </p>
+              </li>
+            ))}
           </ul>
         </div>
       )}

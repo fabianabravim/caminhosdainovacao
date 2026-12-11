@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apresentacaoMissoes } from "@/data/missoes.apresentacao";
+import { apresentacaoDoMovimento, apresentacaoMissoes, textosPontuacaoCartao } from "@/data/missoes.apresentacao";
 import { missoesTerritorio } from "@/data/missoes.config";
 import { movimentoPorMissao, missoesDoMovimento, ordemMovimentos } from "@/data/movimentos";
 
@@ -49,12 +49,31 @@ describe("Apresentação de Reconhecer — Dados Secundários", () => {
     ]);
   });
 
-  it("usa os botões e a pontuação informativa aprovados", () => {
+  it("usa os botões e os pontos informativos aprovados", () => {
     expect(bloco.cartoes.map((c) => c.cta)).toEqual(["Cadastrar ambiente", "Cadastrar suporte"]);
-    expect(bloco.cartoes.map((c) => c.pontuacao)).toEqual([
-      "50 pontos após aprovação",
-      "40 pontos após aprovação",
+    expect(bloco.cartoes.map((c) => c.pontosAprovacao)).toEqual([50, 40]);
+  });
+
+  it("gera os destaques e auxiliares definidos para cada modalidade", () => {
+    expect(bloco.cartoes.map(textosPontuacaoCartao)).toEqual([
+      {
+        destaque: "+50 XP",
+        auxiliar: "Cada cadastro realizado gera 50 XP após validação da Coordenação.",
+      },
+      {
+        destaque: "+40 XP",
+        auxiliar: "Cada cadastro realizado gera 40 XP após validação da Coordenação.",
+      },
     ]);
+  });
+
+  it("as missões de Ambiente e Suporte não têm meta nem recompensa de conclusão", () => {
+    for (const missaoId of ["exp-ambiente", "rec-mapeamento-suporte"]) {
+      const missao = missoesTerritorio.find((item) => item.id === missaoId);
+      expect(missao?.metaTotal).toBe(0);
+      expect(missao?.pontuacaoPorRegistro).toBe(true);
+      expect(missao?.conquista).toBeUndefined();
+    }
   });
 
   it("não exibe conquistas, metas ou pontuações antigas nos cartões", () => {
@@ -63,8 +82,7 @@ describe("Apresentação de Reconhecer — Dados Secundários", () => {
       expect(cartao).not.toHaveProperty("metaTotal");
       expect(cartao).not.toHaveProperty("pontuacaoAnterior");
     }
-    expect(bloco.cartoes.map((c) => c.pontuacao).join()).not.toContain("120");
-    expect(bloco.cartoes.map((c) => c.pontuacao).join()).not.toContain("180");
+    expect(bloco.cartoes.map((c) => c.pontosAprovacao).join()).not.toContain("180");
   });
 
   it("preserva o identificador legado da missão de ambientes", () => {
@@ -73,8 +91,9 @@ describe("Apresentação de Reconhecer — Dados Secundários", () => {
     expect(movimentoPorMissao["exp-ambiente"]).toBe("reconhecer");
   });
 
-  it("não inventa missão para suporte: o cartão não referencia identificador", () => {
-    expect(bloco.cartoes[1]?.missaoId).toBeUndefined();
+  it("vincula suporte ao registro específico e à missão central aprovada", () => {
+    expect(bloco.cartoes[1]?.missaoId).toBe("rec-mapeamento-suporte");
+    expect(missoesTerritorio.some((m) => m.id === "rec-mapeamento-suporte")).toBe(true);
   });
 
   it("a apresentação nunca define associação de movimento", () => {
@@ -85,11 +104,29 @@ describe("Apresentação de Reconhecer — Dados Secundários", () => {
     }
   });
 
-  it("mantém as três missões legadas de Reconhecer no banco de regras", () => {
+  it("monta os cinco cards ARTICULAR a partir das missões ativas e mantém suas regras de recompensa", () => {
+    const missoesArticulacao = missoesDoMovimento(missoesTerritorio, "articular") as unknown as Parameters<typeof apresentacaoDoMovimento>[1];
+    const resultado = apresentacaoDoMovimento("articular", missoesArticulacao);
+    expect(resultado.bloco?.cartoes.map((cartao) => cartao.missaoId)).toEqual([
+      "con-articulacao",
+      "tra-articulacoes-realizadas",
+      "con-conexao-atores",
+      "con-outro-nucleo",
+      "tra-mobilizar",
+    ]);
+    expect(resultado.missoes).toEqual([]);
+    const articulacoes = resultado.bloco!.cartoes;
+    expect(articulacoes.map((cartao) => cartao.pontuacaoPorRegistro)).toEqual([false, true, false, false, false]);
+    expect(textosPontuacaoCartao(articulacoes[0]!)).toMatchObject({ destaque: "+200 pts ao concluir", auxiliar: "" });
+    expect(textosPontuacaoCartao(articulacoes[1]!)).toMatchObject({ destaque: "+50 XP" });
+  });
+
+  it("inclui suporte às missões centrais de Reconhecer no banco de regras", () => {
     expect(missoesDoMovimento(missoesTerritorio, "reconhecer").map((m) => m.id).sort()).toEqual([
       "des-iniciativa",
       "exp-ambiente",
       "exp-mapear-ator",
+      "rec-mapeamento-suporte",
     ]);
   });
 

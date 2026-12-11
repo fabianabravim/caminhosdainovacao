@@ -1,99 +1,104 @@
-import { Link } from "@tanstack/react-router";
-import { ArrowRight, MapPinned } from "lucide-react";
-import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { nucleos } from "@/data/nucleos";
-import { ES_PATHS, ES_VIEWBOX } from "@/lib/geoES";
-import { cn } from "@/lib/utils";
+import { useNavigate } from "@tanstack/react-router";
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { ComponentProps } from "react";
+import { MapaVivo } from "@/components/home-institutional/MapaVivo";
+import { ES_VIEW_HEIGHT, ES_VIEW_WIDTH } from "@/components/home-institutional/geoES";
+import { nucleoMap as nucleosDoMapa } from "@/components/home-institutional/nucleos";
+import "@/components/home-institutional/home.css";
 
-/**
- * Camada de Núcleos Territoriais sobre a geometria oficial do Espírito Santo
- * (a mesma usada em toda a plataforma — nenhum contorno é redesenhado).
- * Ao selecionar um Núcleo, o acesso "Conhecer território" abre o Perfil Territorial.
- */
-export function MapaNucleosTerritorios() {
+const desktopQuery = "(min-width: 1024px)";
+function subscribeLayout(onChange: () => void) {
+  const query = window.matchMedia(desktopQuery);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+export function MapaNucleosTerritorios({ nucleoVinculado }: { nucleoVinculado?: string } = {}) {
+  const navigate = useNavigate();
   const [selecionado, setSelecionado] = useState<string | null>(null);
-  const nucleo = nucleos.find((n) => n.id === selecionado) ?? null;
+  const [sobPonteiro, setSobPonteiro] = useState<string | null>(null);
+  const selecaoToque = useRef<string | null>(null);
+  const mapa = useRef<HTMLDivElement>(null);
+  const tooltip = useRef<HTMLDivElement>(null);
+  const ponteiro = useRef<{ id: string; clientX: number; clientY: number } | null>(null);
+  const desktop = useSyncExternalStore(
+    subscribeLayout,
+    () => window.matchMedia(desktopQuery).matches,
+    () => false,
+  );
 
+  const posicionar = useCallback(() => {
+    if (!mapa.current || !tooltip.current || !ponteiro.current) return;
+    const limites = mapa.current.getBoundingClientRect();
+    const { width, height } = tooltip.current.getBoundingClientRect();
+    const { clientX, clientY } = ponteiro.current;
+    const x = Math.max(Math.max(0, limites.left) + 4, Math.min(clientX + 12, Math.min(window.innerWidth, limites.right) - width - 4));
+    const y = Math.max(Math.max(0, limites.top) + 4, Math.min(clientY - height - 12, Math.min(window.innerHeight, limites.bottom) - height - 4));
+    tooltip.current.style.transform = `translate(${x - limites.left}px, ${y - limites.top}px)`;
+  }, []);
+
+  const acompanharPonteiro: NonNullable<ComponentProps<typeof MapaVivo>["onHoverArea"]> = (area) => {
+    if (!area) {
+      if (selecaoToque.current && window.matchMedia("(hover: none)").matches) return;
+      ponteiro.current = null;
+      setSobPonteiro(null);
+      return;
+    }
+    ponteiro.current = area;
+    setSobPonteiro(area.id);
+    posicionar();
+  };
+
+  useLayoutEffect(() => {
+    if (!sobPonteiro) return;
+    posicionar();
+    const observador = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(posicionar);
+    if (mapa.current) observador?.observe(mapa.current);
+    window.addEventListener("resize", posicionar);
+    window.addEventListener("scroll", posicionar, true);
+    return () => {
+      observador?.disconnect();
+      window.removeEventListener("resize", posicionar);
+      window.removeEventListener("scroll", posicionar, true);
+    };
+  }, [posicionar, sobPonteiro]);
+
+  const selecionarTerritorio = (id: string) => {
+    if (window.matchMedia("(hover: none)").matches && selecionado !== id) {
+      selecaoToque.current = id;
+      setSelecionado(id);
+      setSobPonteiro(id);
+      return;
+    }
+    void navigate({ to: "/territorio/$nucleoId", params: { nucleoId: id } });
+  };
+
+  const nome = sobPonteiro ? nucleosDoMapa[sobPonteiro]?.nome : undefined;
   return (
-    <div className="absolute inset-0 z-20">
-      <svg
-        viewBox={ES_VIEWBOX}
-        preserveAspectRatio="xMidYMid meet"
-        role="img"
-        aria-label="Mapa oficial do Espírito Santo com os 14 Núcleos Territoriais"
-        className="h-full w-full p-4 sm:p-6"
-      >
-        <defs>
-          <filter id="brilhoNucleo" x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="3.5" result="desfoque" />
-            <feMerge>
-              <feMergeNode in="desfoque" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
-        {ES_PATHS.map((d, i) => (
-          <path key={i} d={d} className="fill-primary/12 stroke-lilac/45" strokeWidth={1} vectorEffect="non-scaling-stroke" />
-        ))}
-        {nucleos.map((n) => {
-          const ativo = n.id === selecionado;
-          return (
-            <g key={n.id}>
-              <circle
-                cx={n.x}
-                cy={n.y}
-                r={ativo ? 6 : 4.2}
-                role="button"
-                tabIndex={0}
-                aria-label={`Selecionar Núcleo ${n.nome}`}
-                aria-pressed={ativo}
-                onClick={() => setSelecionado(n.id)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    setSelecionado(n.id);
-                  }
-                }}
-                className={cn(
-                  "cursor-pointer outline-none transition-all duration-200",
-                  ativo ? "fill-energy stroke-brand-dark" : "fill-primary stroke-surface hover:fill-lilac",
-                )}
-                strokeWidth={1.4}
-                filter={ativo ? "url(#brilhoNucleo)" : undefined}
-              />
-              <text
-                x={n.x + (n.labelDx ?? 6)}
-                y={n.y + (n.labelDy ?? -6)}
-                textAnchor={n.labelAnchor ?? "start"}
-                className={cn(
-                  "pointer-events-none select-none text-[7px] font-semibold",
-                  ativo ? "fill-brand-dark" : "fill-muted-foreground",
-                )}
-              >
-                {n.nome}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-
-      {nucleo ? (
-        <div className="absolute inset-x-4 bottom-10 rounded-md border border-lilac/30 bg-background/95 p-4 shadow-xl backdrop-blur-xl sm:inset-x-auto sm:left-6 sm:top-6 sm:bottom-auto sm:w-[19rem]">
-          <p className="text-[0.58rem] font-semibold uppercase tracking-[0.18em] text-lilac">Núcleo Territorial</p>
-          <p className="mt-1 font-brand-condensed text-2xl font-semibold leading-tight">{nucleo.nome}</p>
-          <p className="mt-1 text-xs text-muted-foreground">Região {nucleo.regiao}</p>
-          <Button asChild size="sm" className="mt-4 w-full">
-            <Link to="/territorio/$nucleoId" params={{ nucleoId: nucleo.id }}>
-              <MapPinned aria-hidden="true" /> Conhecer território <ArrowRight aria-hidden="true" />
-            </Link>
-          </Button>
+    <div className="relative p-4 sm:p-6">
+      <div className="home-institutional min-w-0">
+        <div id="territorios">
+          <div
+            ref={mapa}
+            className="home-territory-map relative"
+            style={{ aspectRatio: desktop ? `480 / ${ES_VIEW_HEIGHT + 16}` : `${ES_VIEW_WIDTH} / ${ES_VIEW_HEIGHT}` }}
+          >
+            <MapaVivo
+              conexoes={[]}
+              selecionado={selecionado ?? nucleoVinculado ?? null}
+              onSelecionar={selecionarTerritorio}
+              onHoverArea={acompanharPonteiro}
+              destaque=""
+              territorios
+            />
+            {nome ? (
+              <div ref={tooltip} role="tooltip" className="pointer-events-none absolute left-0 top-0 z-30 w-max max-w-[min(13rem,calc(100vw-1rem))] rounded bg-[#463868] px-2.5 py-1.5 text-xs font-semibold leading-snug text-white shadow-md">
+                {nome}
+              </div>
+            ) : null}
+          </div>
         </div>
-      ) : (
-        <p className="pointer-events-none absolute left-4 top-4 max-w-[16rem] rounded-md border border-border/70 bg-background/90 px-3 py-2 text-xs leading-relaxed text-muted-foreground sm:left-6 sm:top-6">
-          Selecione um Núcleo no mapa para conhecer o território.
-        </p>
-      )}
+      </div>
     </div>
   );
 }

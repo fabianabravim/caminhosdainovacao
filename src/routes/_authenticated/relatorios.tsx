@@ -1,53 +1,47 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { RelatoriosJornada } from "@/components/jornada/RelatoriosJornada";
 import { RegistroAtividadeProvider } from "@/components/jornada/RegistroAtividade";
 import { MeuNucleoProvider } from "@/context/MeuNucleoContext";
+import { useMeuNucleo } from "@/context/meuNucleoBase";
 
 export const Route = createFileRoute("/_authenticated/relatorios")({
   head: () => ({
     meta: [
-      { title: "Meus Relatórios — Caminhos da Inovação" },
-      {
-        name: "description",
-        content: "Registre e acompanhe as entregas formais do Conector na Jornada da Inovação Capixaba.",
-      },
-      { property: "og:title", content: "Meus Relatórios — Caminhos da Inovação" },
-      {
-        property: "og:description",
-        content: "Acompanhamento das entregas formais do Conector e seus respectivos status.",
-      },
+      { title: "Relatórios — Caminhos da Inovação" },
+      { name: "description", content: "Acompanhamento dos relatórios do projeto pela Coordenação." },
+      { property: "og:title", content: "Relatórios — Caminhos da Inovação" },
+      { property: "og:description", content: "Acompanhamento dos relatórios do projeto pela Coordenação." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: RelatoriosPage,
+  component: () => (
+    <MeuNucleoProvider>
+      <RegistroAtividadeProvider>
+        <RelatoriosPage />
+      </RegistroAtividadeProvider>
+    </MeuNucleoProvider>
+  ),
 });
 
 function RelatoriosPage() {
+  const { perfil } = useMeuNucleo();
+  if (perfil.perfil === "CONECTOR") return <Navigate to="/jornada" replace />;
+
   return (
-    <MeuNucleoProvider>
-      <RegistroAtividadeProvider>
-        <AppShell
-          titulo="Relatórios"
-          subtitulo="Entregas formais do Conector"
-          mostrarPontos={false}
-          ampla
-          jornadaResponsiva
-        >
-          <div className="space-y-5">
-            <section className="relative overflow-hidden rounded-lg bg-brand-dark px-5 py-8 text-primary-foreground sm:px-8">
-              <div className="topo-lines absolute inset-0 opacity-35" />
-              <div className="relative max-w-2xl">
-                <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-energy">Acompanhamento de entregas</p>
-                <h2 className="mt-2 font-brand-condensed text-4xl font-semibold">Relatórios do Conector</h2>
-                <p className="mt-3 text-sm leading-relaxed text-primary-foreground/68">Registre e acompanhe as entregas formais enviadas para análise da Coordenação.</p>
-              </div>
-            </section>
-            <RelatoriosJornada />
+    <AppShell titulo="Relatórios" subtitulo="Área da Coordenação" mostrarPontos={false} ampla jornadaResponsiva>
+      <div className="space-y-5">
+        <section className="relative overflow-hidden rounded-lg bg-brand-dark px-5 py-8 text-primary-foreground sm:px-8">
+          <div className="topo-lines absolute inset-0 opacity-35" />
+          <div className="relative max-w-2xl">
+            <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-energy">Acompanhamento de entregas</p>
+            <h2 className="mt-2 font-brand-condensed text-4xl font-semibold">Relatórios do projeto</h2>
+            <p className="mt-3 text-sm leading-relaxed text-primary-foreground/68">Consulte os relatórios enviados e registre novas entregas para análise da Coordenação.</p>
           </div>
-        </AppShell>
-      </RegistroAtividadeProvider>
-    </MeuNucleoProvider>
+        </section>
+        <RelatoriosJornada />
+      </div>
+    </AppShell>
   );
 }

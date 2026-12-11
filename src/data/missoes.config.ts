@@ -42,13 +42,30 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     descricao: "Mapeie espaços de inovação: laboratórios, hubs, escolas técnicas, coworkings ou coletivos.",
     icone: "🏫",
     tipoMissao: "automatica",
-    metaTotal: 5,
-    unidade: "ambientes mapeados",
+    metaTotal: 0,
+    unidade: "cadastros aprovados",
     fonteProgresso: "ambientes_inovacao",
     cta: "Cadastrar ambiente",
-    exigeValidacao: false,
-    pontuacao: 120,
-    conquista: "Guia dos Ambientes",
+    exigeValidacao: true,
+    pontuacao: 50,
+    pontuacaoPorRegistro: true,
+    limite: 0,
+    ativo: true,
+  },
+  {
+    id: "rec-mapeamento-suporte",
+    dimensao: "explorar",
+    titulo: "Mapear suporte à inovação",
+    descricao: "Cadastre um instrumento de suporte à inovação e aguarde a aprovação da Coordenação.",
+    icone: "🤝",
+    tipoMissao: "validacao",
+    metaTotal: 0,
+    unidade: "cadastros aprovados",
+    fonteProgresso: "suportes_inovacao",
+    cta: "Cadastrar suporte",
+    exigeValidacao: true,
+    pontuacao: 40,
+    pontuacaoPorRegistro: true,
     limite: 0,
     ativo: true,
   },
@@ -85,6 +102,24 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     pontuacao: 200,
     conquista: "Articulador Regional",
     limite: 0,
+    // Missão histórica sem fundamentação documental; mantida para preservar os IDs dos registros antigos.
+    ativo: false,
+  },
+  {
+    id: "tra-articulacoes-realizadas",
+    dimensao: "conectar",
+    titulo: "Articulações Realizadas",
+    descricao: "Registre atividades de apoio, reuniões, divulgação, eventos e outras ações realizadas pelo projeto.",
+    icone: "🤝",
+    tipoMissao: "validacao",
+    metaTotal: 0,
+    unidade: "atividades aprovadas",
+    fonteProgresso: "articulacoes_realizadas",
+    cta: "Registrar atividade",
+    exigeValidacao: true,
+    pontuacao: 50,
+    pontuacaoPorRegistro: true,
+    limite: 0,
     ativo: true,
   },
   {
@@ -102,7 +137,8 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     pontuacao: 220,
     conquista: "Construtor de Pontes",
     limite: 0,
-    ativo: true,
+    // Missão histórica sem fundamentação documental; mantida para preservar os IDs dos registros antigos.
+    ativo: false,
   },
   {
     id: "con-outro-nucleo",
@@ -119,7 +155,8 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     pontuacao: 260,
     conquista: "Tecelão da Rede",
     limite: 0,
-    ativo: true,
+    // Missão histórica sem fundamentação documental; mantida para preservar os IDs dos registros antigos.
+    ativo: false,
   },
   // DESCOBRIR
   {
@@ -154,7 +191,8 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     pontuacao: 240,
     conquista: "Atlas Vivo",
     limite: 0,
-    ativo: true,
+    // Mantida no catálogo para identificar registros históricos; não é mais uma missão ativa de TRADUZIR.
+    ativo: false,
   },
   {
     id: "des-oportunidade",
@@ -170,6 +208,40 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     exigeValidacao: true,
     pontuacao: 240,
     conquista: "Olhar de Oportunidade",
+    limite: 0,
+    ativo: true,
+  },
+  {
+    id: "des-mapeamento-oportunidades",
+    dimensao: "descobrir",
+    titulo: "Mapeamento de Oportunidades",
+    descricao: "Identifique oportunidades de inovação no Espírito Santo, seus atores, estágio de maturidade e necessidades de apoio.",
+    icone: "🔎",
+    tipoMissao: "validacao",
+    metaTotal: 0,
+    unidade: "oportunidades aprovadas",
+    fonteProgresso: "mapeamento_oportunidades",
+    cta: "Mapear oportunidade",
+    exigeValidacao: true,
+    pontuacao: 50,
+    pontuacaoPorRegistro: true,
+    limite: 0,
+    ativo: true,
+  },
+  {
+    id: "des-mapeamento-lacunas",
+    dimensao: "descobrir",
+    titulo: "Mapeamento de Lacunas",
+    descricao: "Identifique e priorize gargalos e barreiras que limitam a inovação no Espírito Santo.",
+    icone: "🧩",
+    tipoMissao: "validacao",
+    metaTotal: 0,
+    unidade: "lacunas aprovadas",
+    fonteProgresso: "lacunas_inovacao",
+    cta: "Mapear lacuna",
+    exigeValidacao: true,
+    pontuacao: 40,
+    pontuacaoPorRegistro: true,
     limite: 0,
     ativo: true,
   },
@@ -189,7 +261,8 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     pontuacao: 280,
     conquista: "Voz do Território",
     limite: 0,
-    ativo: true,
+    // Missão histórica sem fundamentação documental; mantida para preservar os IDs dos registros antigos.
+    ativo: false,
   },
   {
     id: "tra-oficina",
@@ -206,7 +279,8 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     pontuacao: 320,
     conquista: "Catalisador de Soluções",
     limite: 0,
-    ativo: true,
+    // Mantida no catálogo para identificar registros históricos; não é mais uma missão ativa de TRADUZIR.
+    ativo: false,
   },
   {
     id: "tra-resultado",
@@ -223,7 +297,8 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     pontuacao: 360,
     conquista: "Guardião dos Resultados",
     limite: 0,
-    ativo: true,
+    // Mantida no catálogo para identificar registros históricos; não é mais uma missão ativa de TRADUZIR.
+    ativo: false,
   },
 ];
 
@@ -247,7 +322,7 @@ export function missoesPorDimensao(dimensao: DimensaoId) {
 }
 
 export function pontuacaoTotalDimensao(dimensao: DimensaoId) {
-  return missoesPorDimensao(dimensao).reduce((s, m) => s + m.pontuacao, 0);
+  return missoesPorDimensao(dimensao).filter((m) => !m.pontuacaoPorRegistro).reduce((s, m) => s + m.pontuacao, 0);
 }
 
 export function metaTotalDimensao(dimensao: DimensaoId) {
