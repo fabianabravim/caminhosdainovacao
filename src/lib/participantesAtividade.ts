@@ -28,12 +28,11 @@ export function nomeConector({ nome, nucleo }: IdentificacaoConector) {
   return `${nome.trim()} — Núcleo${territorio ? ` ${territorio}` : ""}`;
 }
 
-const normalizar = (valor: string) => valor.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR").trim();
 const ordenar = new Intl.Collator("pt-BR", { sensitivity: "base" });
 
-export function buscarConectores(opcoes: IdentificacaoConector[], responsavelId: string, busca: string) {
+export function listarConectoresParticipantes(opcoes: IdentificacaoConector[], responsavelId: string) {
   return opcoes
-    .filter((opcao) => opcao.id !== responsavelId && normalizar(nomeConector(opcao)).includes(normalizar(busca)))
+    .filter((opcao) => opcao.id !== responsavelId)
     .sort((a, b) => ordenar.compare(a.nome, b.nome) || ordenar.compare(a.nucleo, b.nucleo));
 }
 

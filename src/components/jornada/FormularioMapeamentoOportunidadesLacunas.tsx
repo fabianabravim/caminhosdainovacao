@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { QuestionarioFluxo } from "@/components/jornada/QuestionarioFluxo";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { useMeuNucleo, type ResultadoRegistro } from "@/context/meuNucleoBase";
 import { municipiosES } from "@/lib/municipiosES";
@@ -21,6 +22,7 @@ import {
 } from "@/data/mapeamentoOportunidadesLacunas";
 
 const classeDialog = "panel fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl p-4 shadow-xl sm:p-6";
+const classeDialogInicial = "fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto p-0";
 const campo = "mt-1 min-h-11 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const label = "block text-sm font-medium";
 const respostaVazia: RespostasMapeamento = {};
@@ -49,15 +51,19 @@ function Opcoes({ id, titulo, opcoes, valor, alterar, multipla = false }: { id: 
 function valorTexto(respostas: RespostasMapeamento, id: string) { return typeof respostas[id] === "string" ? respostas[id] as string : ""; }
 function valorLista(respostas: RespostasMapeamento, id: string) { return Array.isArray(respostas[id]) ? respostas[id] as string[] : []; }
 
-export function FormularioMapeamentoOportunidadesLacunas({ missaoId, rascunho, origem, onClose }: {
-  missaoId: string; rascunho?: AtividadeRegistrada; origem: HTMLElement | null; onClose: () => void;
+export function FormularioMapeamentoOportunidadesLacunas({ missaoId, rascunho, origem, onClose, apresentarComoPagina = false }: {
+  missaoId: string; rascunho?: AtividadeRegistrada; origem: HTMLElement | null; onClose: () => void; apresentarComoPagina?: boolean;
 }) {
   const tipo: TipoMapeamentoOportunidadesLacunas = missaoId === missaoMapeamentoLacunasId ? "lacunas" : "oportunidades";
   const titulo = tipo === "oportunidades" ? "Mapeamento de Oportunidades" : "Mapeamento de Lacunas";
   const perguntas = tipo === "oportunidades" ? perguntasOportunidade : perguntasLacuna;
   const { perfil, registrarAtividade } = useMeuNucleo();
-  const [respostas, setRespostas] = useState<RespostasMapeamento>(rascunho?.dadosEspecificos ?? respostaVazia);
+  const [respostas, setRespostas] = useState<RespostasMapeamento>(() => ({
+    ...(rascunho?.dadosEspecificos ?? respostaVazia),
+    cadernoCampo: rascunho?.dadosEspecificos?.["cadernoCampo"] ?? "",
+  }));
   const [resultado, setResultado] = useState<ResultadoRegistro | null>(null);
+  const [etapa, setEtapa] = useState(rascunho ? 0 : -1);
   const [erro, setErro] = useState("");
   const [participantes, setParticipantes] = useState<SelecaoParticipantes>(() => rascunho
     ? { forma: rascunho.formaRealizacao ?? "", participanteId: rascunho.conectorParticipanteId ?? "" }
@@ -68,7 +74,10 @@ export function FormularioMapeamentoOportunidadesLacunas({ missaoId, rascunho, o
   const [carregandoFotos, setCarregandoFotos] = useState(Boolean(rascunho?.evidenciasIds?.length));
   const [falhaFotos, setFalhaFotos] = useState(false);
   const fotos = useEvidenciasFotograficas();
-  const inicial = useRef(JSON.stringify(rascunho?.dadosEspecificos ?? respostaVazia));
+  const inicial = useRef(JSON.stringify({
+    ...(rascunho?.dadosEspecificos ?? respostaVazia),
+    cadernoCampo: rascunho?.dadosEspecificos?.["cadernoCampo"] ?? "",
+  }));
   const fecharAoSair = useRef(onClose);
   const idTitulo = useRef<HTMLHeadingElement>(null);
 
@@ -100,10 +109,13 @@ export function FormularioMapeamentoOportunidadesLacunas({ missaoId, rascunho, o
     const salvarRascunho = (evento.nativeEvent as SubmitEvent).submitter instanceof HTMLButtonElement && (evento.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "rascunho";
     const problema = validarRespostasMapeamento(tipo, respostas);
     if (problema && !salvarRascunho) { setErro(problema); return; }
+    const cadernoValido = salvarRascunho || Boolean(valorTexto(respostas, "cadernoCampo").trim());
+    const fotosValidas = fotos.validar(!salvarRascunho, false, !salvarRascunho);
+    if (!cadernoValido) setErro("Preencha Observações Finais (Caderno de Campo) antes de salvar o registro.");
     const problemaParticipacao = erroParticipantes(participantes);
     setErroParticipacao(problemaParticipacao);
     if (problemaParticipacao) return;
-    if (!fotos.validar(!salvarRascunho, false)) return;
+    if (!cadernoValido || !fotosValidas) return;
     setErro(""); setOcupado(true);
     try {
       const descricao = valorTexto(respostas, tipo === "oportunidades" ? "descricao" : "descricao");
@@ -115,7 +127,7 @@ export function FormularioMapeamentoOportunidadesLacunas({ missaoId, rascunho, o
         data: rascunho?.data || new Date().toISOString().slice(0, 10), municipio, local: "",
         titulo: `${titulo}: ${descricao.trim().slice(0, 450) || "rascunho"}`,
         descricao, atores: localizadores.join("; "), resultados: resultadoDescritivo,
-        observacoes: valorTexto(respostas, "informacoes"), localizacao: "",
+        observacoes: valorTexto(respostas, "cadernoCampo"), localizacao: "",
         evidenciasIds: await fotos.enviar(), origemDadosSecundarios: false,
         formaRealizacao: participantes.forma || null,
         conectorParticipanteId: participantes.forma === "dupla" ? participantes.participanteId : null,
@@ -125,19 +137,13 @@ export function FormularioMapeamentoOportunidadesLacunas({ missaoId, rascunho, o
     finally { setOcupado(false); }
   };
 
-  return <>
-    <Dialog open onOpenChange={(aberto) => { if (!aberto) fechar(); }}>
-      <DialogPortal><DialogOverlay className="bg-brand-dark/40" />
-        <DialogPrimitive.Content className={classeDialog} onOpenAutoFocus={(evento) => { evento.preventDefault(); idTitulo.current?.focus(); }} onCloseAutoFocus={(evento) => { evento.preventDefault(); origem?.focus(); }} onEscapeKeyDown={(evento) => { evento.preventDefault(); fechar(); }}>
-          <DialogPrimitive.Title ref={idTitulo} tabIndex={-1} className="font-display text-xl font-semibold">{resultado ? (resultado.atividade.status === "rascunho" ? "Rascunho salvo" : "Mapeamento enviado") : titulo}</DialogPrimitive.Title>
-          <DialogPrimitive.Description className="mt-1 text-sm text-muted-foreground">{resultado ? `Situação: ${resultado.atividade.status === "rascunho" ? "Rascunho" : "Em validação"}.` : tipo === "oportunidades" ? "Identifique oportunidades de inovação, atores, maturidade e necessidades de apoio no Espírito Santo." : "Identifique e qualifique lacunas que limitam a inovação no Espírito Santo."}</DialogPrimitive.Description>
-          {resultado ? <div className="mt-5 space-y-4"><p>O registro está associado à sua conta e pode ser acompanhado em Minhas atividades.</p><Button onClick={onClose}>Concluir</Button></div> : <form noValidate className="mt-5 space-y-5" onSubmit={(evento) => void submissao(evento)}>
-          {tipo === "lacunas" ? <div className="space-y-2 rounded-lg bg-muted/40 p-3 text-sm"><p><strong>Objetivo:</strong> {contextoLacunas.objetivo}</p><p>{contextoLacunas.orientacao}</p></div> : null}
-          <fieldset className="space-y-3 rounded-lg border border-border p-3"><legend className="px-1 text-sm font-semibold">{perguntas[0]?.texto ?? perguntas[0]?.id}</legend>
+  const formulario = resultado ? <div className="mt-5 space-y-4"><p>O registro está associado à sua conta e pode ser acompanhado em Minhas atividades.</p><Button onClick={onClose}>Concluir</Button></div> : <form noValidate className={etapa < 0 ? undefined : "mt-5"} onSubmit={(evento) => void submissao(evento)}>
+          <QuestionarioFluxo titulo={titulo} descricao={tipo === "oportunidades" ? "Identifique oportunidades de inovação, atores, maturidade e necessidades de apoio." : "Identifique e qualifique lacunas que limitam a inovação."} instrucoes={<>{tipo === "lacunas" ? <div className="space-y-2 rounded-lg bg-muted/40 p-3 text-sm"><p><strong>Objetivo:</strong> {contextoLacunas.objetivo}</p><p>{contextoLacunas.orientacao}</p></div> : <p>Registre as informações da oportunidade, os atores envolvidos e as necessidades de apoio.</p>}</>} etapas={["Informante", "Questionário", "Observações e evidências"]} etapa={Math.max(0, etapa)} iniciado={etapa >= 0} aoIniciar={() => setEtapa(0)} aoSelecionarEtapa={setEtapa} aoVoltar={fechar} acaoRascunho={<Button type="submit" name="acao" value="rascunho" variant="outline" disabled={ocupado || carregandoFotos || falhaFotos}>Salvar rascunho</Button>} acaoFinal={<Button type="submit" disabled={ocupado || carregandoFotos || falhaFotos}>{ocupado ? "Enviando…" : "Enviar para revisão"}</Button>} textoFinalizar="Enviar para revisão" ocupado={ocupado || carregandoFotos || falhaFotos}>
+          {etapa === 0 ? <fieldset className="space-y-3 rounded-lg border border-border p-3"><legend className="px-1 text-sm font-semibold">{perguntas[0]?.texto ?? perguntas[0]?.id}</legend>
               <Opcoes id="informante" titulo="A informação foi trazida ao projeto por algum inovador?" opcoes={["Sim", "Não"]} valor={informante === "sim" ? "Sim" : informante === "nao" ? "Não" : ""} alterar={(valor) => alterar("informante", valor === "Sim" ? "sim" : "nao")} />
               {informante === "sim" ? <div className="grid gap-3 sm:grid-cols-2"><CampoTexto id="informante-nome" labelTexto="Nome do inovador" valor={valorTexto(respostas, "informante_nome")} alterar={(valor) => alterar("informante_nome", valor)} requerido /><CampoTexto id="informante-instituicao" labelTexto="Instituição (se houver)" valor={valorTexto(respostas, "informante_instituicao")} alterar={(valor) => alterar("informante_instituicao", valor)} /><CampoTexto id="informante-contato" labelTexto="Contato" valor={valorTexto(respostas, "informante_contato")} alterar={(valor) => alterar("informante_contato", valor)} requerido /></div> : null}
-            </fieldset>
-            {tipo === "oportunidades" ? <>
+          </fieldset> : null}
+            {etapa === 1 ? <>{tipo === "oportunidades" ? <>
               <Opcoes id="area" titulo={perguntas[1].texto} opcoes={areasOportunidade} valor={valorTexto(respostas, "area")} alterar={(valor) => alterar("area", valor)} />
               {valorTexto(respostas, "area") === "Outro (especifique)" ? <CampoTexto id="area-outro" labelTexto="Especifique a área" valor={valorTexto(respostas, "area_outro")} alterar={(valor) => alterar("area_outro", valor)} requerido /> : null}
               <label className={label} htmlFor="municipio">{perguntas[2].texto}<select id="municipio" className={campo} value={valorTexto(respostas, "municipio")} onChange={(evento) => alterar("municipio", evento.target.value)}><option value="">Selecione um município</option>{municipiosES.map((item) => <option key={item.nome} value={item.nome}>{item.nome}</option>)}</select></label>
@@ -171,17 +177,27 @@ export function FormularioMapeamentoOportunidadesLacunas({ missaoId, rascunho, o
               <CampoTexto id="acao" labelTexto={perguntas[8].texto} valor={valorTexto(respostas, "acao")} alterar={(valor) => alterar("acao", valor)} longo requerido />
               <CampoTexto id="iniciativas" labelTexto={perguntas[9].texto} valor={valorTexto(respostas, "iniciativas")} alterar={(valor) => alterar("iniciativas", valor)} longo requerido />
               <CampoTexto id="beneficio" labelTexto={perguntas[10].texto} valor={valorTexto(respostas, "beneficio")} alterar={(valor) => alterar("beneficio", valor)} longo requerido />
-            </>}
+            </>}</> : null}
+            {etapa === 2 ? <>
             <CampoTexto id="informacoes" labelTexto={perguntas.at(-1)!.texto} valor={valorTexto(respostas, "informacoes")} alterar={(valor) => alterar("informacoes", valor)} longo />
+            <CampoTexto id="caderno-campo" labelTexto="Observações Finais (Caderno de Campo)" valor={valorTexto(respostas, "cadernoCampo")} alterar={(valor) => alterar("cadernoCampo", valor)} longo requerido />
             <ParticipantesAtividade valor={participantes} responsavelId={perfil.userId} aoAlterar={(valor) => { setParticipantes(valor); setErroParticipacao(undefined); }} ocupado={ocupado} erro={erroParticipacao} />
             <EvidenciasFotograficas fotos={fotos.fotos} aoAlterar={fotos.alterar} ocupado={ocupado || carregandoFotos || falhaFotos} progresso={fotos.progresso} erro={fotos.erro} />
             {falhaFotos ? <p role="alert" className="text-sm text-destructive">Não foi possível recuperar as evidências deste rascunho.</p> : null}
+            </> : null}
             {erro ? <p role="alert" className="text-sm text-destructive">{erro}</p> : null}
-            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end"><Button type="button" variant="outline" onClick={fechar} disabled={ocupado}>Cancelar</Button><Button type="submit" name="acao" value="rascunho" variant="outline" disabled={ocupado || carregandoFotos || falhaFotos}>Salvar rascunho</Button><Button type="submit" disabled={ocupado || carregandoFotos || falhaFotos}>{ocupado ? "Enviando…" : "Enviar para revisão"}</Button></div>
-          </form>}
+          </QuestionarioFluxo>
+          </form>;
+  return <>
+    {apresentarComoPagina ? formulario : <Dialog open onOpenChange={(aberto) => { if (!aberto) fechar(); }}>
+      <DialogPortal><DialogOverlay className="bg-brand-dark/40" />
+        <DialogPrimitive.Content className={etapa < 0 ? classeDialogInicial : classeDialog} onOpenAutoFocus={(evento) => { evento.preventDefault(); idTitulo.current?.focus(); }} onCloseAutoFocus={(evento) => { evento.preventDefault(); origem?.focus(); }} onEscapeKeyDown={(evento) => { evento.preventDefault(); fechar(); }}>
+          <DialogPrimitive.Title ref={idTitulo} tabIndex={-1} className="sr-only">{resultado ? (resultado.atividade.status === "rascunho" ? "Rascunho salvo" : "Mapeamento enviado") : titulo}</DialogPrimitive.Title>
+          <DialogPrimitive.Description className="sr-only">{resultado ? `Situação: ${resultado.atividade.status === "rascunho" ? "Rascunho" : "Em validação"}.` : tipo === "oportunidades" ? "Identifique oportunidades de inovação, atores, maturidade e necessidades de apoio no Espírito Santo." : "Identifique e qualifique lacunas que limitam a inovação no Espírito Santo."}</DialogPrimitive.Description>
+          {formulario}
         </DialogPrimitive.Content>
       </DialogPortal>
-    </Dialog>
+    </Dialog>}
     <AlertDialog open={descartar} onOpenChange={setDescartar}><AlertDialogContent><AlertDialogTitle>Descartar preenchimento?</AlertDialogTitle><AlertDialogDescription>As respostas ainda não salvas serão perdidas.</AlertDialogDescription><div className="flex justify-end gap-2"><AlertDialogCancel>Continuar preenchendo</AlertDialogCancel><AlertDialogAction onClick={() => fecharAoSair.current()}>Descartar</AlertDialogAction></div></AlertDialogContent></AlertDialog>
   </>;
 }

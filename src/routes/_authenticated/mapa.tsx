@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { MapaMunicipalES } from "@/components/MapaMunicipalES";
+import { MeuNucleoProvider } from "@/context/MeuNucleoContext";
 
 export const Route = createFileRoute("/_authenticated/mapa")({
   head: () => ({
@@ -24,7 +25,8 @@ export const Route = createFileRoute("/_authenticated/mapa")({
 
 function Territorios() {
   return (
-    <AppShell titulo="TERRITÓRIOS DA INOVAÇÃO" mostrarPontos={false} ampla>
+    <MeuNucleoProvider>
+    <AppShell titulo="TERRITÓRIOS DA INOVAÇÃO" mostrarPontos={false} ampla jornadaResponsiva>
       <header className="relative overflow-hidden rounded-lg bg-brand-dark px-5 py-8 text-primary-foreground sm:px-8">
         <div className="topo-lines absolute inset-0 opacity-35" />
         <div className="relative max-w-3xl"><p className="text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-energy">Espírito Santo em detalhe</p>
@@ -36,5 +38,6 @@ function Territorios() {
       </header>
       <MapaMunicipalES />
     </AppShell>
+    </MeuNucleoProvider>
   );
 }

@@ -8,6 +8,8 @@ import type { FotoFormulario, EvidenciaFotografica } from "@/lib/evidenciasFotog
 
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/rascunhos.functions", () => ({ cancelarRascunhoFormulario: vi.fn(), limparRascunhosComArquivosPendentes: vi.fn(async () => ({ limpezaCompleta: true })) }));
 vi.mock("@/context/meuNucleoBase", () => ({ useMeuNucleo: () => ({ perfil: { perfil: "CONECTOR", userId: "autor" } }) }));
 vi.mock("@/lib/mapeamentoSuporte.browser", () => ({ listarSuportes: async () => [], consultarSuporte: vi.fn() }));
 vi.mock("@/lib/evidenciasFotograficas.browser", () => ({
@@ -28,10 +30,14 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); rpc.mockReset(); vi.unstubAllGlobals(); });
 
-function abrir() {
+function abrir(iniciarQuestionario = true) {
   const raiz = createRootRoute();
   const router = createRouter({ routeTree: raiz, history: createMemoryHistory({ initialEntries: ["/"] }) });
   render(<RouterContextProvider router={router}><QueryClientProvider client={new QueryClient()}><MapeamentoSuporte iniciarCadastro /></QueryClientProvider></RouterContextProvider>);
+  if (iniciarQuestionario) {
+    const botaoInicio = screen.queryByRole("button", { name: "Iniciar questionário" });
+    if (botaoInicio) fireEvent.click(botaoInicio);
+  }
 }
 function selecionar(nome: string) {
   fireEvent.click(screen.getByRole("radio", { name: nome }));
@@ -39,10 +45,26 @@ function selecionar(nome: string) {
 }
 
 describe("formulário de Mapeamento de suporte", () => {
-  it("exibe a pontuação por cadastro e a condição de validação", () => {
-    abrir();
+  it("apresenta a tela inicial padronizada com o conteúdo e os comandos do suporte", () => {
+    abrir(false);
+    const titulo = screen.getByRole("heading", { name: "Mapeamento de Suporte" });
+    const moldura = titulo.closest("section");
+    expect(moldura?.className).toContain("max-w-3xl");
+    expect(screen.getByText("Identificação geral, questionário específico e evidências fotográficas.")).toBeTruthy();
+    const tituloInstrucoes = screen.getByRole("heading", { name: "Instruções para preenchimento" });
+    expect(tituloInstrucoes).toBeTruthy();
+    expect(tituloInstrucoes.nextElementSibling?.className).toContain("min-h-[10.5rem]");
+    expect(tituloInstrucoes.nextElementSibling?.className).toContain("sm:min-h-[4.5rem]");
     expect(screen.getByText("+40 XP")).toBeTruthy();
-    expect(screen.getByText("Cada cadastro realizado gera 40 XP após validação da Coordenação.")).toBeTruthy();
+    expect(screen.getByText("Após validação da Coordenação.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Voltar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Iniciar questionário" })).toBeTruthy();
+  });
+
+  it("exibe a pontuação por cadastro e a condição de validação", () => {
+    abrir(false);
+    expect(screen.getByText("+40 XP")).toBeTruthy();
+    expect(screen.getByText("Após validação da Coordenação.")).toBeTruthy();
   });
 
   it.each(tiposSuporte.map((tipo, i) => [tipo.rotulo, [3,7,6,6,4,6,5][i]] as const))(
@@ -80,17 +102,28 @@ describe("formulário de Mapeamento de suporte", () => {
     expect(screen.queryByText(/Ação complementar/)).toBeNull();
   });
 
-  it("salva a dupla como um rascunho único sem fotos", async () => {
+  it("salva a dupla como um rascunho único com evidência", async () => {
+    vi.stubGlobal("URL", class extends URL {
+      static override createObjectURL() { return "blob:suporte-rascunho"; }
+      static override revokeObjectURL() {}
+    });
     abrir();
     fireEvent.change(screen.getByLabelText(/Forma de realização/), { target: { value: "dupla" } });
     const participante = screen.getByLabelText(/Conector participante/);
     await within(participante).findByRole("option", { name: "João Lima — Núcleo Colatina" });
+    expect(screen.queryByRole("searchbox")).toBeNull();
     fireEvent.change(participante, { target: { value: "dupla" } });
+    fireEvent.click(screen.getByRole("button", { name: /Evidências fotográficas/ }));
+    fireEvent.change(screen.getByLabelText(/Observações Finais \(Caderno de Campo\)/), { target: { value: "Rascunho de teste" } });
+    fireEvent.change(screen.getByLabelText("Selecionar da galeria"), {
+      target: { files: [new File(["foto"], "foto.png", { type: "image/png" })] },
+    });
+    fireEvent.change(screen.getByLabelText("Fonte da foto 1"), { target: { value: "Portal institucional" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar rascunho" }));
     expect(await screen.findByText("Rascunho salvo.")).toBeTruthy();
     expect(rpc.mock.calls.filter(([nome]) => nome === "salvar_mapeamento_suporte")).toEqual([
       ["salvar_mapeamento_suporte", expect.objectContaining({
-        p_forma: "dupla", p_participante: "dupla", p_evidencias: [], p_enviar: false,
+        p_forma: "dupla", p_participante: "dupla", p_evidencias: [expect.any(String)], p_enviar: false,
       })],
     ]);
   });
@@ -130,6 +163,7 @@ describe("formulário de Mapeamento de suporte", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Específica de inovação" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Incentivos fiscais (tributários)" }));
     fireEvent.click(screen.getByRole("button", { name: /Evidências fotográficas/ }));
+    fireEvent.change(screen.getByLabelText(/Observações Finais \(Caderno de Campo\)/), { target: { value: "Registro de teste" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar para avaliação" }));
     expect(screen.getByText(/Inclua pelo menos uma foto/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Selecionar da galeria"), {

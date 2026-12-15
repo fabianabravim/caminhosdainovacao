@@ -1,8 +1,8 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ConectorResponsavelOuvir } from "@/data/participantesOuvir";
 import { supabase } from "@/integrations/supabase/client";
-import { buscarConectores, diretorioParticipantes, lerParticipantes, nomeConector, type FormaRealizacao, type SelecaoParticipantes } from "@/lib/participantesAtividade";
+import { listarConectoresParticipantes, diretorioParticipantes, lerParticipantes, nomeConector, type FormaRealizacao, type SelecaoParticipantes } from "@/lib/participantesAtividade";
 import { diagnosticoSeguroConsultaConectores } from "@/data/erroConsultaConectores";
 
 async function consultarConectores() {
@@ -21,7 +21,6 @@ export function ParticipantesAtividade({ valor, aoAlterar, ocupado, erro, respon
   carregarDiretorio?: () => Promise<ConectorResponsavelOuvir[]>;
 }) {
   const id = useId();
-  const [busca, setBusca] = useState("");
   const consulta = useQuery({
     queryKey: ["diretorio-participantes", responsavelId, carregarDiretorio ? "autorizado" : "atividade"],
     queryFn: async () => {
@@ -38,7 +37,7 @@ export function ParticipantesAtividade({ valor, aoAlterar, ocupado, erro, respon
   });
   const responsavel = consulta.data?.responsavel;
   const opcoes = consulta.data?.opcoes ?? [];
-  const encontradas = buscarConectores(opcoes, responsavelId, busca);
+  const participantesDisponiveis = listarConectoresParticipantes(opcoes, responsavelId);
   const escolhido = opcoes.find((opcao) => opcao.id === valor.participanteId);
 
   return (
@@ -48,7 +47,6 @@ export function ParticipantesAtividade({ valor, aoAlterar, ocupado, erro, respon
         <label htmlFor={`${id}-forma`} className="block text-sm font-medium">Forma de realização (obrigatório)</label>
         <select id={`${id}-forma`} value={valor.forma} className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-2" onChange={(e) => {
           const forma = e.target.value as FormaRealizacao | "";
-          setBusca("");
           aoAlterar({ forma, participanteId: "" });
         }}>
           <option value="">Selecione</option>
@@ -67,19 +65,17 @@ export function ParticipantesAtividade({ valor, aoAlterar, ocupado, erro, respon
         ) : null}
       </div>
       {valor.forma === "dupla" ? (
-        <div className="space-y-2">
-          <label htmlFor={`${id}-busca`} className="block text-sm font-medium">Buscar por nome ou Núcleo</label>
-          <input id={`${id}-busca`} type="search" value={busca} onChange={(e) => setBusca(e.target.value)} className="min-h-11 w-full rounded-md border border-border bg-background px-2" />
+        <div className="space-y-1">
           <label htmlFor={`${id}-participante`} className="block text-sm font-medium">Conector participante (obrigatório)</label>
           <select id={`${id}-participante`} disabled={!consulta.data} value={valor.participanteId} className="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-2" onChange={(e) => aoAlterar({ ...valor, participanteId: e.target.value })}>
             <option value="">Selecione um Conector</option>
-            {escolhido && !encontradas.some((opcao) => opcao.id === escolhido.id) ? (
+            {escolhido && !participantesDisponiveis.some((opcao) => opcao.id === escolhido.id) ? (
               <option value={escolhido.id}>{nomeConector(escolhido)}</option>
             ) : null}
-            {encontradas.map((opcao) => <option key={opcao.id} value={opcao.id}>{nomeConector(opcao)}</option>)}
+            {participantesDisponiveis.map((opcao) => <option key={opcao.id} value={opcao.id}>{nomeConector(opcao)}</option>)}
           </select>
           {escolhido ? <p className="break-words text-sm text-muted-foreground">Selecionado: {nomeConector(escolhido)}</p> : null}
-          {consulta.data && !encontradas.length ? <p role="status" className="text-sm text-muted-foreground">Nenhum Conector encontrado.</p> : null}
+          {consulta.data && !participantesDisponiveis.length ? <p role="status" className="text-sm text-muted-foreground">Nenhum outro Conector disponível.</p> : null}
         </div>
       ) : null}
       {erro ? <p role="alert" className="text-sm text-destructive">{erro}</p> : null}

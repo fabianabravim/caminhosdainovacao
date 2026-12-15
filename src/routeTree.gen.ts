@@ -14,7 +14,6 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as ConquistasRouteImport } from './routes/conquistas'
 import { Route as DescobertasRouteImport } from './routes/descobertas'
 import { Route as EntrarRouteImport } from './routes/entrar'
-import { Route as InteligenciaRouteImport } from './routes/inteligencia'
 import { Route as RankingRouteImport } from './routes/ranking'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RotaDaInovacaoRouteImport } from './routes/rota-da-inovacao'
@@ -24,6 +23,7 @@ import { Route as AuthenticatedCoordenacaoRouteImport } from './routes/_authenti
 import { Route as AuthenticatedJornadaRouteImport } from './routes/_authenticated/jornada'
 import { Route as AuthenticatedMapaRouteImport } from './routes/_authenticated/mapa'
 import { Route as AuthenticatedMapeamentoAmbienteRouteImport } from './routes/_authenticated/mapeamento-ambiente'
+import { Route as AuthenticatedMapeamentoOportunidadesRouteImport } from './routes/_authenticated/mapeamento-oportunidades'
 import { Route as AuthenticatedMapeamentoSuporteRouteImport } from './routes/_authenticated/mapeamento-suporte'
 import { Route as AuthenticatedMissoesRouteImport } from './routes/_authenticated/missoes'
 import { Route as AuthenticatedOuvirRouteImport } from './routes/_authenticated/ouvir'
@@ -55,11 +55,6 @@ const DescobertasRoute = DescobertasRouteImport.update({
 const EntrarRoute = EntrarRouteImport.update({
   id: '/entrar',
   path: '/entrar',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InteligenciaRoute = InteligenciaRouteImport.update({
-  id: '/inteligencia',
-  path: '/inteligencia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RankingRoute = RankingRouteImport.update({
@@ -108,6 +103,12 @@ const AuthenticatedMapeamentoAmbienteRoute =
   AuthenticatedMapeamentoAmbienteRouteImport.update({
     id: '/mapeamento-ambiente',
     path: '/mapeamento-ambiente',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMapeamentoOportunidadesRoute =
+  AuthenticatedMapeamentoOportunidadesRouteImport.update({
+    id: '/mapeamento-oportunidades',
+    path: '/mapeamento-oportunidades',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedMapeamentoSuporteRoute =
@@ -160,7 +161,6 @@ export interface FileRoutesByFullPath {
   '/conquistas': typeof ConquistasRoute
   '/descobertas': typeof DescobertasRoute
   '/entrar': typeof EntrarRoute
-  '/inteligencia': typeof InteligenciaRoute
   '/ranking': typeof RankingRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rota-da-inovacao': typeof RotaDaInovacaoRoute
@@ -170,6 +170,7 @@ export interface FileRoutesByFullPath {
   '/jornada': typeof AuthenticatedJornadaRoute
   '/mapa': typeof AuthenticatedMapaRoute
   '/mapeamento-ambiente': typeof AuthenticatedMapeamentoAmbienteRoute
+  '/mapeamento-oportunidades': typeof AuthenticatedMapeamentoOportunidadesRoute
   '/mapeamento-suporte': typeof AuthenticatedMapeamentoSuporteRoute
   '/missoes': typeof AuthenticatedMissoesRoute
   '/ouvir': typeof AuthenticatedOuvirRoute
@@ -184,7 +185,6 @@ export interface FileRoutesByTo {
   '/conquistas': typeof ConquistasRoute
   '/descobertas': typeof DescobertasRoute
   '/entrar': typeof EntrarRoute
-  '/inteligencia': typeof InteligenciaRoute
   '/ranking': typeof RankingRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rota-da-inovacao': typeof RotaDaInovacaoRoute
@@ -194,6 +194,7 @@ export interface FileRoutesByTo {
   '/jornada': typeof AuthenticatedJornadaRoute
   '/mapa': typeof AuthenticatedMapaRoute
   '/mapeamento-ambiente': typeof AuthenticatedMapeamentoAmbienteRoute
+  '/mapeamento-oportunidades': typeof AuthenticatedMapeamentoOportunidadesRoute
   '/mapeamento-suporte': typeof AuthenticatedMapeamentoSuporteRoute
   '/missoes': typeof AuthenticatedMissoesRoute
   '/ouvir': typeof AuthenticatedOuvirRoute
@@ -210,7 +211,6 @@ export interface FileRoutesById {
   '/conquistas': typeof ConquistasRoute
   '/descobertas': typeof DescobertasRoute
   '/entrar': typeof EntrarRoute
-  '/inteligencia': typeof InteligenciaRoute
   '/ranking': typeof RankingRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rota-da-inovacao': typeof RotaDaInovacaoRoute
@@ -220,6 +220,7 @@ export interface FileRoutesById {
   '/_authenticated/jornada': typeof AuthenticatedJornadaRoute
   '/_authenticated/mapa': typeof AuthenticatedMapaRoute
   '/_authenticated/mapeamento-ambiente': typeof AuthenticatedMapeamentoAmbienteRoute
+  '/_authenticated/mapeamento-oportunidades': typeof AuthenticatedMapeamentoOportunidadesRoute
   '/_authenticated/mapeamento-suporte': typeof AuthenticatedMapeamentoSuporteRoute
   '/_authenticated/missoes': typeof AuthenticatedMissoesRoute
   '/_authenticated/ouvir': typeof AuthenticatedOuvirRoute
@@ -236,7 +237,6 @@ export interface FileRouteTypes {
     | '/conquistas'
     | '/descobertas'
     | '/entrar'
-    | '/inteligencia'
     | '/ranking'
     | '/reset-password'
     | '/rota-da-inovacao'
@@ -246,6 +246,7 @@ export interface FileRouteTypes {
     | '/jornada'
     | '/mapa'
     | '/mapeamento-ambiente'
+    | '/mapeamento-oportunidades'
     | '/mapeamento-suporte'
     | '/missoes'
     | '/ouvir'
@@ -260,7 +261,6 @@ export interface FileRouteTypes {
     | '/conquistas'
     | '/descobertas'
     | '/entrar'
-    | '/inteligencia'
     | '/ranking'
     | '/reset-password'
     | '/rota-da-inovacao'
@@ -270,6 +270,7 @@ export interface FileRouteTypes {
     | '/jornada'
     | '/mapa'
     | '/mapeamento-ambiente'
+    | '/mapeamento-oportunidades'
     | '/mapeamento-suporte'
     | '/missoes'
     | '/ouvir'
@@ -285,7 +286,6 @@ export interface FileRouteTypes {
     | '/conquistas'
     | '/descobertas'
     | '/entrar'
-    | '/inteligencia'
     | '/ranking'
     | '/reset-password'
     | '/rota-da-inovacao'
@@ -295,6 +295,7 @@ export interface FileRouteTypes {
     | '/_authenticated/jornada'
     | '/_authenticated/mapa'
     | '/_authenticated/mapeamento-ambiente'
+    | '/_authenticated/mapeamento-oportunidades'
     | '/_authenticated/mapeamento-suporte'
     | '/_authenticated/missoes'
     | '/_authenticated/ouvir'
@@ -311,7 +312,6 @@ export interface RootRouteChildren {
   ConquistasRoute: typeof ConquistasRoute
   DescobertasRoute: typeof DescobertasRoute
   EntrarRoute: typeof EntrarRoute
-  InteligenciaRoute: typeof InteligenciaRoute
   RankingRoute: typeof RankingRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RotaDaInovacaoRoute: typeof RotaDaInovacaoRoute
@@ -353,13 +353,6 @@ declare module '@tanstack/react-router' {
       path: '/entrar'
       fullPath: '/entrar'
       preLoaderRoute: typeof EntrarRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/inteligencia': {
-      id: '/inteligencia'
-      path: '/inteligencia'
-      fullPath: '/inteligencia'
-      preLoaderRoute: typeof InteligenciaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ranking': {
@@ -423,6 +416,13 @@ declare module '@tanstack/react-router' {
       path: '/mapeamento-ambiente'
       fullPath: '/mapeamento-ambiente'
       preLoaderRoute: typeof AuthenticatedMapeamentoAmbienteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/mapeamento-oportunidades': {
+      id: '/_authenticated/mapeamento-oportunidades'
+      path: '/mapeamento-oportunidades'
+      fullPath: '/mapeamento-oportunidades'
+      preLoaderRoute: typeof AuthenticatedMapeamentoOportunidadesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/mapeamento-suporte': {
@@ -491,6 +491,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedJornadaRoute: typeof AuthenticatedJornadaRoute
   AuthenticatedMapaRoute: typeof AuthenticatedMapaRoute
   AuthenticatedMapeamentoAmbienteRoute: typeof AuthenticatedMapeamentoAmbienteRoute
+  AuthenticatedMapeamentoOportunidadesRoute: typeof AuthenticatedMapeamentoOportunidadesRoute
   AuthenticatedMapeamentoSuporteRoute: typeof AuthenticatedMapeamentoSuporteRoute
   AuthenticatedMissoesRoute: typeof AuthenticatedMissoesRoute
   AuthenticatedOuvirRoute: typeof AuthenticatedOuvirRoute
@@ -507,6 +508,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedJornadaRoute: AuthenticatedJornadaRoute,
   AuthenticatedMapaRoute: AuthenticatedMapaRoute,
   AuthenticatedMapeamentoAmbienteRoute: AuthenticatedMapeamentoAmbienteRoute,
+  AuthenticatedMapeamentoOportunidadesRoute:
+    AuthenticatedMapeamentoOportunidadesRoute,
   AuthenticatedMapeamentoSuporteRoute: AuthenticatedMapeamentoSuporteRoute,
   AuthenticatedMissoesRoute: AuthenticatedMissoesRoute,
   AuthenticatedOuvirRoute: AuthenticatedOuvirRoute,
@@ -525,7 +528,6 @@ const rootRouteChildren: RootRouteChildren = {
   ConquistasRoute: ConquistasRoute,
   DescobertasRoute: DescobertasRoute,
   EntrarRoute: EntrarRoute,
-  InteligenciaRoute: InteligenciaRoute,
   RankingRoute: RankingRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RotaDaInovacaoRoute: RotaDaInovacaoRoute,

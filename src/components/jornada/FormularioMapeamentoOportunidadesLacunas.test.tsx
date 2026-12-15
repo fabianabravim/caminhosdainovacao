@@ -1,6 +1,6 @@
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { FormularioMapeamentoOportunidadesLacunas } from "./FormularioMapeamentoOportunidadesLacunas";
 import { missaoMapeamentoLacunasId, missaoMapeamentoOportunidadesId } from "@/data/mapeamentoOportunidadesLacunas";
@@ -40,16 +40,33 @@ const registro = {
 } as unknown as AtividadeRegistrada;
 
 describe("formulário Mapeamento de Oportunidades e Lacunas", () => {
+  it("usa a moldura inicial compartilhada e preserva o conteúdo próprio de Oportunidades", () => {
+    render(<FormularioMapeamentoOportunidadesLacunas missaoId={missaoMapeamentoOportunidadesId} origem={null} onClose={vi.fn()} />);
+    const dialogo = screen.getByRole("dialog");
+    const titulo = dialogo.querySelector("h2.font-brand-condensed");
+    const cartao = titulo?.closest("section.panel");
+    expect(dialogo.className).toContain("max-w-3xl");
+    expect(dialogo.className).toContain("p-0");
+    expect(dialogo.className).not.toContain("panel");
+    expect(cartao?.className).toContain("max-w-3xl");
+    expect(titulo?.textContent).toBe("Mapeamento de Oportunidades");
+    expect(screen.getByText("Registre as informações da oportunidade, os atores envolvidos e as necessidades de apoio.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Voltar" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Iniciar questionário" })).toBeTruthy();
+  });
+
   it("reabre um rascunho, recupera as respostas e salva pelo registro autenticado existente", async () => {
     const user = userEvent.setup();
     registrar.mockResolvedValue({ atividade: registro, missoesRelacionadas: [] });
     const onClose = vi.fn();
     render(<FormularioMapeamentoOportunidadesLacunas missaoId={missaoMapeamentoOportunidadesId} rascunho={registro} origem={null} onClose={onClose} />);
 
+    expect((screen.getByRole("radio", { name: "Sim" }) as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /Question/ }));
     expect((screen.getByLabelText("Em qual município a oportunidade de inovação está principalmente inserida ou tem maior potencial de aplicação?") as HTMLSelectElement).value).toBe("Vitória");
     expect((screen.getByRole("radio", { name: "Economia Criativa" }) as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByRole("radio", { name: "Sim" }) as HTMLInputElement).checked).toBe(false);
 
+    fireEvent.click(screen.getByRole("button", { name: /Observações e evidências/ }));
     await user.click(screen.getByRole("button", { name: "Selecionar entrevista individual" }));
     await user.click(screen.getByRole("button", { name: "Salvar rascunho" }));
     await waitFor(() => expect(registrar).toHaveBeenCalledOnce());
@@ -75,9 +92,11 @@ describe("formulário Mapeamento de Oportunidades e Lacunas", () => {
     registrar.mockResolvedValue({ atividade: { ...rascunhoLacuna, status: "rascunho" }, missoesRelacionadas: [] });
     render(<FormularioMapeamentoOportunidadesLacunas missaoId={missaoMapeamentoLacunasId} rascunho={rascunhoLacuna} origem={null} onClose={vi.fn()} />);
 
+    fireEvent.click(screen.getByRole("button", { name: /Question/ }));
     expect((screen.getByLabelText(/Descreva, de forma objetiva/) as HTMLTextAreaElement).value).toBe("Acesso limitado a editais");
-    expect((screen.getByRole("radio", { name: "Agroindústria e Agroalimentar" }) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByRole("checkbox", { name: "Agroindústria e Agroalimentar" }) as HTMLInputElement).checked).toBe(true);
     await user.click(screen.getByRole("radio", { name: "Não, é transversal a todos os setores." }));
+    fireEvent.click(screen.getByRole("button", { name: /Observações e evidências/ }));
     await user.click(screen.getByRole("button", { name: "Selecionar entrevista individual" }));
     await user.click(screen.getByRole("button", { name: "Salvar rascunho" }));
 
@@ -90,9 +109,11 @@ describe("formulário Mapeamento de Oportunidades e Lacunas", () => {
 
   it("apresenta o formulário oficial de Lacunas com objetivo, orientação, dimensão e recorte territorial", () => {
     render(<FormularioMapeamentoOportunidadesLacunas missaoId="des-mapeamento-lacunas" origem={null} onClose={vi.fn()} />);
-    expect(screen.getByText(/Identifique e qualifique lacunas/)).toBeTruthy();
+    expect(screen.getAllByText(/Identifique e qualifique lacunas/)).toHaveLength(2);
     expect(screen.getByText(/Identificar, qualificar e priorizar as principais lacunas/)).toBeTruthy();
     expect(screen.getByText(/Não há respostas certas ou erradas/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar questionário" }));
+    fireEvent.click(screen.getByRole("button", { name: /Question/ }));
     expect(screen.getByLabelText(/Procure ser específico/)).toBeTruthy();
     expect(screen.getByRole("group", { name: /dimensão do ecossistema/ })).toBeTruthy();
     expect(screen.getByRole("radio", { name: /Governança e Articulação: Falta de coordenação/ })).toBeTruthy();

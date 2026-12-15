@@ -1,7 +1,9 @@
 import { useId, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { QuestionarioFluxo } from "@/components/jornada/QuestionarioFluxo";
+import { CancelarRascunho } from "@/components/jornada/CancelarRascunho";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useMeuNucleo } from "@/context/meuNucleoBase";
 import { supabase } from "@/integrations/supabase/client";
@@ -110,6 +112,7 @@ export function DetalhesSuporte({ registro, detalhe }: { registro: SuporteRegist
         {exibir(perguntasGerais, detalhe.respostas.identificacao)}
         {exibir(registro.tipo ? perguntasPorTipoDeSuporte[registro.tipo] : [], detalhe.respostas.especificas)}
       </dl>
+      {detalhe.respostas.cadernoCampo ? <p className="whitespace-pre-wrap break-words text-sm"><strong>Observações Finais (Caderno de Campo):</strong> {detalhe.respostas.cadernoCampo}</p> : null}
       <ConsultarEvidenciasFotograficas ids={registro.evidencias_ids} />
       {detalhe.revisoes.length ? <div><h4 className="font-semibold">Histórico de revisões</h4>
         <ul className="mt-2 space-y-2 text-sm">{detalhe.revisoes.map((r) => <li key={r.versao}>
@@ -121,7 +124,8 @@ export function DetalhesSuporte({ registro, detalhe }: { registro: SuporteRegist
 }
 
 export function MapeamentoSuporte({ iniciarCadastro }: { iniciarCadastro: boolean }) {
-  const { perfil } = useMeuNucleo();
+  const { perfil, abrangenciaGlobalTeste } = useMeuNucleo();
+  const queryClient = useQueryClient();
   const [editor, setEditor] = useState<Editor | null>(iniciarCadastro ? "novo" : null);
   const [consulta, setConsulta] = useState<Exclude<Editor, string> | null>(null);
   const [carregando, setCarregando] = useState(false);
@@ -151,7 +155,7 @@ export function MapeamentoSuporte({ iniciarCadastro }: { iniciarCadastro: boolea
   return <div className="space-y-4">
     <section className="panel flex flex-wrap items-center justify-between gap-3 rounded-lg p-5">
       <div><h2 className="font-brand-condensed text-2xl font-semibold">Meus cadastros de suporte</h2>
-        <p className="text-sm text-muted-foreground">40 pontos por cadastro aprovado pela Coordenação.</p></div>
+        <p className="text-sm text-muted-foreground">{abrangenciaGlobalTeste ? "Os registros desta conta são isolados e não geram XP oficial." : "40 pontos por cadastro aprovado pela Coordenação."}</p></div>
       <Button asChild variant="outline"><Link to="/missoes">Escolher missão para cadastrar</Link></Button>
     </section>
     {aviso ? <p role="status">{aviso}</p> : null}
@@ -168,6 +172,13 @@ export function MapeamentoSuporte({ iniciarCadastro }: { iniciarCadastro: boolea
           {podeEditar ? <Button type="button" disabled={carregando} onClick={() => void abrir(item, true)}>
             {item.status === "rascunho" ? "Continuar rascunho" : "Corrigir e reenviar"}
           </Button> : null}
+          {item.status === "rascunho" && item.conector_id === perfil.userId ? <CancelarRascunho
+            tipo="suporte" registroId={item.id} disabled={carregando}
+            aoConcluir={(limpezaCompleta) => {
+              setConsulta((atual) => atual?.registro.id === item.id ? null : atual);
+              setAviso(limpezaCompleta ? "Rascunho cancelado." : "Rascunho cancelado; a remoção das fotos associadas será tentada novamente.");
+              void queryClient.invalidateQueries({ queryKey: ["suportes", perfil.userId] });
+            }} /> : null}
         </div>
         {consulta?.registro.id === item.id ? <DetalhesSuporte {...consulta} /> : null}
       </section>;
@@ -176,16 +187,19 @@ export function MapeamentoSuporte({ iniciarCadastro }: { iniciarCadastro: boolea
 }
 
 function FormularioSuporte({ editor, userId, voltar }: { editor: Editor; userId: string; voltar: (aviso?: string) => void }) {
+  const { abrangenciaGlobalTeste } = useMeuNucleo();
   const anterior = typeof editor === "string" ? undefined : editor;
   const [id, setId] = useState(anterior?.registro.id ?? null);
   const [versao, setVersao] = useState(anterior?.registro.versao_atual ?? 0);
   const [etapa, setEtapa] = useState(0);
+  const [questionarioIniciado, setQuestionarioIniciado] = useState(false);
   const [tipo, setTipo] = useState<TipoSuporte | "">(anterior?.registro.tipo ?? "");
   const [tipoPendente, setTipoPendente] = useState<TipoSuporte | "" | null>(null);
   const [municipio, setMunicipio] = useState(anterior?.registro.municipio ?? "");
   const [ano, setAno] = useState(anterior?.registro.ano_referencia?.toString() ?? "");
   const [identificacao, setIdentificacao] = useState<RespostasSuporte>(anterior?.detalhe.respostas.identificacao ?? {});
   const [especificas, setEspecificas] = useState<RespostasSuporte>(anterior?.detalhe.respostas.especificas ?? {});
+  const [cadernoCampo, setCadernoCampo] = useState(anterior?.detalhe.respostas.cadernoCampo ?? "");
   const [participantes, setParticipantes] = useState<SelecaoParticipantes>(anterior ? {
     forma: anterior.registro.forma_realizacao, participanteId: anterior.registro.conector_participante_id ?? "",
   } : selecaoInicial);
@@ -224,6 +238,13 @@ function FormularioSuporte({ editor, userId, voltar }: { editor: Editor; userId:
   async function salvar(enviar: boolean) {
     if (guard.current || restauracao !== "pronta") return;
     setAviso("");
+    // A forma é a chave estrutural do registro (individual/dupla), persistida
+    // como enum NOT NULL; ela precisa ser definida até mesmo no rascunho.
+    if (!participantes.forma) {
+      setErroParticipacao("Selecione a forma de realização.");
+      setEtapa(0);
+      return;
+    }
     const problema = erroParticipantes(participantes);
     setErroParticipacao(problema);
     if (problema || !participantes.forma) { setEtapa(0); return; }
@@ -238,7 +259,10 @@ function FormularioSuporte({ editor, userId, voltar }: { editor: Editor; userId:
       setAviso("Preencha o questionário específico e os campos de especificação.");
       return;
     }
-    if (!evidencias.validar(enviar, true)) { setEtapa(2); return; }
+    const cadernoValido = !enviar || Boolean(cadernoCampo.trim());
+    const fotosValidas = evidencias.validar(enviar, true, enviar);
+    if (!cadernoValido) setAviso("Preencha Observações Finais (Caderno de Campo) antes de salvar o cadastro.");
+    if (!cadernoValido || !fotosValidas) { setEtapa(2); return; }
     guard.current = true;
     setOcupado(true);
     try {
@@ -247,7 +271,7 @@ function FormularioSuporte({ editor, userId, voltar }: { editor: Editor; userId:
         p_id: id, p_chave_cadastro: chaveCadastro.current, p_forma: participantes.forma,
         p_participante: participantes.forma === "dupla" ? participantes.participanteId : null,
         p_tipo: tipo || null, p_municipio: municipio || null, p_ano: ano ? Number(ano) : null,
-        p_respostas: { identificacao, especificas }, p_versao_catalogo: versaoCatalogoSuporte,
+        p_respostas: { identificacao, especificas, cadernoCampo }, p_versao_catalogo: versaoCatalogoSuporte,
         p_evidencias: await evidencias.enviar(), p_enviar: enviar, p_versao_esperada: versao,
       };
       const conteudo = JSON.stringify(dados);
@@ -269,24 +293,38 @@ function FormularioSuporte({ editor, userId, voltar }: { editor: Editor; userId:
     }
   }
 
-  return <div className="min-w-0 space-y-4">
-    <div className="flex flex-wrap justify-between gap-3">
-      <div><p className="text-xs font-semibold uppercase tracking-widest text-primary">Reconhecer · Dados Secundários</p>
-        <h2 className="font-brand-condensed text-2xl font-semibold">Mapeamento de suporte</h2>
-        <p className="mt-1 text-lg font-bold text-primary">+40 XP</p>
-        <p className="mt-1 text-sm text-muted-foreground">Cada cadastro realizado gera 40 XP após validação da Coordenação.</p></div>
-      <Button type="button" variant="outline" disabled={ocupado} onClick={() => voltar()}>Meus cadastros</Button>
-    </div>
-    <section className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-sm"><h3 className="font-semibold">Instruções de preenchimento</h3>
-      <p>{identificacaoSuporte.instrucao}</p></section>
+  return <div className="min-w-0 space-y-5">
     {ajustando && anterior?.detalhe.revisoes[0]?.comentario ? <p role="status" className="panel rounded-lg p-3">
       Ajustes solicitados: {anterior.detalhe.revisoes[0].comentario}</p> : null}
     {aviso ? <p role="status" className="panel rounded-lg p-3 text-sm">{aviso}</p> : null}
-    <nav aria-label="Etapas do formulário" className="grid gap-2 sm:grid-cols-3">
-      {etapas.map((nome, i) => <Button key={nome} type="button" variant={etapa === i ? "default" : "outline"}
-        aria-current={etapa === i ? "step" : undefined} disabled={ocupado || (i === 1 && !tipo)}
-        onClick={() => setEtapa(i)} className="h-auto min-h-11 whitespace-normal">{i + 1} {nome}</Button>)}
-    </nav>
+    <QuestionarioFluxo
+      titulo="Mapeamento de Suporte"
+      descricao="Identificação geral, questionário específico e evidências fotográficas."
+      instrucoes={(
+        <ul className="list-disc space-y-1 pl-5 min-h-[10.5rem] sm:min-h-[4.5rem]">
+          <li>{identificacaoSuporte.instrucao}</li>
+          {abrangenciaGlobalTeste ? (
+            <li className="text-muted-foreground">Dados de teste isolados. Sem XP oficial.</li>
+          ) : (
+            <>
+              <li className="font-medium text-primary">+40 XP</li>
+              <li>Após validação da Coordenação.</li>
+            </>
+          )}
+        </ul>
+      )}
+      etapas={etapas}
+      etapa={etapa}
+      iniciado={questionarioIniciado}
+      aoIniciar={() => setQuestionarioIniciado(true)}
+      aoSelecionarEtapa={setEtapa}
+      aoVoltar={() => voltar()}
+      desabilitadaEtapa={(id) => id === 1 && !tipo}
+      acaoRascunho={!ajustando ? <Button type="button" variant="outline" disabled={ocupado || restauracao !== "pronta"} onClick={() => void salvar(false)}>Salvar rascunho</Button> : null}
+      acaoFinal={<Button type="button" disabled={ocupado || restauracao !== "pronta"} onClick={() => void salvar(true)}>{ajustando ? "Reenviar para avaliação" : "Enviar para avaliação"}</Button>}
+      textoFinalizar={ajustando ? "Reenviar para avaliação" : "Enviar para avaliação"}
+      ocupado={ocupado}
+    >
     <section className="panel min-w-0 space-y-4 rounded-lg p-4 sm:p-6">
       <h3 className="font-semibold">{etapas[etapa]}</h3>
       <fieldset disabled={ocupado} className="min-w-0 space-y-4">
@@ -318,21 +356,18 @@ function FormularioSuporte({ editor, userId, voltar }: { editor: Editor; userId:
             <QuestaoSuporte pergunta={p} valor={especificas[p.id]} gravar={(v) => setEspecificas((atual) => ({ ...atual, [p.id]: v }))} />
           </div>)}
         </> : null}
-        {etapa === 2 ? restauracao === "pronta" ? <EvidenciasFotograficas fotos={evidencias.fotos}
+        {etapa === 2 ? <>
+          <label className="block space-y-1 text-sm font-medium" htmlFor="suporte-caderno-campo">Observações Finais (Caderno de Campo) (obrigatório)
+            <textarea id="suporte-caderno-campo" className={campo} rows={4} maxLength={10000} required value={cadernoCampo} onChange={(evento) => setCadernoCampo(evento.target.value)} />
+          </label>
+          {restauracao === "pronta" ? <EvidenciasFotograficas fotos={evidencias.fotos}
           aoAlterar={evidencias.alterar} exigirFonte ocupado={ocupado} progresso={evidencias.progresso} erro={evidencias.erro} />
           : <Button type="button" variant="outline" disabled={restauracao === "carregando"} onClick={() => void restaurar()}>
-            {restauracao === "carregando" ? "Carregando fotos…" : "Carregar fotos do cadastro"}</Button> : null}
+            {restauracao === "carregando" ? "Carregando fotos…" : "Carregar fotos do cadastro"}</Button>}
+        </> : null}
       </fieldset>
-      <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-4">
-        {!ajustando ? <Button type="button" variant="outline" disabled={ocupado || restauracao !== "pronta"} onClick={() => void salvar(false)}>Salvar rascunho</Button> : null}
-        <div className="flex flex-wrap gap-2">
-          {etapa > 0 ? <Button type="button" variant="outline" disabled={ocupado} onClick={() => setEtapa(etapa - 1)}>Voltar</Button> : null}
-          {etapa < 2 ? <Button type="button" disabled={ocupado || (etapa === 0 && !tipo)} onClick={() => setEtapa(etapa + 1)}>Continuar</Button>
-            : <Button type="button" disabled={ocupado || restauracao !== "pronta"} onClick={() => void salvar(true)}>
-              {ajustando ? "Reenviar para avaliação" : "Enviar para avaliação"}</Button>}
-        </div>
-      </div>
     </section>
+    </QuestionarioFluxo>
     <AlertDialog open={tipoPendente !== null} onOpenChange={(aberto) => { if (!aberto) setTipoPendente(null); }}>
       <AlertDialogContent className="max-w-[calc(100%-2rem)] sm:max-w-md">
         <AlertDialogTitle>Alterar tipo de suporte?</AlertDialogTitle>

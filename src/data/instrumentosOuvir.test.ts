@@ -9,7 +9,7 @@ import { RelatorioEntrevistaOuvir } from "@/components/jornada/RelatorioEntrevis
 import { FormularioGestoresPublicos } from "@/components/jornada/FormularioGestoresPublicos";
 import { FormularioSetorProdutivo } from "@/components/jornada/FormularioSetorProdutivo";
 import { MunicipioNucleoSelect } from "@/components/jornada/MunicipioNucleoSelect";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { municipiosDoNucleo, municipioPertenceAoNucleo } from "@/data/municipiosNucleo";
 import { nucleos } from "@/data/nucleos";
 import { blocosInovadores, camposIdentificacaoInovadores } from "@/data/instrumentoInovadores";
@@ -42,9 +42,10 @@ describe("municípios vinculados aos Núcleos OUVIR", () => {
   it("exige município, informa ausência de cadastro e preserva valor histórico incompatível", () => {
     const { rerender } = render(createElement(MunicipioNucleoSelect, { id: "municipio", nucleoId: "serra", value: "", onChange: vi.fn() }));
     const select = screen.getByRole("combobox", { name: "Município" }) as HTMLSelectElement;
-    rerender(createElement(MunicipioNucleoSelect, { id: "municipio", nucleoId: "", value: "", onChange: vi.fn() }));
-    expect(select.disabled).toBe(true);
-    expect(screen.getByText("Selecione primeiro o Núcleo Territorial.")).toBeTruthy();
+    rerender(createElement(MunicipioNucleoSelect, { id: "municipio", nucleoId: null, value: "", onChange: vi.fn() }));
+    expect(select.disabled).toBe(false);
+    expect(select.required).toBe(true);
+    expect(select.options.length).toBeGreaterThan(1);
 
     rerender(createElement(MunicipioNucleoSelect, { id: "municipio", nucleoId: "serra", value: "", onChange: vi.fn() }));
     expect(select.required).toBe(true);
@@ -197,10 +198,16 @@ describe("instrumentos oficiais de OUVIR", () => {
 
   it("renderiza o roteiro de Gestores Públicos e mantém os demais instrumentos fora do formulário", () => {
     const cliente = new QueryClient();
-    const html = renderToStaticMarkup(createElement(QueryClientProvider, { client: cliente }, createElement(FormularioGestoresPublicos, {
+    const { container } = render(createElement(QueryClientProvider, { client: cliente }, createElement(FormularioGestoresPublicos, {
       nucleoId: "serra", userId: "conector-1", entrevista: undefined, onCancel: () => undefined, onComplete: () => undefined,
     })));
-    expect(html).toContain("Bloco 0");
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar questionário" }));
+    let html = container.innerHTML;
+    for (const button of screen.getByRole("navigation", { name: "Etapas do questionário" }).querySelectorAll("button")) {
+      fireEvent.click(button);
+      html += container.innerHTML;
+    }
+    expect(html).toContain("Bloco 1");
     expect(html).toContain("Na sua visão, o que significa");
     expect(html).toContain("Pode indicar empreendedores, empresas ou iniciativas locais");
     expect(html).toContain("Caderno de Campo");
@@ -216,10 +223,16 @@ describe("instrumentos oficiais de OUVIR", () => {
 
   it("renderiza o Instrumento 2 independente, incluindo orientações, consentimento e Caderno de Campo", () => {
     const cliente = new QueryClient();
-    const html = renderToStaticMarkup(createElement(QueryClientProvider, { client: cliente }, createElement(FormularioSetorProdutivo, {
+    const { container } = render(createElement(QueryClientProvider, { client: cliente }, createElement(FormularioSetorProdutivo, {
       nucleoId: "serra", userId: "conector-1", entrevista: undefined, onCancel: () => undefined, onComplete: () => undefined,
     })));
-    expect(html).toContain("Instrumento 2");
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar questionário" }));
+    let html = container.innerHTML;
+    for (const button of screen.getByRole("navigation", { name: "Etapas do questionário" }).querySelectorAll("button")) {
+      fireEvent.click(button);
+      html += container.innerHTML;
+    }
+    expect(html).toContain("Entrevista com o setor produtivo");
     expect(html).toContain("A entidade oferece algum serviço de apoio à inovação");
     expect(html).toContain("Pode indicar empresas ou empreendedores associados");
     expect(html).toContain("Notas metodológica e teórica");

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { AjudaInovacao } from "@/components/jornada/AjudaInovacao";
 import { useRegistroAtividade } from "@/components/jornada/registroAtividadeBase";
 import { EtapaOuvir } from "@/components/jornada/EtapaOuvir";
@@ -27,12 +28,14 @@ const classeTituloReconhecerOuvir =
  * Nenhum controle permite avançar a barra manualmente.
  */
 export function MissoesTerritorio() {
+  const [formularioOuvirAberto, setFormularioOuvirAberto] = useState(false);
   const { missoesPorMovimento } = useMeuNucleo();
   const { abrirMissao } = useRegistroAtividade();
 
   return (
     <div className="min-w-0 space-y-6">
       {movimentosApresentacao.map((dim) => {
+        if (formularioOuvirAberto && dim.id !== "ouvir") return null;
         const missoesDoMovimento = missoesPorMovimento(dim.id);
         const { bloco, missoes } = apresentacaoDoMovimento(dim.id, missoesDoMovimento);
         const exibeMissoesLegadas = dim.id !== "ouvir";
@@ -55,11 +58,11 @@ export function MissoesTerritorio() {
               </p>
             ) : null}
             <p className="mb-3 text-sm leading-relaxed text-muted-foreground">{dim.descricao}</p>
-            {dim.id === "ouvir" ? <div className="mb-4"><EtapaOuvir compacta /></div> : null}
+            {dim.id === "ouvir" ? <div className="mb-4"><EtapaOuvir compacta aoAbrirFormulario={setFormularioOuvirAberto} /></div> : null}
             {bloco ? (
               <div className="grid min-w-0 auto-rows-fr grid-cols-1 gap-2.5 md:grid-cols-2">
                 {bloco.cartoes.map((cartao) => {
-                  const missao = cartao.chave !== "ambientes" && cartao.missaoId
+                  const missao = cartao.missaoId
                     ? missoesDoMovimento.find((m) => m.id === cartao.missaoId)
                     : undefined;
                   return (

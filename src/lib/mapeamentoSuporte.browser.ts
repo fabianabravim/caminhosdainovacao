@@ -6,6 +6,7 @@ export type SuporteRegistro = Tables<"mapeamentos_suportes">;
 export const respostasSuporteSchema = z.object({
   identificacao: z.record(z.union([z.array(z.string()), z.array(z.object({ indice: z.number().int(), complemento: z.string() }))])),
   especificas: z.record(z.union([z.array(z.string()), z.array(z.object({ indice: z.number().int(), complemento: z.string() }))])),
+  cadernoCampo: z.string().optional(),
 });
 
 export async function listarSuportes(userId: string) {

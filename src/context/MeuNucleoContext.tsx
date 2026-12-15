@@ -56,7 +56,7 @@ function mapearDadosEspecificos(valor: Json | null | undefined): Record<string, 
 }
 
 function mapearAtividade(row: {
-  id: string; conector_id: string; nucleo_id: string; tipo_id: string; missao_id: string | null;
+  id: string; conector_id: string; nucleo_id: string | null; tipo_id: string; missao_id: string | null;
   data: string; municipio: string; local: string; titulo: string; descricao: string; atores: string;
   resultados: string; observacoes: string; localizacao: string; evidencia_foto: string | null;
   evidencia_documento: string | null; evidencia_link: string | null; fonte_contribuicao: string | null;
@@ -69,7 +69,7 @@ function mapearAtividade(row: {
     id: row.id,
     demonstrativo: row.demonstrativo,
     conectorId: row.conector_id,
-    nucleoId: row.nucleo_id,
+    nucleoId: row.nucleo_id ?? "",
     tipoId: row.tipo_id,
     missaoId: row.missao_id ?? undefined,
     data: row.data,
@@ -97,12 +97,13 @@ function mapearAtividade(row: {
   };
 }
 
-export function MeuNucleoProvider({ children }: { children: ReactNode }) {
+export function MeuNucleoProvider({ children, fallbackOnUnavailable = false }: { children: ReactNode; fallbackOnUnavailable?: boolean }) {
   const [perfil, setPerfil] = useState<PerfilConector | null>(null);
   const [conectoresNucleo, setConectoresNucleo] = useState<Conector[]>([]);
   const [atividades, setAtividades] = useState<AtividadeRegistrada[]>([]);
   const [atividadesCompartilhadas, setAtividadesCompartilhadas] = useState<AtividadeRegistrada[]>([]);
   const [mapeamentosAmbienteAprovados, setMapeamentosAmbienteAprovados] = useState<RegistroJornada[]>([]);
+  const [mapeamentosAmbienteDoConector, setMapeamentosAmbienteDoConector] = useState<RegistroJornada[]>([]);
   const [mapeamentosSuporte, setMapeamentosSuporte] = useState<RegistroJornada[]>([]);
   const [pontosSuporteHistoricos, setPontosSuporteHistoricos] = useState(0);
   const [pontosEntrevistasOuvir, setPontosEntrevistasOuvir] = useState(0);
@@ -167,16 +168,23 @@ export function MeuNucleoProvider({ children }: { children: ReactNode }) {
       const consultaAtividades = supabase.from("atividades_conectores").select("*");
       const registros = nucleoDoPerfil
         ? consultaAtividades.eq("nucleo_id", nucleoDoPerfil)
+        : abrangenciaGlobalTeste ? consultaAtividades.eq("conector_id", perfil?.userId ?? "")
         : perfil?.perfil === "CONECTOR" ? consultaAtividades.eq("nucleo_id", "__sem_nucleo__") : consultaAtividades;
       const consultaAmbientes = supabase.from("mapeamentos_ambientes")
         .select("id,conector_id,nome,municipio,status,created_at,approved_at").neq("status", "rascunho");
       const ambientesAprovados = nucleoDoPerfil
         ? consultaAmbientes.eq("nucleo_id", nucleoDoPerfil)
+        : abrangenciaGlobalTeste ? consultaAmbientes.eq("conector_id", perfil?.userId ?? "").eq("nucleo_id", "__sem_nucleo__")
         : perfil?.perfil === "CONECTOR" ? consultaAmbientes.eq("nucleo_id", "__sem_nucleo__") : consultaAmbientes;
-      const [equipeResult, atividadesResult, ambientesResult] = await Promise.allSettled([
+      const ambientesDoConector = supabase.from("mapeamentos_ambientes")
+        .select("id,conector_id,nome,municipio,status,created_at,approved_at")
+        .eq("conector_id", perfil?.userId ?? "")
+        .eq("status", "aprovado");
+      const [equipeResult, atividadesResult, ambientesResult, ambientesConectorResult] = await Promise.allSettled([
         equipe,
         registros.order("created_at", { ascending: false }),
         ambientesAprovados,
+        ambientesDoConector,
       ]);
       if (!ativo) return;
       if (equipeResult.status === "fulfilled" && !equipeResult.value.error) {
@@ -230,13 +238,35 @@ export function MeuNucleoProvider({ children }: { children: ReactNode }) {
           console.warn("Não foi possível carregar os ambientes aprovados para o progresso da missão.");
         }
       }
+      if (ambientesConectorResult.status === "fulfilled" && !ambientesConectorResult.value.error) {
+        setMapeamentosAmbienteDoConector((ambientesConectorResult.value.data ?? []).map((ambiente) => ({
+          id: `mapeamento-ambiente-${ambiente.id}`,
+          missaoId: "exp-ambiente",
+          fonte: "ambientes_inovacao",
+          titulo: ambiente.nome ?? "Ambiente de inovação",
+          descricao: "Mapeamento aprovado pela Coordenação.",
+          data: ambiente.approved_at ?? ambiente.created_at,
+          local: "", atores: "", resultado: "", localizacao: "",
+          municipio: ambiente.municipio ?? undefined,
+          statusValidacao: "aprovado",
+          criadoEm: ambiente.created_at,
+        })));
+      }
     }
     void carregarNucleo();
     return () => { ativo = false; };
-  }, [nucleoDoPerfil, perfil?.perfil]);
+  }, [nucleoDoPerfil, perfil?.perfil, perfil?.userId, abrangenciaGlobalTeste]);
 
   useEffect(() => {
     if (perfil?.perfil !== "CONECTOR") return;
+    if (abrangenciaGlobalTeste) {
+      setMapeamentosAmbienteAprovados([]);
+      setMapeamentosAmbienteDoConector([]);
+      setMapeamentosSuporte([]);
+      setPontosSuporteHistoricos(0);
+      setPontosEntrevistasOuvir(0);
+      return;
+    }
     let ativo = true;
     async function carregarCompartilhadas(userId: string) {
       const { data, error } = await supabase.from("atividades_conectores").select("*")
@@ -253,7 +283,7 @@ export function MeuNucleoProvider({ children }: { children: ReactNode }) {
     }
     void carregarCompartilhadas(perfil.userId);
     return () => { ativo = false; };
-  }, [perfil]);
+  }, [perfil, abrangenciaGlobalTeste]);
 
   useEffect(() => {
     if (!perfil) return;
@@ -288,7 +318,10 @@ export function MeuNucleoProvider({ children }: { children: ReactNode }) {
   }, [perfil]);
 
   const registrarAtividade = useCallback<MeuNucleoState["registrarAtividade"]>(async (dados, opcoes) => {
-    if (!perfil?.nucleoId) throw new Error("Este perfil não possui um Núcleo vinculado.");
+    if (!perfil || (!perfil.nucleoId && !abrangenciaGlobalTeste)) throw new Error("Este perfil não possui um Núcleo vinculado.");
+    if (abrangenciaGlobalTeste && dados.conectorParticipanteId) throw new Error("A conta de teste pode registrar atividades somente individualmente.");
+    if (!opcoes?.rascunho && !dados.observacoes.trim()) throw new Error("Preencha Observações Finais (Caderno de Campo) antes de salvar o registro.");
+    if (!opcoes?.rascunho && !dados.evidenciasIds?.length) throw new Error("Anexe pelo menos uma evidência fotográfica antes de salvar o registro.");
     const relacionadas = missoesDaAtividade(dados.tipoId, dados.missaoId);
     const missaoSelecionada = dados.missaoId ? missaoTerritorialMap[dados.missaoId] : undefined;
     const fontesPermitidas = tipoAtividadeMap[dados.tipoId]?.fontes ?? [];
@@ -300,14 +333,14 @@ export function MeuNucleoProvider({ children }: { children: ReactNode }) {
     const status: StatusAtividade = opcoes?.rascunho ? "rascunho" : "em_validacao";
     const registro = {
       conector_id: perfil.userId,
-      nucleo_id: perfil.nucleoId,
-      tipo_id: dados.tipoId,
+      nucleo_id: perfil.nucleoId ?? null,
+      tipo_id: dados.tipoId || "outro",
       missao_id: dados.missaoId ?? null,
-      data: dados.data,
+      data: dados.data || new Date().toISOString().slice(0, 10),
       municipio: dados.municipio,
       local: dados.local,
-      titulo: dados.titulo,
-      descricao: dados.descricao,
+      titulo: dados.titulo || "Rascunho",
+      descricao: dados.descricao || "",
       atores: dados.atores,
       resultados: dados.resultados,
       observacoes: dados.observacoes,
@@ -323,7 +356,7 @@ export function MeuNucleoProvider({ children }: { children: ReactNode }) {
       fonte_contribuicao: missaoPrincipal?.fonteProgresso ?? null,
       missoes_relacionadas: relacionadas,
       status,
-      demonstrativo: perfil.demonstrativo,
+      demonstrativo: perfil.demonstrativo || abrangenciaGlobalTeste,
     };
     const tabela = supabase.from("atividades_conectores");
     const gravacao = opcoes?.id
@@ -337,17 +370,31 @@ export function MeuNucleoProvider({ children }: { children: ReactNode }) {
       atividade,
       missoesRelacionadas: relacionadas.map((id) => missaoTerritorialMap[id]).filter((m): m is NonNullable<typeof m> => Boolean(m)).map((m) => ({ id: m.id, titulo: m.titulo, icone: m.icone })),
     };
-  }, [perfil]);
+  }, [perfil, abrangenciaGlobalTeste]);
 
   const value = useMemo<MeuNucleoState | null>(() => {
     if (!perfil) return null;
-    const registros: RegistroJornada[] = atividades.flatMap((a) => {
+    const registros: RegistroJornada[] = abrangenciaGlobalTeste ? [] : atividades.flatMap((a) => {
       if (a.status === "rascunho") return [];
       const missaoId = a.missaoId ?? a.missoesRelacionadas[0];
       if (!missaoId || !a.fonteContribuicao) return [];
       return [{ id: `reg-${a.id}`, missaoId, fonte: a.fonteContribuicao, titulo: a.titulo, descricao: a.descricao, data: a.data, local: a.local, atores: a.atores, resultado: a.resultados, localizacao: a.localizacao, municipio: a.municipio || undefined, anexoNome: a.evidenciaFoto ?? a.evidenciaDocumento, statusValidacao: statusValidacaoDe(a.status), criadoEm: a.criadoEm }];
     });
-    const missoes = calcularMissoes([...registros, ...mapeamentosAmbienteAprovados, ...mapeamentosSuporte]);
+    const missoes = calcularMissoes(abrangenciaGlobalTeste ? [] : [...registros, ...mapeamentosAmbienteAprovados, ...mapeamentosSuporte]);
+    const registrosPessoais: RegistroJornada[] = abrangenciaGlobalTeste ? [] : atividades.flatMap((atividade) => {
+      if (atividade.conectorId !== perfil.userId || atividade.demonstrativo || atividade.status === "rascunho") return [];
+      const missaoId = atividade.missaoId ?? atividade.missoesRelacionadas[0];
+      if (!missaoId || !atividade.fonteContribuicao) return [];
+      return [{ id: `reg-${atividade.id}`, missaoId, fonte: atividade.fonteContribuicao,
+        titulo: atividade.titulo, descricao: atividade.descricao, data: atividade.data,
+        local: atividade.local, atores: atividade.atores, resultado: atividade.resultados,
+        localizacao: atividade.localizacao, municipio: atividade.municipio || undefined,
+        anexoNome: atividade.evidenciaFoto ?? atividade.evidenciaDocumento,
+        statusValidacao: statusValidacaoDe(atividade.status), criadoEm: atividade.criadoEm }];
+    });
+    const missoesPessoais = calcularMissoes(abrangenciaGlobalTeste ? [] : [...registrosPessoais, ...mapeamentosAmbienteDoConector, ...mapeamentosSuporte]);
+    const suportePessoalCalculado = (missoesPessoais.find((m) => m.id === missaoSuporteId)?.progressoAtual ?? 0)
+      * (missoesPessoais.find((m) => m.id === missaoSuporteId)?.pontuacao ?? 0);
     const progressoPorDimensao = Object.fromEntries(ordemDimensoes.map((d) => {
       const feito = missoes.filter((m) => m.dimensao === d && m.metaTotal > 0).reduce((s, m) => s + m.progressoAtual, 0);
       const meta = metaTotalDimensao(d);
@@ -390,11 +437,15 @@ export function MeuNucleoProvider({ children }: { children: ReactNode }) {
       progressoPorDimensao,
       progressoPorMovimento: calcularProgressoPorMovimento(missoes),
       missoesPorMovimento: (mov) => missoesDoMovimento(missoes, mov),
-      pontuacaoTotal: somarPontuacao(missoes)
+      pontuacaoTotal: abrangenciaGlobalTeste ? 0 : somarPontuacao(missoes)
         - pontosSuporteCalculados
         + reconciliarPontuacaoHistorica(pontosSuporteCalculados, pontosSuporteHistoricos)
         - pontosArticulacoesTerritoriais
         + pontosArticulacoesDoConector
+        + pontosEntrevistasOuvir,
+      pontuacaoConector: abrangenciaGlobalTeste ? 0 : somarPontuacao(missoesPessoais)
+        - suportePessoalCalculado
+        + reconciliarPontuacaoHistorica(suportePessoalCalculado, pontosSuporteHistoricos)
         + pontosEntrevistasOuvir,
       missoesConcluidas: missoes.filter((m) => m.status === "concluida").length,
       missoesEmValidacao: missoes.filter((m) => m.status === "validacao").length,
@@ -405,7 +456,7 @@ export function MeuNucleoProvider({ children }: { children: ReactNode }) {
     };
   }, [abrangenciaGlobalTeste, atividades, atividadesCompartilhadas, conectoresNucleo, mapeamentosAmbienteAprovados, mapeamentosSuporte, perfil, pontosEntrevistasOuvir, pontosSuporteHistoricos, registrarAtividade]);
 
-  if (carregando) return <div className="topo-lines grid min-h-[60vh] place-items-center text-sm text-muted-foreground"><div className="text-center"><span className="mx-auto mb-3 block h-8 w-8 animate-spin rounded-full border-2 border-primary/20 border-t-primary" /><p>Carregando sua Jornada…</p></div></div>;
-  if (erro || !value) return <div className="topo-lines min-h-[70vh] px-5 py-16"><div className="panel mx-auto max-w-md rounded-lg p-6 text-center"><h2 className="text-lg font-semibold">Acesso não disponível</h2><p className="mt-2 text-sm text-muted-foreground">{erro ?? "Este perfil não possui um Núcleo Territorial vinculado."}</p></div></div>;
+  if (carregando) return fallbackOnUnavailable ? children : <div className="topo-lines grid min-h-[60vh] place-items-center text-sm text-muted-foreground"><div className="text-center"><span className="mx-auto mb-3 block h-8 w-8 animate-spin rounded-full border-2 border-primary/20 border-t-primary" /><p>Carregando sua Jornada…</p></div></div>;
+  if (erro || !value) return fallbackOnUnavailable ? children : <div className="topo-lines min-h-[70vh] px-5 py-16"><div className="panel mx-auto max-w-md rounded-lg p-6 text-center"><h2 className="text-lg font-semibold">Acesso não disponível</h2><p className="mt-2 text-sm text-muted-foreground">{erro ?? "Este perfil não possui um Núcleo Territorial vinculado."}</p></div></div>;
   return <MeuNucleoContext.Provider value={value}>{children}</MeuNucleoContext.Provider>;
 }

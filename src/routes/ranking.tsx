@@ -1,111 +1,81 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
-import { Progresso } from "@/components/ui/Progresso";
-import { filtrosRanking, ordenarRanking, valorRanking } from "@/data/ranking";
-import { nucleoAtualId } from "@/data/nucleos";
-import type { RankingFiltro } from "@/types";
+import { supabase } from "@/integrations/supabase/client";
+import { nucleos } from "@/data/nucleos";
+import { MeuNucleoProvider } from "@/context/MeuNucleoContext";
 
 export const Route = createFileRoute("/ranking")({
+  ssr: false,
+  beforeLoad: async ({ location }) => {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) {
+      throw redirect({ to: "/entrar", search: { retorno: location.href } });
+    }
+    return { user: data.user };
+  },
   head: () => ({
     meta: [
       { title: "Movimento dos Territórios — Caminhos da Inovação" },
       {
         name: "description",
-        content:
-          "Ranking dos 14 núcleos regionais capixabas por pontos de impacto, evolução, colaboração, conexões e descobertas.",
+        content: "Acompanhe o Movimento dos Territórios. A classificação será apresentada após a consolidação dos dados oficiais.",
       },
       { property: "og:title", content: "Movimento dos Territórios" },
       {
         property: "og:description",
-        content: "Como os núcleos regionais do ES estão evoluindo na jornada da inovação.",
+        content: "Os indicadores e a classificação serão apresentados após a consolidação dos dados oficiais.",
       },
     ],
   }),
   component: Ranking,
 });
 
-const medalhas = ["🥇", "🥈", "🥉"];
+const indicadores = [
+  { nome: "Impacto territorial", valor: "—" },
+  { nome: "Evolução territorial", valor: "—" },
+  { nome: "Colaboração", valor: "—" },
+  { nome: "Conexões territoriais", valor: "—" },
+  { nome: "Descobertas territoriais", valor: "—" },
+];
 
 function Ranking() {
-  const [filtro, setFiltro] = useState<RankingFiltro>("pontos");
-  const lista = ordenarRanking(filtro);
-  const sufixo = filtrosRanking.find((f) => f.id === filtro)?.sufixo ?? "";
-  const maior = valorRanking(lista[0]!, filtro);
-  const posicaoSerra = lista.findIndex((i) => i.nucleoId === nucleoAtualId) + 1;
+  return <MeuNucleoProvider><RankingConteudo /></MeuNucleoProvider>;
+}
 
+function RankingConteudo() {
   return (
-    <AppShell titulo="Movimento dos Territórios" subtitulo={`Núcleo Serra em ${posicaoSerra}º lugar`}>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-        {filtrosRanking.map((f) => (
-          <button
-            key={f.id}
-            onClick={() => setFiltro(f.id)}
-            className={`tap shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium ${
-              filtro === f.id
-                ? "border-primary/30 bg-primary/10 text-primary"
-                : "border-border/70 bg-surface/60 text-muted-foreground"
-            }`}
-          >
-            {f.nome}
-          </button>
-        ))}
-      </div>
-
-      <section className="mt-4 grid grid-cols-3 gap-2">
-        {lista.slice(0, 3).map((item, i) => (
-          <div
-            key={item.nucleoId}
-            className={`panel rounded-2xl p-3 text-center ${i === 0 ? "panel-glow" : ""}`}
-          >
-            <p className="text-xl leading-none">{medalhas[i]}</p>
-            <p className="mt-2 font-display text-xs font-semibold leading-tight">{item.nome}</p>
-            <p className="mt-1 text-[0.7rem] font-semibold text-glow">
-              {valorRanking(item, filtro).toLocaleString("pt-BR")}
-            </p>
-            <p className="text-[0.6rem] text-muted-foreground">{sufixo}</p>
+    <AppShell titulo="Movimento dos Territórios" jornadaResponsiva>
+      <div className="space-y-6">
+        <section aria-labelledby="indicadores-territorios">
+          <h2 id="indicadores-territorios" className="font-display text-lg font-semibold">Indicadores dos Núcleos</h2>
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {indicadores.map(({ nome, valor }) => (
+              <article key={nome} className="panel min-w-0 rounded-2xl p-4">
+                <h3 className="min-h-10 text-xs font-medium leading-snug text-muted-foreground">{nome}</h3>
+                <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-primary">
+                  {valor}
+                </p>
+              </article>
+            ))}
           </div>
-        ))}
-      </section>
+        </section>
 
-      <section className="panel mt-4 divide-y divide-border/60 rounded-3xl">
-        {lista.map((item, i) => {
-          const meu = item.nucleoId === nucleoAtualId;
-          const v = valorRanking(item, filtro);
-          return (
-            <div
-              key={item.nucleoId}
-              className={`px-4 py-3 ${meu ? "bg-primary/8" : ""} ${
-                i === 0 ? "rounded-t-3xl" : ""
-              }`}
-            >
-              <div className="grid grid-cols-[1.6rem_minmax(0,1fr)_auto] items-center gap-3">
-                <span className="font-display text-sm font-semibold text-muted-foreground">
-                  {i + 1}º
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">
-                    {item.nome}
-                    {meu ? (
-                      <span className="ml-2 rounded-full bg-glow/15 px-2 py-0.5 text-[0.6rem] font-semibold text-glow">
-                        meu núcleo
-                      </span>
-                    ) : null}
-                  </p>
-                </div>
-                <span className="shrink-0 text-sm font-semibold tabular-nums">
-                  {v.toLocaleString("pt-BR")}
-                </span>
-              </div>
-              <Progresso
-                valor={(v / maior) * 100}
-                cor={meu ? "var(--glow)" : "var(--lilac)"}
-                className="mt-2 h-1"
-              />
-            </div>
-          );
-        })}
-      </section>
+        <section aria-labelledby="nucleos-territoriais">
+          <div className="panel rounded-2xl p-4 sm:p-5">
+            <h2 id="nucleos-territoriais" className="font-display text-lg font-semibold">Núcleos participantes</h2>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground" role="status">
+              Os indicadores territoriais serão apresentados após a consolidação e validação dos dados oficiais da plataforma.
+            </p>
+            <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {nucleos.map(({ id, nome }) => (
+                <li key={id} className="rounded-xl border border-border/70 bg-surface/60 px-3 py-3 text-sm font-medium">
+                  {nome}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      </div>
     </AppShell>
   );
 }

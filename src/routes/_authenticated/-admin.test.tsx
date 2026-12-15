@@ -7,9 +7,11 @@ afterEach(cleanup);
 
 const nucleos = [{ id: "serra", nome: "Serra" }];
 
-function preencherIdentificacao() {
+function preencherIdentificacao(email = "conector.teste@example.org") {
   fireEvent.change(screen.getByLabelText("Nome completo"), { target: { value: "Conector Teste" } });
-  fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "conector.teste@example.org" } });
+  fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: email } });
+  fireEvent.change(screen.getByLabelText("Senha inicial"), { target: { value: "Senha-Local-Segura-2026" } });
+  fireEvent.change(screen.getByLabelText("Confirmar senha"), { target: { value: "Senha-Local-Segura-2026" } });
 }
 
 function salvar() {
@@ -31,14 +33,15 @@ describe("FormUsuario — autorização territorial", () => {
     expect(nucleo.disabled).toBe(true);
     expect(nucleo.value).toBe("");
 
-    preencherIdentificacao();
+    preencherIdentificacao("conector.caminhosdainovacao@gmail.com");
     salvar();
     await waitFor(() => expect(onSalvar).toHaveBeenCalledWith({
       nome: "Conector Teste",
-      email: "conector.teste@example.org",
+      email: "conector.caminhosdainovacao@gmail.com",
       papel: "CONECTOR",
       nucleoId: null,
       abrangenciaGlobalTeste: true,
+      senhaInicial: "Senha-Local-Segura-2026",
     }));
   });
 
@@ -54,7 +57,7 @@ describe("FormUsuario — autorização territorial", () => {
     fireEvent.change(screen.getByLabelText("Núcleo Territorial"), { target: { value: "serra" } });
     salvar();
     await waitFor(() => expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({
-      papel: "CONECTOR", nucleoId: "serra", abrangenciaGlobalTeste: false,
+      papel: "CONECTOR", nucleoId: "serra", abrangenciaGlobalTeste: false, senhaInicial: "Senha-Local-Segura-2026",
     })));
   });
 
@@ -79,14 +82,14 @@ describe("FormUsuario — autorização territorial", () => {
     salvar();
 
     await waitFor(() => expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({
-      papel: "COORDENACAO", nucleoId: null, abrangenciaGlobalTeste: false,
+      papel: "COORDENACAO", nucleoId: null, abrangenciaGlobalTeste: false, senhaInicial: "Senha-Local-Segura-2026",
     })));
   });
 
   it("edita autorização global sem Núcleo preservando a flag", async () => {
     const onSalvar = vi.fn(async () => {});
     const usuario = {
-      id: "autorizacao-1", nome: "Conector Teste", email: "conector.teste@example.org",
+      id: "autorizacao-1", nome: "Conector Teste", email: "conector.caminhosdainovacao@gmail.com",
       papel: "CONECTOR", nucleoId: null, abrangenciaGlobalTeste: true,
       acessoCriado: false, souEu: false,
     } as never;
@@ -98,5 +101,17 @@ describe("FormUsuario — autorização territorial", () => {
     await waitFor(() => expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({
       id: "autorizacao-1", papel: "CONECTOR", nucleoId: null, abrangenciaGlobalTeste: true,
     })));
+  });
+
+  it("recusa senhas diferentes sem chamar o salvamento", async () => {
+    const onSalvar = vi.fn(async () => {});
+    renderForm(null, onSalvar);
+    fireEvent.change(screen.getByLabelText("Papel"), { target: { value: "COORDENACAO" } });
+    preencherIdentificacao();
+    fireEvent.change(screen.getByLabelText("Confirmar senha"), { target: { value: "Outra-Senha-Local-2026" } });
+    salvar();
+
+    expect((await screen.findByRole("alert")).textContent).toMatch(/não coincidem/);
+    expect(onSalvar).not.toHaveBeenCalled();
   });
 });

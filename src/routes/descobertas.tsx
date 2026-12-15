@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Chip } from "@/components/ui/Progresso";
+import { MeuNucleoProvider } from "@/context/MeuNucleoContext";
 import { descobertas } from "@/data/descobertas";
 import { dimensaoMap } from "@/data/dimensoes";
 
@@ -25,11 +26,18 @@ export const Route = createFileRoute("/descobertas")({
 });
 
 function Descobertas() {
+  return <MeuNucleoProvider fallbackOnUnavailable><ConteudoDescobertas /></MeuNucleoProvider>;
+}
+
+function ConteudoDescobertas() {
   const [aberta, setAberta] = useState<string | null>(descobertas[0]?.id ?? null);
 
   return (
-    <AppShell titulo="Descobertas" subtitulo="Histórias e inovações reveladas nas escutas">
+    <AppShell titulo="Descobertas" subtitulo="Histórias e inovações reveladas nas escutas" jornadaResponsiva>
       <div className="space-y-4">
+        <p role="note" className="panel rounded-xl border border-energy/30 bg-energy/5 p-4 text-sm leading-relaxed">
+          Conteúdo demonstrativo: as histórias e imagens desta página são exemplos de apresentação e não representam descobertas oficiais registradas na ROTA.
+        </p>
         {descobertas.map((d, i) => {
           const dim = dimensaoMap[d.dimensao];
           const abertaAgora = aberta === d.id;

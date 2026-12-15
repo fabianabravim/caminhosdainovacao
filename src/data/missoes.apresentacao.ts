@@ -42,7 +42,6 @@ export interface BlocoMovimento {
 
 export const apresentacaoMissoes: Partial<Record<MovimentoId, BlocoMovimento>> = {
   reconhecer: {
-    subtitulo: "Dados Secundários",
     cartoes: [
       {
         chave: "ambientes",

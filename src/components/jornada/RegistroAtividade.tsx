@@ -12,6 +12,7 @@ import { useMeuNucleo, type ResultadoRegistro } from "@/context/meuNucleoBase";
 import { missaoTerritorialMap } from "@/data/missoes.config";
 import { apresentacaoDoMovimento } from "@/data/missoes.apresentacao";
 import { missaoSuporteId } from "@/data/mapeamentoSuporte";
+import { missaoMapeamentoOportunidadesId } from "@/data/mapeamentoOportunidadesLacunas";
 import { movimentosApresentacao } from "@/data/movimentos.apresentacao";
 import type { MovimentoId } from "@/data/movimentos";
 import { ConsultarEvidenciasFotograficas, EvidenciasFotograficas } from "./EvidenciasFotograficas";
@@ -87,6 +88,11 @@ export function RegistroAtividadeProvider({ children }: { children: ReactNode })
     if (missaoId === missaoSuporteId) {
       setSelecao(null);
       void navigate({ to: "/mapeamento-suporte", search: { cadastro: "novo" }, state: { origemRegistroMissao: missaoId } });
+      return;
+    }
+    if (missaoId === missaoMapeamentoOportunidadesId) {
+      setSelecao(null);
+      void navigate({ to: "/mapeamento-oportunidades", state: { origemRegistroMissao: missaoId } });
       return;
     }
     const missao = missaoId ? missaoTerritorialMap[missaoId] : undefined;
@@ -427,12 +433,14 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
                 return;
               }
               const salvarRascunho = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === "rascunho";
-              const atuais = errosFormulario(form, { tipoIdDerivadoDaMissao: tipoAtividadeDerivadoDaMissao });
+              const atuais = salvarRascunho
+                ? {}
+                : errosFormulario(form, { tipoIdDerivadoDaMissao: tipoAtividadeDerivadoDaMissao });
               if (!tipoAtividadeDerivadoDaMissao && missaoOrigem && !tipoAtividadeMap[form.tipoId]?.fontes.includes(missaoOrigem.fonteProgresso)) {
                 atuais.tipoId = "Selecione um tipo compatível com esta missão.";
               }
               setErros(atuais);
-              const fotosValidas = evidencias.validar(!salvarRascunho, exigirFonte);
+              const fotosValidas = evidencias.validar(!salvarRascunho, exigirFonte, !salvarRascunho);
               const problemaParticipacao = erroParticipantes(participantes);
               setErroParticipacao(problemaParticipacao);
               if (Object.keys(atuais).length) {
@@ -501,7 +509,7 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
               <textarea id="atv-descricao" className={campo} rows={3} maxLength={10000} value={form.descricao} onChange={set("descricao")} {...atributos("descricao")} required />{erroCampo("descricao")}
             </div>
             <details open={opcionaisAbertos} onToggle={(e) => setOpcionaisAbertos(e.currentTarget.open)} className="border-y border-border py-3">
-              <summary className="cursor-pointer py-2 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-ring">Informações adicionais (opcionais)</summary>
+              <summary className="cursor-pointer py-2 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-ring">Informações adicionais</summary>
               <div className="mt-3 space-y-3.5">
               <div>
                 <label className={rotuloCls} htmlFor="atv-municipio">Município (opcional)</label>
@@ -543,8 +551,8 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
               </div>
             </div>
             <div>
-              <label className={rotuloCls} htmlFor="atv-observacoes">Observações (opcional)</label>
-              <textarea id="atv-observacoes" className={campo} rows={2} maxLength={10000} value={form.observacoes} onChange={set("observacoes")} {...atributos("observacoes")} />{erroCampo("observacoes")}
+                <label className={rotuloCls} htmlFor="atv-observacoes">Observações Finais (Caderno de Campo) (obrigatório)</label>
+                <textarea id="atv-observacoes" className={campo} rows={2} maxLength={10000} value={form.observacoes} onChange={set("observacoes")} {...atributos("observacoes")} required />{erroCampo("observacoes")}
             </div>
               </div>
             </details>

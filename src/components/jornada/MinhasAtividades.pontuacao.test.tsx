@@ -48,3 +48,5 @@ describe("pontuação de Articulações Realizadas no histórico", () => {
     expect(screen.queryByText("+50 XP")).toBeNull();
   });
 });
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/rascunhos.functions", () => ({ cancelarRascunhoFormulario: vi.fn(), limparRascunhosComArquivosPendentes: vi.fn(async () => ({ limpezaCompleta: true })) }));

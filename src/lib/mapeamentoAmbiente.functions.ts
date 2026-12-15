@@ -4,7 +4,7 @@ import type { Json } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { conferirRespostasEspecificas, versaoCatalogoMapeamento } from "@/data/mapeamentoAmbiente";
 import { MAX_FOTOS } from "@/lib/evidenciasFotograficas";
-import { nucleoPermitidoNoMapeamento, podeUsarAbrangenciaGlobalTeste } from "@/data/abrangenciaGlobalTeste";
+import { podeUsarAbrangenciaGlobalTeste } from "@/data/abrangenciaGlobalTeste";
 
 const tipoSchema = z.enum([
   "incubadora",
@@ -24,6 +24,7 @@ function isJson(value: unknown): value is Json {
 }
 
 const respostasSchema = z.custom<Json>(isJson);
+const EMAIL_CONECTOR_TESTE_GLOBAL = "conector.caminhosdainovacao@gmail.com";
 
 /** Confirma que a sessão pertence a um Conector ativo e obtém seu Núcleo. */
 async function consultarPerfilConector(context: { userId: string; supabase: any }) {
@@ -49,6 +50,7 @@ async function consultarEscopoGlobal(context: { userId: string; supabase: any })
     .from("conectores_autorizados")
     .select("role,ativo,global_test_scope")
     .eq("claimed_by", context.userId)
+    .eq("email", EMAIL_CONECTOR_TESTE_GLOBAL)
     .eq("role", "CONECTOR")
     .eq("ativo", true)
     .maybeSingle();
@@ -73,10 +75,8 @@ export const consultarAcessoMapeamento = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const escopo = await consultarEscopoGlobal(context);
-    if (!escopo.global) return { global: false, nucleos: [] as { id: string; nome: string }[] };
-    const { data, error } = await context.supabase.from("nucleos_territoriais").select("id,nome").order("nome");
-    if (error) throw new Error("Não foi possível carregar os Núcleos Territoriais.");
-    return { global: true, nucleos: data ?? [] };
+    // A conta de teste tem atuação sem Núcleo: não consulta nem recebe o diretório territorial.
+    return { global: escopo.global, nucleos: [] as { id: string; nome: string }[] };
   });
 
 export const listarMeusMapeamentos = createServerFn({ method: "GET" })
@@ -162,10 +162,10 @@ export const salvarMapeamentoAmbiente = createServerFn({ method: "POST" })
           respostas: z.object({
             identificacao: z.record(z.string()),
             especificas: z.record(respostasSchema),
-            observacoes: z.string(),
+            observacoes: z.string().max(10000).refine((valor) => valor.trim().length > 0, "Preencha Observações Finais (Caderno de Campo)."),
           }),
         enviar: z.boolean(),
-        evidenciasIds: z.array(z.string().uuid()).max(MAX_FOTOS),
+        evidenciasIds: z.array(z.string().uuid()).min(1, "Anexe pelo menos uma evidência fotográfica.").max(MAX_FOTOS),
         formaRealizacao: z.enum(["individual", "dupla"]),
         conectorParticipanteId: z.string().uuid().nullable(),
         chaveCadastro: z.string().uuid(),
@@ -176,15 +176,10 @@ export const salvarMapeamentoAmbiente = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const escopo = await consultarEscopoGlobal(context);
-    const nucleoId = escopo.global ? data.nucleoId : escopo.nucleoId;
-    if (!nucleoId) throw new Error("Selecione um Núcleo Territorial para o cadastro.");
-    if (escopo.global) {
-      const { data: nucleo, error: nucleoError } = await context.supabase
-        .from("nucleos_territoriais").select("id").eq("id", nucleoId).maybeSingle();
-      if (nucleoError || !nucleo || !nucleoPermitidoNoMapeamento({
-        global: true, nucleoDoPerfil: escopo.nucleoId, nucleoSelecionado: nucleoId,
-        nucleosDisponiveis: nucleo ? [nucleo.id] : [],
-      })) throw new Error("O Núcleo Territorial selecionado é inválido.");
+    const nucleoId = escopo.global ? null : escopo.nucleoId;
+    if (!escopo.global && !nucleoId) throw new Error("Este perfil não possui Núcleo Territorial vinculado.");
+    if (escopo.global && (data.nucleoId != null || data.formaRealizacao === "dupla" || data.conectorParticipanteId)) {
+      throw new Error("A conta de teste pode registrar ambientes somente individualmente.");
     }
     if (data.enviar && !data.evidenciasIds.length) throw new Error("Inclua pelo menos uma foto para enviar.");
     if ((data.formaRealizacao === "dupla") !== Boolean(data.conectorParticipanteId)
@@ -195,7 +190,7 @@ export const salvarMapeamentoAmbiente = createServerFn({ method: "POST" })
     if (Object.keys(erros).length) throw new Error("Confira as respostas do tipo de ambiente selecionado.");
     const identificacao = { ...data.respostas.identificacao };
     if (data.tipo !== "outro") delete identificacao["tipoOutro"];
-    const rpc = escopo.global ? "salvar_mapeamento_ambiente_teste_global" : "salvar_mapeamento_ambiente";
+    const rpc = escopo.global ? "salvar_mapeamento_ambiente_teste_sem_nucleo" : "salvar_mapeamento_ambiente";
     const args = {
       p_id: data.id,
       p_nome: data.nome,
@@ -214,9 +209,7 @@ export const salvarMapeamentoAmbiente = createServerFn({ method: "POST" })
       p_chave_cadastro: data.chaveCadastro,
       p_chave_operacao: data.chaveOperacao,
     };
-    const { data: id, error } = await (escopo.global
-      ? context.supabase.rpc(rpc as never, { ...args, p_nucleo_id: nucleoId } as never)
-      : context.supabase.rpc(rpc as never, args as never));
+    const { data: id, error } = await context.supabase.rpc(rpc as never, args as never);
 
     if (error || !id) {
       console.warn("[mapeamento-ambiente]", { etapa: "salvar", codigo: error?.code });

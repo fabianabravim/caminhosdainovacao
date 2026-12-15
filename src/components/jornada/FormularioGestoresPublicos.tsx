@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { QuestionarioFluxo } from "@/components/jornada/QuestionarioFluxo";
 import { MunicipioNucleoSelect } from "@/components/jornada/MunicipioNucleoSelect";
 import { supabase } from "@/integrations/supabase/client";
 import { blocosGestoresPublicos, camposIdentificacaoComunsOuvir, camposIdentificacaoGestores, fechamentoInstrumentoGestores, formasRealizacaoEntrevista, orientacoesInstrumentoGestores, versaoInstrumentoGestores } from "@/data/instrumentosOuvir";
@@ -24,18 +25,20 @@ export function FormularioGestoresPublicos({
   onCancel,
   onComplete,
 }: {
-  nucleoId: string;
+  nucleoId: string | null;
   userId: string;
   entrevista: EntrevistaOuvir | undefined;
   onCancel: () => void;
   onComplete: () => void;
 }) {
-  const [identificacao, setIdentificacao] = useState<Record<string, string>>(() => ({ ...emptyMeta, ...entrevista?.resposta.identificacao, nucleo_id: entrevista?.nucleo_id ?? nucleoId }));
+  const [identificacao, setIdentificacao] = useState<Record<string, string>>(() => ({ ...emptyMeta, ...entrevista?.resposta.identificacao, nucleo_id: entrevista?.nucleo_id ?? nucleoId ?? "" }));
   const [respostas, setRespostas] = useState<Record<string, string>>(() => entrevista?.resposta.respostas ?? {});
   const [caderno, setCaderno] = useState(entrevista?.resposta.caderno_campo ?? "");
   const [termo, setTermo] = useState<File | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [etapa, setEtapa] = useState(entrevista ? 0 : -1);
+  const etapas = ["Identificação", "Orientações para aplicação", ...blocosGestoresPublicos.map(({ titulo }) => titulo), "Consentimento e termo", "Caderno de Campo"];
 
   function setMeta(campo: string, valor: string) {
     setIdentificacao((atual) => ({ ...atual, [campo]: valor }));
@@ -104,7 +107,9 @@ export function FormularioGestoresPublicos({
   }
 
   return (
-    <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); void salvar(true); }}>
+    <form className="space-y-5" noValidate onSubmit={(event) => { event.preventDefault(); void salvar(true); }}>
+      <QuestionarioFluxo titulo="Entrevista com gestores públicos" descricao="Roteiro semiestruturado de Ouvir para registrar as percepções de gestores públicos no território." instrucoes={<ul className="list-disc space-y-1 pl-5">{orientacoesInstrumentoGestores.map((item) => <li key={item}>{item}</li>)}</ul>} etapas={etapas} etapa={Math.max(0, etapa)} iniciado={etapa >= 0} aoIniciar={() => setEtapa(0)} aoSelecionarEtapa={setEtapa} aoVoltar={onCancel} acaoRascunho={<Button type="button" variant="outline" disabled={ocupado} onClick={() => void salvar(false)}>{ocupado ? "Salvando…" : "Salvar rascunho"}</Button>} textoFinalizar={entrevista?.status === "ajustes_solicitados" ? "Reenviar para validação" : "Enviar para validação"} ocupado={ocupado}>
+      {etapa === 0 ? <>
       <section className="panel space-y-4 rounded-lg p-4 sm:p-5">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Roteiro semiestruturado</p>
@@ -112,7 +117,7 @@ export function FormularioGestoresPublicos({
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm font-medium" htmlFor="ouvir-nucleo">Núcleo Territorial (vínculo do Conector)
-            <input id="ouvir-nucleo" className={`${inputClass} mt-1.5`} value={entrevista?.nucleo_id ?? nucleoId} readOnly />
+            <input id="ouvir-nucleo" className={`${inputClass} mt-1.5`} value={entrevista?.nucleo_id ?? nucleoId ?? "Sem vínculo · conta de teste"} readOnly />
           </label>
           {[...camposIdentificacaoComunsOuvir.filter(({ id }) => id !== "forma_realizacao"), ...camposIdentificacaoGestores].map(({ id, label, tipo }) => id === "municipio" ? (
             <MunicipioNucleoSelect key={id} id="ouvir-municipio" nucleoId={entrevista?.nucleo_id ?? nucleoId} value={identificacao[id] ?? ""} onChange={(valor) => setMeta(id, valor)} />
@@ -163,15 +168,16 @@ export function FormularioGestoresPublicos({
         <ResponsaveisOuvir identificacao={identificacao} aoAlterar={setMeta} userId={userId} ocupado={ocupado} />
         <p className="text-xs leading-relaxed text-muted-foreground">O documento orienta obter consentimento verbal para participação e, quando aplicável, para gravação e registro fotográfico.</p>
       </section>
+      </> : null}
 
-      <section className="panel rounded-lg p-4 sm:p-5">
+      {etapa === 1 ? <section className="panel rounded-lg p-4 sm:p-5">
         <h3 className="font-semibold">Orientações para a aplicação</h3>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted-foreground">
           {orientacoesInstrumentoGestores.map((orientacao) => <li key={orientacao}>{orientacao}</li>)}
         </ul>
-      </section>
+      </section> : null}
 
-      {blocosGestoresPublicos.map((bloco) => (
+      {blocosGestoresPublicos.map((bloco, indice) => etapa === indice + 2 ? (
         <section key={bloco.titulo} className="panel space-y-4 rounded-lg p-4 sm:p-5">
           <h3 className="text-lg font-semibold">{bloco.titulo}</h3>
           {bloco.orientacao ? <p className="text-sm font-medium">{bloco.orientacao}</p> : null}
@@ -183,8 +189,9 @@ export function FormularioGestoresPublicos({
             </label>
           ))}
         </section>
-      ))}
+      ) : null)}
 
+      {etapa === etapas.length - 2 ? <>
       <p className="rounded-md bg-surface p-3 text-sm leading-relaxed text-muted-foreground">{fechamentoInstrumentoGestores}</p>
 
       <section className="panel space-y-2 rounded-lg p-4 sm:p-5">
@@ -202,19 +209,18 @@ export function FormularioGestoresPublicos({
         }} />
         <p className="text-xs text-muted-foreground">{termo?.name ?? identificacao["termo_consentimento_nome"] ?? "Nenhum termo anexado"}</p>
       </section>
+      </> : null}
 
+      {etapa === etapas.length - 1 ? <>
       <section className="panel space-y-2 rounded-lg border-2 border-primary/20 p-4 sm:p-5">
         <label className="block text-lg font-semibold" htmlFor="ouvir-caderno-campo">Caderno de Campo</label>
         <p className="text-sm leading-relaxed text-muted-foreground">Impressões do pesquisador, observações da entrevista, informações complementares e aspectos percebidos durante a aplicação que não foram mencionados diretamente pelo entrevistado.</p>
         <textarea id="ouvir-caderno-campo" className={`${inputClass} min-h-36`} rows={6} maxLength={20000} value={caderno} onChange={(event) => setCaderno(event.target.value)} />
       </section>
+      </> : null}
 
       {aviso ? <p role="status" className="rounded-md border border-border bg-surface p-3 text-sm">{aviso}</p> : null}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={ocupado}>Cancelar</Button>
-        <Button type="button" variant="outline" onClick={() => void salvar(false)} disabled={ocupado}>{ocupado ? "Salvando…" : "Salvar rascunho"}</Button>
-        <Button type="submit" disabled={ocupado}>{ocupado ? "Enviando…" : entrevista?.status === "ajustes_solicitados" ? "Reenviar para validação" : "Enviar para validação"}</Button>
-      </div>
+      </QuestionarioFluxo>
     </form>
   );
 }

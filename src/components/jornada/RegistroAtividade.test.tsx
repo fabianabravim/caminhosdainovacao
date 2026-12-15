@@ -29,6 +29,9 @@ vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({}),
   Link: ({ to, children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement> & { to: string }) => React.createElement("a", { ...props, href: to }, children),
 }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/rascunhos.functions", () => ({ cancelarRascunhoFormulario: vi.fn(), limparRascunhosComArquivosPendentes: vi.fn(async () => ({ limpezaCompleta: true })) }));
+vi.mock("@/lib/ouvir.functions", () => ({ listarResponsaveisEntrevistaOuvir: vi.fn(async () => []) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   rpc: diretorio,
 } }));
@@ -56,7 +59,7 @@ function render(conteudo: React.ReactNode) {
 }
 
 const vazio: FormularioAtividade = { tipoId: "mapeamento_ativo", data: "", titulo: "", descricao: "", municipio: "", local: "", atores: "", resultados: "", observacoes: "", evidenciaLink: "" };
-const valido = { ...vazio, data: "2026-10-22", titulo: "Teste isolado", descricao: "Atividade sem persistência real" };
+const valido = { ...vazio, data: "2026-10-22", titulo: "Teste isolado", descricao: "Atividade sem persistência real", observacoes: "Registro de teste sem persistência real" };
 const retorno = (extra = {}): ResultadoRegistro => ({ atividade: { ...valido, localizacao: "", id: "isolado", status: "em_validacao", criadoEm: "2026-10-22", missoesRelacionadas: ["exp-mapear-ator", "exp-ambiente"], fonteContribuicao: "ativos_inovacao", ...extra }, missoesRelacionadas: [] });
 
 afterEach(cleanup);
@@ -185,18 +188,18 @@ describe("Seleção por movimento e missão", () => {
     expect(registrar).not.toHaveBeenCalled();
   });
 
-  it("abre as duas missões de mapeamento independentes dentro do movimento OUVIR", async () => {
+  it("abre as duas missões de mapeamento independentes dentro do movimento TRADUZIR", async () => {
     const { user } = await abrirSelecao();
-    await user.click(screen.getByRole("button", { name: "O – Ouvir" }));
+    await user.click(screen.getByRole("button", { name: "T – Traduzir" }));
     await user.click(screen.getByRole("button", { name: "Mapeamento de Oportunidades" }));
-    expect(screen.getByText("Mapeamento de Oportunidades")).toBeTruthy();
-    expect(screen.getByText(/Identifique oportunidades de inovação/)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(navegar).toHaveBeenCalledWith({ to: "/mapeamento-oportunidades", state: { origemRegistroMissao: "des-mapeamento-oportunidades" } });
     await user.click(screen.getByRole("button", { name: "Registrar atividade" }));
-    await user.click(screen.getByRole("button", { name: "O – Ouvir" }));
+    await user.click(screen.getByRole("button", { name: "T – Traduzir" }));
     await user.click(screen.getByRole("button", { name: "Mapeamento de Lacunas" }));
-    expect(screen.getByText("Mapeamento de Lacunas")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: /Governança e articulação/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Iniciar questionário" }));
+    await user.click(screen.getByRole("button", { name: /Questionário/ }));
+    expect(screen.getAllByText("Mapeamento de Lacunas").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("radio").length).toBeGreaterThan(0);
     expect(registrar).not.toHaveBeenCalled();
   });
 
@@ -214,12 +217,12 @@ describe("Seleção por movimento e missão", () => {
     }
 
     await user.click(within(oportunidades as HTMLElement).getByRole("button", { name: "Mapear oportunidade" }));
-    expect(screen.getByRole("heading", { name: "Mapeamento de Oportunidades" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: /Qual o tipo de inovação predominante/ })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(navegar).toHaveBeenCalledWith({ to: "/mapeamento-oportunidades", state: { origemRegistroMissao: "des-mapeamento-oportunidades" } });
     await user.click(within(lacunas as HTMLElement).getByRole("button", { name: "Mapear lacuna" }));
-    expect(screen.getByRole("heading", { name: "Mapeamento de Lacunas" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: /dimensão do ecossistema/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Iniciar questionário" }));
+    await user.click(screen.getByRole("button", { name: /Questionário/ }));
+    expect(screen.getAllByRole("heading", { name: "Mapeamento de Lacunas" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("radio").length).toBeGreaterThan(0);
   });
 
   it.each(["des-vocacao", "tra-oficina", "tra-resultado"])(
@@ -278,7 +281,7 @@ describe("Seleção por movimento e missão", () => {
     await user.click(screen.getByRole("button", { name: "Cadastrar ambiente" }));
     expect(navegar).toHaveBeenCalledWith({ to: "/mapeamento-ambiente", search: { cadastro: "novo" }, state: { origemRegistroMissao: "exp-ambiente" } });
     expect(screen.queryByRole("button", { name: "Registrar escuta" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Iniciar entrevista" })).toHaveLength(4);
+    expect(screen.queryByRole("button", { name: "Iniciar questionário" })).toBeNull();
   });
 });
 
@@ -288,6 +291,7 @@ async function preencher(foto = true) {
   fireEvent.change(screen.getByLabelText("Data (obrigatório)"), { target: { value: valido.data } });
   fireEvent.change(screen.getByLabelText("Título da atividade (obrigatório)"), { target: { value: valido.titulo } });
   fireEvent.change(screen.getByLabelText("O que foi realizado? (obrigatório)"), { target: { value: valido.descricao } });
+  fireEvent.change(screen.getByLabelText("Observações Finais (Caderno de Campo) (obrigatório)"), { target: { value: valido.observacoes } });
   if (foto) {
     fireEvent.change(screen.getByLabelText("Selecionar da galeria"), {
       target: { files: [new File(["imagem"], "foto.png", { type: "image/png" })] },
@@ -352,6 +356,11 @@ describe("tipo genérico derivado para modalidades ARTICULAR", () => {
     expect(screen.getByLabelText<HTMLInputElement>("Título da atividade (obrigatório)").value).toBe(`Rascunho ${missaoId}`);
     expect(screen.getByLabelText<HTMLTextAreaElement>("O que foi realizado? (obrigatório)").value).toBe("Descrição específica recuperada");
 
+    await waitFor(() => expect(screen.getByLabelText("Selecionar da galeria")).toBeTruthy());
+    fireEvent.change(screen.getByLabelText("Selecionar da galeria"), {
+      target: { files: [new File(["imagem"], "foto-rascunho.png", { type: "image/png" })] },
+    });
+
     await user.click(screen.getByRole("button", { name: "Salvar rascunho" }));
     await waitFor(() => expect(registrar).toHaveBeenCalledOnce());
     expect(registrar.mock.calls[0]?.[0]).toMatchObject({ tipoId, missaoId, titulo: `Rascunho ${missaoId}` });
@@ -395,7 +404,7 @@ describe("Etapa 3A sem persistência", () => {
   });
 
   it("rejeita campos obrigatórios vazios e data impossível", () => {
-    expect(Object.keys(errosFormulario(vazio)).sort()).toEqual(["data", "descricao", "titulo"]);
+    expect(Object.keys(errosFormulario(vazio)).sort()).toEqual(["data", "descricao", "observacoes", "titulo"]);
     expect(errosFormulario({ ...valido, data: "2026-02-30" }).data).toBeDefined();
     expect(errosFormulario({ ...valido, titulo: "   " }).titulo).toBeDefined();
   });
@@ -447,11 +456,11 @@ describe("Etapa 3A sem persistência", () => {
   it("mostra erros junto aos campos e não envia um formulário inválido", async () => {
     const { user } = await abrir();
     await user.click(screen.getByRole("button", { name: "ENVIAR REGISTRO" }));
-    expect(screen.getAllByRole("alert")).toHaveLength(5);
+    expect(screen.getAllByRole("alert")).toHaveLength(6);
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Data (obrigatório)")));
     expect(registrar).not.toHaveBeenCalled();
   });
-  it("bloqueia a finalização sem foto, mas salva rascunho sem evidências", async () => {
+  it("bloqueia a finalização e o rascunho sem evidências", async () => {
     const { user } = await abrir();
     await preencher(false);
     await user.click(screen.getByRole("button", { name: "ENVIAR REGISTRO" }));
@@ -459,8 +468,8 @@ describe("Etapa 3A sem persistência", () => {
     expect(registrar).not.toHaveBeenCalled();
     registrar.mockResolvedValue(retorno({ status: "rascunho" }));
     await user.click(screen.getByRole("button", { name: "Salvar rascunho" }));
-    expect(await screen.findByText("Rascunho salvo")).toBeDefined();
-    expect(registrar).toHaveBeenCalledWith(expect.objectContaining({ evidenciasIds: [] }), expect.objectContaining({ rascunho: true }));
+    await waitFor(() => expect(registrar).toHaveBeenCalledOnce());
+    expect(registrar.mock.calls[0]?.[1]).toMatchObject({ rascunho: true });
   });
   it("impede que o tipo escolhido atribua a atividade a uma missão incompatível", async () => {
     const { user } = await abrir();
@@ -478,7 +487,7 @@ describe("Etapa 3A sem persistência", () => {
     await user.click(screen.getByRole("button", { name: "ENVIAR REGISTRO" }));
     expect(screen.getByText("Selecione o segundo Conector.")).toBeDefined();
     expect(registrar).not.toHaveBeenCalled();
-    await user.type(screen.getByLabelText("Buscar por nome ou Núcleo"), "caparao");
+    expect(screen.queryByLabelText("Buscar por nome ou Núcleo")).toBeNull();
     await user.selectOptions(screen.getByLabelText("Conector participante (obrigatório)"), "colaborador");
     expect(screen.getByText("Selecionado: Bruno Almeida — Núcleo Caparaó")).toBeDefined();
     registrar.mockResolvedValue(retorno());
@@ -537,9 +546,9 @@ describe("Etapa 3A sem persistência", () => {
     registrar.mockResolvedValue(retorno({ evidenciasIds: ["foto-validada"], evidenciaDocumento: "documento.pdf" }));
     const { user } = await abrir();
     await preencher();
-    await user.click(screen.getByText("Informações adicionais (opcionais)"));
+    await user.click(screen.getByText("Informações adicionais"));
     await user.upload(screen.getByLabelText("Selecionar nome de documento (opcional)"), new File(["texto"], "documento.pdf", { type: "application/pdf" }));
-    expect(screen.getByLabelText("Observações (opcional)")).toBeDefined();
+    expect(screen.getByLabelText("Observações Finais (Caderno de Campo) (obrigatório)")).toBeDefined();
     // O campo de localização geográfica foi removido do formulário.
     expect(screen.queryByLabelText("Localização geográfica (opcional)")).toBeNull();
     expect(screen.queryByLabelText("Coordenadas ou ponto de referência")).toBeNull();

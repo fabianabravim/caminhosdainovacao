@@ -91,7 +91,7 @@ function RevisaoMapeamentos({ podeRevisarSuporte }: { podeRevisarSuporte: boolea
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-              Reconhecer · Dados Secundários
+              Reconhecer
             </p>
             <h2 className="mt-1 font-brand-condensed text-2xl font-semibold">
               Mapeamentos para revisão

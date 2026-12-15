@@ -1,15 +1,27 @@
-import { Link } from "@tanstack/react-router";
-import { UserRound } from "lucide-react";
-import type { ReactNode } from "react";
+import { Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowLeft, ChevronDown, LogOut, UserRound } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { BottomNav } from "@/components/BottomNav";
 import { LinkAdministracao } from "@/components/LinkAdministracao";
 import { Celebracao } from "@/components/Celebracao";
-import { useJornada } from "@/context/JornadaContext";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
 import { useMeuNucleoOpcional } from "@/context/meuNucleoBase";
-import { niveis } from "@/data/jornada";
-import { nucleoAtualId, nucleoMap } from "@/data/nucleos";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
+import { limparRascunhosComArquivosPendentes } from "@/lib/rascunhos.functions";
 import marcaCaminhos from "@/assets/marca-horizontal-branco.png";
+
+const particulasSobrenome = new Set(["de", "da", "do", "dos", "das"]);
+
+function nomeExibidoPerfil(nome: string) {
+  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  if (partes.length < 2) return partes[0] ?? "";
+  const sobrenomes = partes.slice(1).filter((parte) => !particulasSobrenome.has(parte.toLocaleLowerCase("pt-BR")));
+  return `${partes[0]} ${sobrenomes.at(-1) ?? partes.at(-1)}`;
+}
 
 export function AppShell({
   titulo,
@@ -36,48 +48,148 @@ export function AppShell({
   navegacao?: ReactNode;
   children: ReactNode;
 }) {
-  const { pontos: pontosJornada, nivelAtual: nivelJornada } = useJornada();
+  const router = useRouter();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const limparPendenciasRascunho = useServerFn(limparRascunhosComArquivosPendentes);
+  const canGoBack = useCanGoBack();
+  const [sessaoAtiva, setSessaoAtiva] = useState(false);
+  const [nomeAutenticado, setNomeAutenticado] = useState("");
+  const [saindo, setSaindo] = useState(false);
+  const [erroSaida, setErroSaida] = useState<string | null>(null);
   const meuNucleo = useMeuNucleoOpcional();
-  const pontos = meuNucleo?.pontuacaoTotal ?? pontosJornada;
-  const nivelAtual = meuNucleo
-    ? [...niveis].reverse().find((nivel) => pontos >= nivel.pontosNecessarios) ?? niveis[0]!
-    : nivelJornada;
-  const nucleo = nucleoMap[nucleoAtualId];
+  const menuPerfilAtivo = sessaoAtiva || Boolean(meuNucleo);
+  const cabecalhoConectorMobile = meuNucleo?.perfil?.perfil === "CONECTOR" || (!meuNucleo && mostrarPontos);
+  const exibirPerfilCompleto = mostrarPontos || meuNucleo?.perfil?.perfil === "CONECTOR";
+  const nomePerfil = meuNucleo?.perfil?.nome.trim() || nomeAutenticado;
+  const nomeBotaoPerfil = nomeExibidoPerfil(nomePerfil);
+  const partesNome = nomePerfil.trim().split(/\s+/).filter(Boolean);
+  const iniciaisPerfil = partesNome.length > 1
+    ? `${partesNome[0]![0]}${partesNome.at(-1)![0]}`.toLocaleUpperCase("pt-BR")
+    : partesNome[0] ?? "";
+  const pontos = meuNucleo?.pontuacaoConector ?? 0;
+
+  useEffect(() => {
+    let ativo = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (ativo) {
+        setSessaoAtiva(Boolean(data.session));
+        const metadata = data.session?.user.user_metadata;
+        const nome = metadata && typeof metadata === "object"
+          ? [metadata["full_name"], metadata["name"], metadata["nome"]].find((valor) => typeof valor === "string" && valor.trim())
+          : undefined;
+        setNomeAutenticado(typeof nome === "string" ? nome.trim() : "");
+      }
+    });
+    const { data } = supabase.auth.onAuthStateChange((_evento, sessao) => {
+      if (ativo) {
+        setSessaoAtiva(Boolean(sessao));
+        const metadata = sessao?.user.user_metadata;
+        const nome = metadata && typeof metadata === "object"
+          ? [metadata["full_name"], metadata["name"], metadata["nome"]].find((valor) => typeof valor === "string" && valor.trim())
+          : undefined;
+        setNomeAutenticado(typeof nome === "string" ? nome.trim() : "");
+      }
+    });
+    return () => {
+      ativo = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!sessaoAtiva) return;
+    void limparPendenciasRascunho().catch(() => undefined);
+  }, [limparPendenciasRascunho, sessaoAtiva]);
+
+  async function encerrarSessao() {
+    setSaindo(true);
+    setErroSaida(null);
+    try {
+      await queryClient.cancelQueries();
+      queryClient.clear();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      await navigate({ to: "/entrar", replace: true });
+    } catch {
+      setErroSaida("Não foi possível encerrar a sessão. Tente novamente.");
+      setSaindo(false);
+    }
+  }
+
+  function voltar() {
+    if (canGoBack && router.history.canGoBack()) {
+      router.history.back();
+      return;
+    }
+    void navigate({ to: "/jornada", replace: true });
+  }
 
   return (
-    <div className={jornadaResponsiva ? "topo-lines min-h-screen min-w-0 overflow-x-clip bg-background pb-24" : "topo-lines min-h-screen bg-background pb-24"}>
+    <div className={`topo-lines min-h-screen bg-background pb-24 ${jornadaResponsiva ? "min-w-0 overflow-x-clip" : cabecalhoConectorMobile ? "max-sm:min-w-0 max-sm:overflow-x-clip" : ""}`}>
       <Celebracao />
-      <header className={`sticky top-0 z-30 border-b border-primary-foreground/15 bg-brand-dark px-4 text-primary-foreground ${jornadaResponsiva ? "py-2 sm:py-3" : "py-3"}`}>
-        <div className={`mx-auto grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 ${jornadaResponsiva ? "gap-y-1 sm:gap-y-3" : "gap-y-3"} ${navegacao ? "xl:grid-cols-[auto_minmax(0,1fr)_auto]" : ""} ${ampla ? "max-w-7xl" : "max-w-3xl"}`}>
-          <div className={`flex min-w-0 flex-col items-start sm:flex-row sm:items-center sm:gap-4 ${jornadaResponsiva ? "gap-0.5 sm:gap-4" : "gap-1.5"}`}>
-            <div className={`${jornadaResponsiva ? "w-40 min-[375px]:w-[12.25rem]" : "w-[12.25rem]"} max-w-full shrink-0 sm:w-[14rem]`}>
+      <header className={`sticky top-0 z-30 border-b border-primary-foreground/15 bg-brand-dark px-4 text-primary-foreground ${jornadaResponsiva || cabecalhoConectorMobile ? "py-2 sm:py-3" : "py-3"}`}>
+        <div className={`mx-auto grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 ${cabecalhoConectorMobile ? "max-sm:gap-y-1 sm:gap-y-3" : jornadaResponsiva ? "gap-y-1 sm:gap-y-3" : "gap-y-3"} ${navegacao ? "xl:grid-cols-[auto_minmax(0,1fr)_auto]" : ""} ${ampla ? "max-w-7xl" : "max-w-3xl"}`}>
+          <div className={`flex min-w-0 flex-col items-start sm:flex-row sm:items-center sm:gap-4 ${cabecalhoConectorMobile ? "max-sm:contents gap-0.5 sm:gap-4" : jornadaResponsiva ? "max-sm:col-span-2 max-sm:row-start-1 gap-0.5 sm:gap-4" : "gap-1.5"}`}>
+            <div className={`${cabecalhoConectorMobile ? "max-sm:col-start-1 max-sm:row-start-1 max-sm:w-[clamp(8.25rem,39vw,9.5rem)]" : jornadaResponsiva ? "w-44 min-[375px]:w-[13.5rem]" : "w-[12.25rem]"} max-w-full shrink-0 sm:w-[14rem] lg:w-[clamp(14rem,20vw,18rem)]`}>
               <img src={marcaCaminhos} alt="Caminhos da Inovação" width={1069} height={176} className="block h-auto w-full object-contain" />
             </div>
-            <div className="min-w-0">
-            <h1 className={cn("font-brand-condensed font-semibold", jornadaResponsiva ? "text-base sm:text-xl text-balance leading-tight" : "text-xl truncate", tituloClassName)}>
+            <div className={cabecalhoConectorMobile ? "min-w-0 max-sm:col-span-2 max-sm:row-start-2 max-sm:w-full" : "min-w-0"}>
+            <h1 className={cn("font-brand-condensed font-semibold", cabecalhoConectorMobile ? "max-sm:text-base max-sm:whitespace-normal max-sm:leading-tight sm:text-xl" : jornadaResponsiva ? "text-base sm:text-xl text-balance leading-tight" : "text-xl truncate", tituloClassName, cabecalhoConectorMobile ? "max-sm:!text-base max-sm:!leading-tight" : "")}>
               {titulo}
             </h1>
             {subtitulo ? (
-              <p className={cn("truncate text-primary-foreground/75", jornadaResponsiva ? "text-[0.625rem] sm:text-xs" : "text-xs", subtituloClassName)}>{subtitulo}</p>
+              <p className={cn("truncate text-primary-foreground/75", cabecalhoConectorMobile ? "max-sm:text-[0.625rem] sm:text-xs" : jornadaResponsiva ? "text-[0.625rem] sm:text-xs" : "text-xs", subtituloClassName, cabecalhoConectorMobile ? "max-sm:!mt-0 max-sm:!text-[0.625rem]" : "")}>{subtitulo}</p>
             ) : null}
             </div>
           </div>
-          {navegacao ? <div className="col-span-2 row-start-2 min-w-0 xl:col-span-1 xl:col-start-2 xl:row-start-1">{navegacao}</div> : null}
-          <div className={`flex shrink-0 items-center gap-2 ${navegacao ? "col-start-2 row-start-1 xl:col-start-3" : ""}`}>
-          <LinkAdministracao className={`border-primary-foreground/25 bg-primary-foreground/10 text-primary-foreground ${jornadaResponsiva ? "max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:px-0 max-sm:[&_span]:hidden" : ""}`} />
-          {mostrarPontos ? (
+          {navegacao ? <div className={`min-w-0 ${cabecalhoConectorMobile ? "col-span-2 row-start-3" : "col-span-2 row-start-2"} xl:col-span-1 xl:col-start-2 xl:row-start-1`}>{navegacao}</div> : null}
+          <div className={`flex shrink-0 items-center gap-2 ${cabecalhoConectorMobile ? "max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end" : navegacao ? jornadaResponsiva ? "col-start-2 row-start-1 max-sm:col-span-2 max-sm:row-start-3 max-sm:justify-self-end xl:col-start-3" : "col-start-2 row-start-1 xl:col-start-3" : jornadaResponsiva ? "max-sm:col-span-2 max-sm:row-start-2 max-sm:justify-self-end" : ""}`}>
+          <LinkAdministracao className={`border-primary-foreground/25 bg-primary-foreground/10 text-primary-foreground ${jornadaResponsiva || cabecalhoConectorMobile ? "max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:px-0 max-sm:[&_span]:hidden" : ""}`} />
+          {menuPerfilAtivo ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                {exibirPerfilCompleto ? (
+                  <Button type="button" variant="outline" aria-label="Menu do perfil" className="tap flex h-11 max-w-[min(17rem,62vw)] shrink-0 items-center gap-2 rounded-full border border-white/70 bg-white px-2.5 text-brand-dark shadow-sm hover:bg-white/90">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                      {iniciaisPerfil || <UserRound className="h-4 w-4" aria-hidden="true" />}
+                    </span>
+                    <span className="min-w-0 text-left leading-tight">
+                      <span className="block whitespace-nowrap text-xs font-semibold">{nomeBotaoPerfil || "Meu perfil"}</span>
+                      <span className="block text-[0.68rem] font-medium text-muted-foreground">{pontos.toLocaleString("pt-BR")} pts</span>
+                    </span>
+                    <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  </Button>
+                ) : (
+                  <Button type="button" variant="outline" aria-label="Menu do perfil" className={`tap grid shrink-0 place-items-center rounded-full border border-primary-foreground/25 bg-primary-foreground/10 p-0 text-primary-foreground hover:bg-primary-foreground/20 hover:text-primary-foreground ${jornadaResponsiva ? "h-11 w-11 sm:h-9 sm:w-9" : "h-9 w-9"}`}>
+                    <UserRound className="h-4 w-4" />
+                  </Button>
+                )}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuLabel className="max-w-full whitespace-normal">
+                  <span className="block break-words text-sm">{nomePerfil || "Meu perfil"}</span>
+                  <span className="mt-1 block font-normal text-muted-foreground">{pontos.toLocaleString("pt-BR")} pts</span>
+                </DropdownMenuLabel>
+                <DropdownMenuItem asChild><Link to="/perfil"><UserRound /> Meu perfil</Link></DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem disabled={saindo} className="text-destructive focus:text-destructive" onSelect={(evento) => { evento.preventDefault(); void encerrarSessao(); }}>
+                  <LogOut /> {saindo ? "Saindo…" : "Sair"}
+                </DropdownMenuItem>
+                {erroSaida ? <p role="alert" className="px-2 py-1.5 text-xs text-destructive">{erroSaida}</p> : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : exibirPerfilCompleto ? (
             <Link
               to="/perfil"
               className="tap flex shrink-0 items-center gap-2 rounded-full border border-border/70 bg-surface/70 py-1.5 pl-2 pr-3"
             >
               <span className="grid h-7 w-7 place-items-center rounded-full bg-primary/30 text-xs font-bold">
-                  {nucleo?.nome.slice(0, 2).toUpperCase() ?? "CI"}
+                  {iniciaisPerfil || <UserRound className="h-4 w-4" aria-hidden="true" />}
               </span>
               <span className="text-left leading-tight">
-                <span className="block text-[0.68rem] font-semibold">
-                  {pontos.toLocaleString("pt-BR")} pts
-                </span>
-                <span className="block text-[0.6rem] text-muted-foreground">{nivelAtual.nome}</span>
+                <span className="block whitespace-nowrap text-[0.68rem] font-semibold">{nomeBotaoPerfil || "Meu perfil"}</span>
+                <span className="block text-[0.6rem] text-muted-foreground">{pontos.toLocaleString("pt-BR")} pts</span>
               </span>
             </Link>
           ) : (
@@ -89,6 +201,12 @@ export function AppShell({
         </div>
       </header>
       <main className={`mx-auto ${jornadaResponsiva ? "w-full min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:py-7" : "px-4 py-5"} ${ampla ? "max-w-7xl" : "max-w-3xl"}`}>
+        <div className="mb-4">
+          <Button type="button" variant="outline" onClick={voltar}>
+            <ArrowLeft aria-hidden="true" />
+            Voltar
+          </Button>
+        </div>
         {children}
       </main>
       <BottomNav compacta={jornadaResponsiva} />

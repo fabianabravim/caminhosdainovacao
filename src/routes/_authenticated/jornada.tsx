@@ -1,19 +1,18 @@
 import { useState } from "react";
-import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, ArrowRight, CheckCircle2, Compass, FileClock, LogOut, MapPinned, User } from "lucide-react";
+import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
+import { AlertCircle, ArrowRight, CheckCircle2, Compass, FileClock, MapPinned, User } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { MapaNucleosTerritorios } from "@/components/territorio/MapaNucleosTerritorios";
 import { MinhasAtividades } from "@/components/jornada/MinhasAtividades";
 import { ProgressoNucleo } from "@/components/jornada/ProgressoNucleo";
 import { RegistroAtividadeProvider } from "@/components/jornada/RegistroAtividade";
+import { NavegacaoJornada, type AbaJornadaId } from "@/components/NavegacaoPrincipal";
 import { Button } from "@/components/ui/button";
 import { MeuNucleoProvider } from "@/context/MeuNucleoContext";
 import { useMeuNucleo } from "@/context/meuNucleoBase";
 import { movimentosApresentacao } from "@/data/movimentos.apresentacao";
 import { tipoAtividadeMap, statusAtividadeLabel, estiloStatusAtividade } from "@/data/atividades.config";
 import { nucleoMap } from "@/data/nucleos";
-import { supabase } from "@/integrations/supabase/client";
 import rioDoce from "@/assets/rio-doce.jpg";
 
 export const Route = createFileRoute("/_authenticated/jornada")({
@@ -28,12 +27,6 @@ export const Route = createFileRoute("/_authenticated/jornada")({
   component: JornadaPage,
 });
 
-type AbaId = "visao" | "atividades" | "nucleo";
-const abas: { id: AbaId; rotulo: string }[] = [
-  { id: "visao", rotulo: "Visão geral" }, { id: "atividades", rotulo: "Atividades" },
-  { id: "nucleo", rotulo: "Meu Núcleo" },
-];
-
 function JornadaPage() {
   return (
     <MeuNucleoProvider>
@@ -45,33 +38,17 @@ function JornadaPage() {
 }
 
 function JornadaExperiencia() {
-  const [aba, setAba] = useState<AbaId>("visao");
-  const { perfil, nucleoId } = useMeuNucleo();
-  const mostrarAbas = perfil.perfil !== "COORDENACAO" && Boolean(nucleoMap[nucleoId]);
-  function selecionarAba(id: AbaId) {
+  const [aba, setAba] = useState<AbaJornadaId>("visao");
+  const { perfil, nucleoId, abrangenciaGlobalTeste } = useMeuNucleo();
+  const mostrarAbas = perfil.perfil !== "COORDENACAO" && (Boolean(nucleoMap[nucleoId]) || abrangenciaGlobalTeste);
+  function selecionarAba(id: AbaJornadaId) {
     setAba(id);
     // No celular, o destino começa abaixo do cabeçalho, sem herdar a rolagem da aba anterior.
     if (window.matchMedia("(max-width: 639px)").matches) window.scrollTo({ top: 0, behavior: "instant" });
   }
   return (
-    <AppShell titulo="ROTA da Inovação" subtitulo={<SubtituloPapel />} mostrarPontos={false} ampla jornadaResponsiva navegacao={mostrarAbas ? (
-      <nav aria-label="Seções da Jornada" className="min-w-0">
-        <ul className="flex items-center gap-x-2 max-sm:overflow-x-auto sm:flex-wrap sm:justify-center sm:gap-x-8 sm:gap-y-1 lg:flex-nowrap lg:gap-x-12">
-          {abas.map((item) => (
-            <li key={item.id} className="min-w-0 shrink-0 max-sm:min-w-min max-sm:flex-[1_0_0px]">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => selecionarAba(item.id)}
-                aria-current={aba === item.id ? "page" : undefined}
-                className={`h-11 min-w-11 rounded-none border-b-2 bg-transparent px-0 text-xs hover:bg-transparent hover:text-primary-foreground focus-visible:ring-secondary max-sm:w-full max-sm:focus-visible:ring-inset sm:h-10 sm:min-w-0 sm:text-sm ${aba === item.id ? "border-secondary font-semibold text-primary-foreground" : "border-transparent font-normal text-secondary"}`}
-              >
-                {item.rotulo}
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </nav>
+    <AppShell titulo="ROTA da Inovação" subtitulo={<SubtituloPapel />} mostrarPontos ampla jornadaResponsiva navegacao={mostrarAbas ? (
+      <NavegacaoJornada aba={aba} aoSelecionarAba={selecionarAba} />
     ) : undefined}>
       <JornadaConteudo aba={aba} setAba={selecionarAba} />
     </AppShell>
@@ -83,15 +60,13 @@ function SubtituloPapel() {
   return <>{perfil.perfil === "ADMINISTRADOR" ? "Administração" : perfil.perfil === "COORDENACAO" ? "Área da Coordenação" : <span className="max-sm:sr-only">Área do Conector</span>}</>;
 }
 
-function JornadaConteudo({ aba, setAba }: { aba: AbaId; setAba: (aba: AbaId) => void }) {
-  const { participante, nucleoId, perfil } = useMeuNucleo();
-  const navigate = useNavigate({ from: "/jornada" });
-  const queryClient = useQueryClient();
+function JornadaConteudo({ aba, setAba }: { aba: AbaJornadaId; setAba: (aba: AbaJornadaId) => void }) {
+  const { participante, nucleoId, perfil, abrangenciaGlobalTeste } = useMeuNucleo();
   const nucleo = nucleoMap[nucleoId];
   if (perfil.perfil === "ADMINISTRADOR") return <Navigate to="/admin" replace />;
   // Coordenação tem atuação transversal: usa a área própria, sem depender de Núcleo.
   if (perfil.perfil === "COORDENACAO") return <Navigate to="/coordenacao" replace />;
-  if (!nucleo) return <p className="panel rounded-lg p-6 text-sm text-muted-foreground">Este perfil não possui um Núcleo Territorial vinculado. Use a Administração para gerenciar a plataforma.</p>;
+  if (!nucleo && !abrangenciaGlobalTeste) return <p className="panel rounded-lg p-6 text-sm text-muted-foreground">Este perfil não possui um Núcleo Territorial vinculado. Use a Administração para gerenciar a plataforma.</p>;
 
   return (
     <div className="min-w-0 space-y-5 sm:space-y-6">
@@ -110,10 +85,6 @@ function JornadaConteudo({ aba, setAba }: { aba: AbaId; setAba: (aba: AbaId) => 
             </div>
             <p className="mt-5 max-w-md text-sm italic leading-relaxed text-primary-foreground/68">“Cada registro ajuda a revelar o que move a inovação no seu território.”</p>
           </div>
-          <div className="flex shrink-0 gap-1.5">
-            <Link to="/perfil" aria-label="Meu perfil" className="tap rounded-full border border-primary-foreground/20 bg-primary-foreground/10 p-2.5 text-primary-foreground"><User className="h-4 w-4" /></Link>
-            <Button type="button" variant="ghost" size="icon" aria-label="Sair" className="rounded-full border border-primary-foreground/20 bg-primary-foreground/10 text-primary-foreground hover:bg-primary-foreground/20 hover:text-primary-foreground" onClick={async () => { await queryClient.cancelQueries(); queryClient.clear(); await supabase.auth.signOut(); await navigate({ to: "/entrar", replace: true }); }}><LogOut className="h-4 w-4" /></Button>
-          </div>
         </div>
       </section> : null}
 
@@ -124,7 +95,7 @@ function JornadaConteudo({ aba, setAba }: { aba: AbaId; setAba: (aba: AbaId) => 
   );
 }
 
-function VisaoGeral({ irPara }: { irPara: (aba: AbaId) => void }) {
+function VisaoGeral({ irPara }: { irPara: (aba: AbaJornadaId) => void }) {
   const { atividades, conectoresNucleo, nucleoId, perfil } = useMeuNucleo();
   const doNucleo = atividades.filter((atividade) => !atividade.demonstrativo);
   const minhas = doNucleo.filter((atividade) => atividade.conectorId === perfil.userId);
@@ -246,8 +217,9 @@ function Pendencia({ valor, texto }: { valor: number; texto: string }) { return 
 function CabecalhoSecao({ titulo, texto, compacto = false }: { titulo: string; texto: string; compacto?: boolean }) { return <div className="min-w-0"><h3 className={`${compacto ? "text-base" : "text-lg"} font-semibold`}>{titulo}</h3><p className="mt-0.5 text-sm text-muted-foreground">{texto}</p></div>; }
 
 function MeuNucleo() {
-  const { atividades, nucleoId, conectoresNucleo } = useMeuNucleo();
+  const { atividades, nucleoId, conectoresNucleo, abrangenciaGlobalTeste } = useMeuNucleo();
   const nucleo = nucleoMap[nucleoId];
+  if (abrangenciaGlobalTeste) return <section className="panel rounded-lg p-5 sm:p-6"><h2 className="text-lg font-semibold">Meu Núcleo Territorial</h2><p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">Esta conta de teste não está vinculada a um Núcleo Territorial. Os registros feitos neste perfil são individuais, permanecem isolados e não aparecem nos indicadores oficiais.</p></section>;
   const recentes = atividades.filter((atividade) => !atividade.demonstrativo).slice(0, 5);
   if (!nucleo) return null;
 

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, ArrowRight, Check, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { QuestionarioFluxo } from "@/components/jornada/QuestionarioFluxo";
+import { CancelarRascunho } from "@/components/jornada/CancelarRascunho";
 import { ConsultarEvidenciasFotograficas, EvidenciasFotograficas } from "./EvidenciasFotograficas";
 import { DetalhesParticipantesAtividade, ParticipantesAtividade } from "./ParticipantesAtividade";
 import { ConteudoRespostas } from "./ConteudoRespostasMapeamento";
@@ -32,7 +33,6 @@ import {
   type TipoAmbiente,
 } from "@/data/mapeamentoAmbiente";
 import {
-  consultarAcessoMapeamento,
   listarMeusMapeamentos,
   obterMeuMapeamento,
   salvarMapeamentoAmbiente,
@@ -554,6 +554,7 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
   const [especificas, setEspecificas] = useState<Respostas>({});
   const [observacoes, setObservacoes] = useState("");
   const [etapa, setEtapa] = useState<Etapa>(1);
+  const [questionarioIniciado, setQuestionarioIniciado] = useState(false);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [aviso, setAviso] = useState<string | null>(null);
   const [revisao, setRevisao] = useState<string | null>(null);
@@ -561,22 +562,11 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
   const [participantes, setParticipantes] = useState<SelecaoParticipantes>(selecaoInicial);
   const [erroParticipacao, setErroParticipacao] = useState<string>();
   const [consulta, setConsulta] = useState<MapeamentoConsulta | null>(null);
-  const [nucleosDisponiveis, setNucleosDisponiveis] = useState<{ id: string; nome: string }[]>([]);
-  const [nucleoSelecionado, setNucleoSelecionado] = useState(perfil.nucleoId ?? "");
   const processando = useRef(false);
   const chaveCadastro = useRef<string | null>(null);
   const operacao = useRef<{ assinatura: string; chave: string } | null>(null);
   const evidencias = useEvidenciasFotograficas();
 
-  useEffect(() => {
-    if (!abrangenciaGlobalTeste) return;
-    void consultarAcessoMapeamento().then((acesso) => {
-      if (acesso.global) {
-        setNucleosDisponiveis(acesso.nucleos);
-        setNucleoSelecionado((atual) => atual || acesso.nucleos[0]?.id || "");
-      }
-    }).catch(() => setAviso("Não foi possível validar o escopo de teste. Atualize a página e tente novamente."));
-  }, [abrangenciaGlobalTeste]);
 
   const perguntas = tipo ? perguntasPorTipo[tipo] : [];
   const nomeTipo = useMemo(
@@ -620,6 +610,8 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
       const dadosIdentificacao = objetoJson(respostas["identificacao"]);
       setId(item.id);
       setFormAberto(true);
+      setEtapa(1);
+      setQuestionarioIniciado(false);
       setNome(item.nome ?? "");
       setMunicipio(item.municipio ?? "");
       setTipo(item.tipo ?? "");
@@ -791,11 +783,7 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
     if (enviar) {
       const errosGeral = errosIdentificacao();
       const errosEspecificos = errosEtapaEspecifica();
-      const observacoesValida = Boolean(observacoes.trim());
       const novosErros = { ...errosGeral, ...errosEspecificos };
-      if (!observacoesValida)
-        novosErros["observacoes"] =
-          "Preencha este campo. Se não houver informação, escreva “Não se aplica”.";
       setErros(novosErros);
       if (Object.keys(novosErros).length > 0) {
         if (Object.keys(errosGeral).length) setEtapa(1);
@@ -805,7 +793,12 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
       }
     }
 
-    if (!evidencias.validar(enviar, true)) {
+    const observacoesValidas = !enviar || Boolean(observacoes.trim());
+    if (!observacoesValidas) {
+      setErros((atuais) => ({ ...atuais, observacoes: "Preencha Observações Finais (Caderno de Campo) antes de salvar o cadastro." }));
+    }
+    const fotosValidas = evidencias.validar(enviar, true, enviar);
+    if (!observacoesValidas || !fotosValidas) {
       setEtapa(3);
       return;
     }
@@ -825,7 +818,7 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
         conectorParticipanteId: participantes.forma === "dupla" ? participantes.participanteId : null,
         enviar,
         chaveCadastro: chaveCadastro.current,
-        nucleoId: abrangenciaGlobalTeste ? nucleoSelecionado : perfil.nucleoId,
+        nucleoId: abrangenciaGlobalTeste ? null : perfil.nucleoId,
       };
       const assinatura = JSON.stringify(dados);
       if (operacao.current?.assinatura !== assinatura) {
@@ -881,48 +874,9 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
   if (formAberto) {
     return (
       <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-              Reconhecer · Dados Secundários
-            </p>
-            <h2 className="mt-1 font-brand-condensed text-2xl font-semibold">
-              Mapeamento de ambientes
-            </h2>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              setFormAberto(false);
-              setAviso(null);
-            }}
-            disabled={ocupado}
-          >
-            <ArrowLeft className="mr-2 h-4 w-4" /> Meus envios
-          </Button>
-        </div>
+        <QuestionarioFluxo titulo="Mapeamento de Ambientes" descricao="Identifique ambientes de inovação, suas características e evidências no território." instrucoes={<ul className="list-disc space-y-1 pl-5">{instrucoesPreenchimento.map((instrucao) => <li key={instrucao}>{instrucao}</li>)}</ul>} etapas={etapas.map(({ nome }) => nome)} etapa={etapa - 1} iniciado={questionarioIniciado} aoIniciar={() => setQuestionarioIniciado(true)} aoSelecionarEtapa={(id) => setEtapa((id + 1) as Etapa)} aoAvancar={avancar} desabilitadaEtapa={(id) => id === 1 && !tipo} aoVoltar={() => { setFormAberto(false); setAviso(null); }} acaoRascunho={<Button type="button" variant="outline" disabled={ocupado} onClick={() => void salvar(false)}>Salvar rascunho</Button>} acaoFinal={<Button type="button" onClick={() => void salvar(true)} disabled={ocupado}>Enviar para aprovação</Button>} textoFinalizar="Enviar para aprovação" ocupado={ocupado}>
 
-        <section className="rounded-lg border border-primary/20 bg-primary/5 p-4">
-          <h3 className="text-sm font-semibold">Instruções de preenchimento</h3>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-muted-foreground">
-            {instrucoesPreenchimento.map((instrucao) => (
-              <li key={instrucao}>{instrucao}</li>
-            ))}
-          </ul>
-        </section>
-
-        {abrangenciaGlobalTeste ? (
-          <div className="space-y-1.5">
-            <label htmlFor="nucleo-mapeamento" className={classesRotulo}>Núcleo Territorial do cadastro</label>
-            <select id="nucleo-mapeamento" className={classesCampo} value={nucleoSelecionado} onChange={(event) => setNucleoSelecionado(event.target.value)} required>
-              <option value="">Selecione o Núcleo</option>
-              {nucleosDisponiveis.map((nucleo) => <option key={nucleo.id} value={nucleo.id}>{nucleo.nome}</option>)}
-            </select>
-          </div>
-        ) : null}
-
-        {revisao ? (
+        {questionarioIniciado && revisao ? (
           <p
             role="status"
             className="rounded-md border border-amber-400/40 bg-amber-50 p-3 text-sm text-amber-900"
@@ -930,33 +884,11 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
             Ajustes solicitados: {revisao}
           </p>
         ) : null}
-        {aviso ? (
+        {questionarioIniciado && aviso ? (
           <p role="status" className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">
             {aviso}
           </p>
         ) : null}
-
-        <nav aria-label="Etapas do formulário" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          {etapas.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setEtapa(item.id)}
-              disabled={item.id === 2 && !tipo}
-              aria-current={etapa === item.id ? "step" : undefined}
-              className={`flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-left text-sm ${
-                etapa === item.id
-                  ? "border-primary bg-primary/10 font-semibold text-foreground"
-                  : "border-border/70 bg-surface/50 text-muted-foreground"
-              }`}
-            >
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-current text-xs">
-                {item.id}
-              </span>
-              {item.nome}
-            </button>
-          ))}
-        </nav>
 
         <section className="panel min-w-0 space-y-5 rounded-lg p-4 sm:p-6">
           {etapa === 1 ? (
@@ -1180,7 +1112,7 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
 
           {etapa === 3 ? (
             <div className="space-y-2">
-              <h3 className="font-semibold">Observações Finais (Caderno de Campo)</h3>
+              <h3 className="font-semibold">Observações Finais (Caderno de Campo) (obrigatório)</h3>
               <label
                 htmlFor="observacoes-ambiente"
                 className="block text-sm leading-relaxed text-muted-foreground"
@@ -1191,8 +1123,9 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
                 id="observacoes-ambiente"
                 className={`${classesCampo} min-h-40 resize-y`}
                 value={observacoes}
-                onChange={(event) => setObservacoes(event.target.value)}
+                onChange={(event) => { setObservacoes(event.target.value); setErros((atuais) => ({ ...atuais, observacoes: "" })); }}
                 aria-invalid={Boolean(erros["observacoes"])}
+                required
               />
               {erros["observacoes"] ? (
                 <p role="alert" className="text-sm text-destructive">
@@ -1203,44 +1136,6 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
             </div>
           ) : null}
 
-          <div className="flex flex-col-reverse gap-2 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void salvar(false)}
-              disabled={ocupado}
-              className="min-h-11"
-            >
-              <Save className="mr-2 h-4 w-4" /> Salvar rascunho
-            </Button>
-            <div className="flex gap-2">
-              {etapa > 1 ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setEtapa((atual) => (atual - 1) as Etapa)}
-                  disabled={ocupado}
-                  className="min-h-11"
-                >
-                  <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
-                </Button>
-              ) : null}
-              {etapa < 3 ? (
-                <Button type="button" onClick={avancar} className="min-h-11">
-                  Continuar <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  onClick={() => void salvar(true)}
-                  disabled={ocupado}
-                  className="min-h-11"
-                >
-                  <Check className="mr-2 h-4 w-4" /> Enviar para aprovação
-                </Button>
-              )}
-            </div>
-          </div>
         </section>
         <AlertDialog open={tipoPendente !== null} onOpenChange={(aberto) => {
           if (!aberto) setTipoPendente(null);
@@ -1258,6 +1153,7 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
             </div>
           </AlertDialogContent>
         </AlertDialog>
+        </QuestionarioFluxo>
       </div>
     );
   }
@@ -1315,19 +1211,25 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
               ) : null}
             </div>
             {item.proprio && item.conector_id === perfil.userId && (item.status === "rascunho" || item.status === "ajustes_solicitados") ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void editarMapeamento(item)}
-                disabled={ocupado}
-                className="min-h-11 shrink-0"
-              >
-                {item.status === "rascunho" ? "Continuar rascunho" : "Revisar ajustes"}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void editarMapeamento(item)}
+                  disabled={ocupado}
+                  className="min-h-11 shrink-0"
+                >
+                  {item.status === "rascunho" ? "Continuar rascunho" : "Revisar ajustes"}
+                </Button>
+                {item.status === "rascunho" ? <CancelarRascunho tipo="ambiente" registroId={item.id} disabled={ocupado} aoConcluir={(limpezaCompleta) => {
+                  setMapeamentos((atuais) => atuais.filter((registro) => registro.id !== item.id));
+                  setAviso(limpezaCompleta ? "Rascunho cancelado." : "Rascunho cancelado; a remoção das fotos associadas será tentada novamente.");
+                }} /> : null}
+              </div>
             ) : item.globalProjection && !item.proprio ? null : item.conector_id !== perfil.userId ? (
               <span className="shrink-0 text-sm text-muted-foreground">Atividade compartilhada</span>
             ) : item.status === "aprovado" ? (
-              <span className="shrink-0 text-sm font-semibold text-emerald-700">Aprovado · +50 XP</span>
+              <span className="shrink-0 text-sm font-semibold text-emerald-700">{abrangenciaGlobalTeste ? "Aprovado · teste sem XP oficial" : "Aprovado · +50 XP"}</span>
             ) : (
               <span className="shrink-0 text-sm text-muted-foreground">Aguardando Coordenação</span>
             )}

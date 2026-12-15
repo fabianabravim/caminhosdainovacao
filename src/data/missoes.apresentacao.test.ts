@@ -7,8 +7,8 @@ const bloco = apresentacaoMissoes.reconhecer;
 if (!bloco) throw new Error("Bloco de apresentação de Reconhecer ausente");
 
 describe("Apresentação de Reconhecer — Dados Secundários", () => {
-  it("exibe o subtítulo oficial", () => {
-    expect(bloco.subtitulo).toBe("Dados Secundários");
+  it("mantém os cards do movimento sem subtítulo não definido", () => {
+    expect(bloco.subtitulo).toBeUndefined();
   });
 
   it("são exatamente dois cartões, na ordem aprovada", () => {
@@ -107,18 +107,11 @@ describe("Apresentação de Reconhecer — Dados Secundários", () => {
   it("monta os cinco cards ARTICULAR a partir das missões ativas e mantém suas regras de recompensa", () => {
     const missoesArticulacao = missoesDoMovimento(missoesTerritorio, "articular") as unknown as Parameters<typeof apresentacaoDoMovimento>[1];
     const resultado = apresentacaoDoMovimento("articular", missoesArticulacao);
-    expect(resultado.bloco?.cartoes.map((cartao) => cartao.missaoId)).toEqual([
-      "con-articulacao",
-      "tra-articulacoes-realizadas",
-      "con-conexao-atores",
-      "con-outro-nucleo",
-      "tra-mobilizar",
-    ]);
+    expect(resultado.bloco?.cartoes.map((cartao) => cartao.missaoId)).toEqual(["tra-articulacoes-realizadas"]);
     expect(resultado.missoes).toEqual([]);
     const articulacoes = resultado.bloco!.cartoes;
-    expect(articulacoes.map((cartao) => cartao.pontuacaoPorRegistro)).toEqual([false, true, false, false, false]);
-    expect(textosPontuacaoCartao(articulacoes[0]!)).toMatchObject({ destaque: "+200 pts ao concluir", auxiliar: "" });
-    expect(textosPontuacaoCartao(articulacoes[1]!)).toMatchObject({ destaque: "+50 XP" });
+    expect(articulacoes.map((cartao) => cartao.pontuacaoPorRegistro)).toEqual([true]);
+    expect(textosPontuacaoCartao(articulacoes[0]!)).toMatchObject({ destaque: "+50 XP" });
   });
 
   it("inclui suporte às missões centrais de Reconhecer no banco de regras", () => {
