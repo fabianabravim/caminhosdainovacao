@@ -1,8 +1,6 @@
-import { createFileRoute, useLocation } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
 import { MapeamentoSuporte } from "@/components/jornada/MapeamentoSuporte";
-import { cadastroIniciadoPorMissao } from "@/components/jornada/registroAtividadeBase";
-import { missaoSuporteId } from "@/data/mapeamentoSuporte";
 import { MeuNucleoProvider } from "@/context/MeuNucleoContext";
 
 export const Route = createFileRoute("/_authenticated/mapeamento-suporte")({
@@ -14,10 +12,9 @@ export const Route = createFileRoute("/_authenticated/mapeamento-suporte")({
 
 function MapeamentoSuportePage() {
   const { cadastro } = Route.useSearch();
-  const location = useLocation();
-  const iniciarCadastro = cadastro === "novo" && cadastroIniciadoPorMissao(location.state, missaoSuporteId);
+  const iniciarCadastro = cadastro === "novo";
   return <MeuNucleoProvider>
-    <AppShell titulo="Mapeamento de suporte" subtitulo="Reconhecer · Dados Secundários" mostrarPontos={false} ampla jornadaResponsiva>
+    <AppShell titulo="Mapeamento de suporte" subtitulo="Reconhecer" mostrarPontos={false} ampla jornadaResponsiva>
       <MapeamentoSuporte key={iniciarCadastro ? "missao" : "lista"} iniciarCadastro={iniciarCadastro} />
     </AppShell>
   </MeuNucleoProvider>;

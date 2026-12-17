@@ -6,12 +6,13 @@ import { criarEnvioUnico, errosFormulario, formularioAlterado, vinculoRegistro, 
 import { ArrowLeft, Building2, Check, FileText, Handshake, Link as LinkIcon, Plus, X, type LucideIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { missoesComTipoAtividadeInterno, tipoAtividadeMap, tiposAtividadeParaPerfil, tipoAtividadePorFonte, tiposAtividade } from "@/data/atividades.config";
+import { missoesComTipoAtividadeInterno, tipoAtividadeMap, tiposAtividadeParaPerfil, tipoAtividadePorFonte } from "@/data/atividades.config";
 import { AjudaInovacao } from "@/components/jornada/AjudaInovacao";
 import { useMeuNucleo, type ResultadoRegistro } from "@/context/meuNucleoBase";
 import { missaoTerritorialMap } from "@/data/missoes.config";
 import { apresentacaoDoMovimento } from "@/data/missoes.apresentacao";
 import { missaoSuporteId } from "@/data/mapeamentoSuporte";
+import { missaoMapeamentoOportunidadesId } from "@/data/mapeamentoOportunidadesLacunas";
 import { movimentosApresentacao } from "@/data/movimentos.apresentacao";
 import type { MovimentoId } from "@/data/movimentos";
 import { ConsultarEvidenciasFotograficas, EvidenciasFotograficas } from "./EvidenciasFotograficas";
@@ -87,6 +88,11 @@ export function RegistroAtividadeProvider({ children }: { children: ReactNode })
     if (missaoId === missaoSuporteId) {
       setSelecao(null);
       void navigate({ to: "/mapeamento-suporte", search: { cadastro: "novo" }, state: { origemRegistroMissao: missaoId } });
+      return;
+    }
+    if (missaoId === missaoMapeamentoOportunidadesId) {
+      setSelecao(null);
+      void navigate({ to: "/mapeamento-oportunidades", state: { origemRegistroMissao: missaoId } });
       return;
     }
     const missao = missaoId ? missaoTerritorialMap[missaoId] : undefined;
@@ -291,6 +297,9 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
   const missaoOrigem = missaoId ? missaoTerritorialMap[missaoId] : undefined;
   const tipoAtividadeDerivadoDaMissao = Boolean(missaoId && missoesComTipoAtividadeInterno.has(missaoId));
   const tipoIdDerivado = missaoOrigem ? tipoAtividadePorFonte(missaoOrigem.fonteProgresso)?.id : undefined;
+  const tiposDisponiveis = tiposAtividadeParaPerfil(perfil.perfil, rascunho?.tipoId);
+  const tipoPadrao = tiposDisponiveis[0]?.id ?? "";
+  const tipoPresetNovo = preset.tipoId && !tipoAtividadeMap[preset.tipoId]?.legado ? preset.tipoId : undefined;
   const novoRelatorio = (rascunho?.tipoId ?? preset.tipoId) === "relatorio";
   const [resultado, setResultado] = useState<ResultadoRegistro | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -298,8 +307,8 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
 
   const [inicial] = useState<FormularioAtividade>(() => ({
     tipoId: tipoAtividadeDerivadoDaMissao
-      ? tipoIdDerivado ?? rascunho?.tipoId ?? preset.tipoId ?? ""
-      : rascunho?.tipoId ?? preset.tipoId ?? tiposAtividade[0]?.id ?? "",
+      ? tipoIdDerivado ?? rascunho?.tipoId ?? tipoPresetNovo ?? tipoPadrao
+      : rascunho?.tipoId ?? tipoPresetNovo ?? tipoPadrao,
     data: rascunho?.data ?? "",
     municipio: rascunho?.municipio ?? "",
     local: rascunho?.local ?? "",
@@ -427,12 +436,14 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
                 return;
               }
               const salvarRascunho = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === "rascunho";
-              const atuais = errosFormulario(form, { tipoIdDerivadoDaMissao: tipoAtividadeDerivadoDaMissao });
+              const atuais = salvarRascunho
+                ? {}
+                : errosFormulario(form, { tipoIdDerivadoDaMissao: tipoAtividadeDerivadoDaMissao });
               if (!tipoAtividadeDerivadoDaMissao && missaoOrigem && !tipoAtividadeMap[form.tipoId]?.fontes.includes(missaoOrigem.fonteProgresso)) {
                 atuais.tipoId = "Selecione um tipo compatível com esta missão.";
               }
               setErros(atuais);
-              const fotosValidas = evidencias.validar(!salvarRascunho, exigirFonte);
+              const fotosValidas = evidencias.validar(!salvarRascunho, exigirFonte, !salvarRascunho);
               const problemaParticipacao = erroParticipantes(participantes);
               setErroParticipacao(problemaParticipacao);
               if (Object.keys(atuais).length) {
@@ -480,9 +491,9 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
             {!tipoAtividadeDerivadoDaMissao ? <div>
               <label className={rotuloCls} htmlFor="atv-tipo">Tipo de atividade (obrigatório)</label>
               <select id="atv-tipo" className={campo} value={form.tipoId} onChange={set("tipoId")} {...atributos("tipoId")}>
-                {tiposAtividadeParaPerfil(perfil.perfil).map((t) => (
+                {tiposDisponiveis.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.icone} {t.rotulo}
+                    {t.icone} {t.rotulo}{t.legado ? " · Legado" : ""}
                   </option>
                 ))}
               </select>{erroCampo("tipoId")}
@@ -501,7 +512,7 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
               <textarea id="atv-descricao" className={campo} rows={3} maxLength={10000} value={form.descricao} onChange={set("descricao")} {...atributos("descricao")} required />{erroCampo("descricao")}
             </div>
             <details open={opcionaisAbertos} onToggle={(e) => setOpcionaisAbertos(e.currentTarget.open)} className="border-y border-border py-3">
-              <summary className="cursor-pointer py-2 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-ring">Informações adicionais (opcionais)</summary>
+              <summary className="cursor-pointer py-2 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-ring">Informações adicionais</summary>
               <div className="mt-3 space-y-3.5">
               <div>
                 <label className={rotuloCls} htmlFor="atv-municipio">Município (opcional)</label>
@@ -543,8 +554,8 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
               </div>
             </div>
             <div>
-              <label className={rotuloCls} htmlFor="atv-observacoes">Observações (opcional)</label>
-              <textarea id="atv-observacoes" className={campo} rows={2} maxLength={10000} value={form.observacoes} onChange={set("observacoes")} {...atributos("observacoes")} />{erroCampo("observacoes")}
+                <label className={rotuloCls} htmlFor="atv-observacoes">Observações Finais (Caderno de Campo) (obrigatório)</label>
+                <textarea id="atv-observacoes" className={campo} rows={2} maxLength={10000} value={form.observacoes} onChange={set("observacoes")} {...atributos("observacoes")} required />{erroCampo("observacoes")}
             </div>
               </div>
             </details>

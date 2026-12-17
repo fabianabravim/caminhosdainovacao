@@ -14,16 +14,17 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as ConquistasRouteImport } from './routes/conquistas'
 import { Route as DescobertasRouteImport } from './routes/descobertas'
 import { Route as EntrarRouteImport } from './routes/entrar'
-import { Route as InteligenciaRouteImport } from './routes/inteligencia'
 import { Route as RankingRouteImport } from './routes/ranking'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RotaDaInovacaoRouteImport } from './routes/rota-da-inovacao'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAdminMapeamentosRouteImport } from './routes/_authenticated/admin-mapeamentos'
 import { Route as AuthenticatedCoordenacaoRouteImport } from './routes/_authenticated/coordenacao'
+import { Route as AuthenticatedIndicadoresNucleosRouteImport } from './routes/_authenticated/indicadores-nucleos'
 import { Route as AuthenticatedJornadaRouteImport } from './routes/_authenticated/jornada'
 import { Route as AuthenticatedMapaRouteImport } from './routes/_authenticated/mapa'
 import { Route as AuthenticatedMapeamentoAmbienteRouteImport } from './routes/_authenticated/mapeamento-ambiente'
+import { Route as AuthenticatedMapeamentoOportunidadesRouteImport } from './routes/_authenticated/mapeamento-oportunidades'
 import { Route as AuthenticatedMapeamentoSuporteRouteImport } from './routes/_authenticated/mapeamento-suporte'
 import { Route as AuthenticatedMissoesRouteImport } from './routes/_authenticated/missoes'
 import { Route as AuthenticatedOuvirRouteImport } from './routes/_authenticated/ouvir'
@@ -31,7 +32,10 @@ import { Route as AuthenticatedOuvirValidacaoRouteImport } from './routes/_authe
 import { Route as AuthenticatedPerfilRouteImport } from './routes/_authenticated/perfil'
 import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
 import { Route as ApiEvidenciasFotograficasRouteImport } from './routes/api/evidencias-fotograficas'
+import { Route as AuthenticatedCoordenacaoRankingRouteImport } from './routes/_authenticated/coordenacao.ranking'
 import { Route as AuthenticatedTerritorioNucleoIdRouteImport } from './routes/_authenticated/territorio.$nucleoId'
+import { Route as AuthenticatedCoordenacaoConectorConectorIdRouteImport } from './routes/_authenticated/coordenacao.conector.$conectorId'
+import { Route as AuthenticatedCoordenacaoNucleoNucleoIdRouteImport } from './routes/_authenticated/coordenacao.nucleo.$nucleoId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -55,11 +59,6 @@ const DescobertasRoute = DescobertasRouteImport.update({
 const EntrarRoute = EntrarRouteImport.update({
   id: '/entrar',
   path: '/entrar',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InteligenciaRoute = InteligenciaRouteImport.update({
-  id: '/inteligencia',
-  path: '/inteligencia',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RankingRoute = RankingRouteImport.update({
@@ -94,6 +93,12 @@ const AuthenticatedCoordenacaoRoute =
     path: '/coordenacao',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedIndicadoresNucleosRoute =
+  AuthenticatedIndicadoresNucleosRouteImport.update({
+    id: '/indicadores-nucleos',
+    path: '/indicadores-nucleos',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedJornadaRoute = AuthenticatedJornadaRouteImport.update({
   id: '/jornada',
   path: '/jornada',
@@ -108,6 +113,12 @@ const AuthenticatedMapeamentoAmbienteRoute =
   AuthenticatedMapeamentoAmbienteRouteImport.update({
     id: '/mapeamento-ambiente',
     path: '/mapeamento-ambiente',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMapeamentoOportunidadesRoute =
+  AuthenticatedMapeamentoOportunidadesRouteImport.update({
+    id: '/mapeamento-oportunidades',
+    path: '/mapeamento-oportunidades',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedMapeamentoSuporteRoute =
@@ -148,11 +159,29 @@ const ApiEvidenciasFotograficasRoute =
     path: '/api/evidencias-fotograficas',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AuthenticatedCoordenacaoRankingRoute =
+  AuthenticatedCoordenacaoRankingRouteImport.update({
+    id: '/ranking',
+    path: '/ranking',
+    getParentRoute: () => AuthenticatedCoordenacaoRoute,
+  } as any)
 const AuthenticatedTerritorioNucleoIdRoute =
   AuthenticatedTerritorioNucleoIdRouteImport.update({
     id: '/territorio/$nucleoId',
     path: '/territorio/$nucleoId',
     getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCoordenacaoConectorConectorIdRoute =
+  AuthenticatedCoordenacaoConectorConectorIdRouteImport.update({
+    id: '/conector/$conectorId',
+    path: '/conector/$conectorId',
+    getParentRoute: () => AuthenticatedCoordenacaoRoute,
+  } as any)
+const AuthenticatedCoordenacaoNucleoNucleoIdRoute =
+  AuthenticatedCoordenacaoNucleoNucleoIdRouteImport.update({
+    id: '/nucleo/$nucleoId',
+    path: '/nucleo/$nucleoId',
+    getParentRoute: () => AuthenticatedCoordenacaoRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -160,16 +189,17 @@ export interface FileRoutesByFullPath {
   '/conquistas': typeof ConquistasRoute
   '/descobertas': typeof DescobertasRoute
   '/entrar': typeof EntrarRoute
-  '/inteligencia': typeof InteligenciaRoute
   '/ranking': typeof RankingRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rota-da-inovacao': typeof RotaDaInovacaoRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/admin-mapeamentos': typeof AuthenticatedAdminMapeamentosRoute
-  '/coordenacao': typeof AuthenticatedCoordenacaoRoute
+  '/coordenacao': typeof AuthenticatedCoordenacaoRouteWithChildren
+  '/indicadores-nucleos': typeof AuthenticatedIndicadoresNucleosRoute
   '/jornada': typeof AuthenticatedJornadaRoute
   '/mapa': typeof AuthenticatedMapaRoute
   '/mapeamento-ambiente': typeof AuthenticatedMapeamentoAmbienteRoute
+  '/mapeamento-oportunidades': typeof AuthenticatedMapeamentoOportunidadesRoute
   '/mapeamento-suporte': typeof AuthenticatedMapeamentoSuporteRoute
   '/missoes': typeof AuthenticatedMissoesRoute
   '/ouvir': typeof AuthenticatedOuvirRoute
@@ -177,23 +207,27 @@ export interface FileRoutesByFullPath {
   '/perfil': typeof AuthenticatedPerfilRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/api/evidencias-fotograficas': typeof ApiEvidenciasFotograficasRoute
+  '/coordenacao/ranking': typeof AuthenticatedCoordenacaoRankingRoute
   '/territorio/$nucleoId': typeof AuthenticatedTerritorioNucleoIdRoute
+  '/coordenacao/conector/$conectorId': typeof AuthenticatedCoordenacaoConectorConectorIdRoute
+  '/coordenacao/nucleo/$nucleoId': typeof AuthenticatedCoordenacaoNucleoNucleoIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/conquistas': typeof ConquistasRoute
   '/descobertas': typeof DescobertasRoute
   '/entrar': typeof EntrarRoute
-  '/inteligencia': typeof InteligenciaRoute
   '/ranking': typeof RankingRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rota-da-inovacao': typeof RotaDaInovacaoRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/admin-mapeamentos': typeof AuthenticatedAdminMapeamentosRoute
-  '/coordenacao': typeof AuthenticatedCoordenacaoRoute
+  '/coordenacao': typeof AuthenticatedCoordenacaoRouteWithChildren
+  '/indicadores-nucleos': typeof AuthenticatedIndicadoresNucleosRoute
   '/jornada': typeof AuthenticatedJornadaRoute
   '/mapa': typeof AuthenticatedMapaRoute
   '/mapeamento-ambiente': typeof AuthenticatedMapeamentoAmbienteRoute
+  '/mapeamento-oportunidades': typeof AuthenticatedMapeamentoOportunidadesRoute
   '/mapeamento-suporte': typeof AuthenticatedMapeamentoSuporteRoute
   '/missoes': typeof AuthenticatedMissoesRoute
   '/ouvir': typeof AuthenticatedOuvirRoute
@@ -201,7 +235,10 @@ export interface FileRoutesByTo {
   '/perfil': typeof AuthenticatedPerfilRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/api/evidencias-fotograficas': typeof ApiEvidenciasFotograficasRoute
+  '/coordenacao/ranking': typeof AuthenticatedCoordenacaoRankingRoute
   '/territorio/$nucleoId': typeof AuthenticatedTerritorioNucleoIdRoute
+  '/coordenacao/conector/$conectorId': typeof AuthenticatedCoordenacaoConectorConectorIdRoute
+  '/coordenacao/nucleo/$nucleoId': typeof AuthenticatedCoordenacaoNucleoNucleoIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -210,16 +247,17 @@ export interface FileRoutesById {
   '/conquistas': typeof ConquistasRoute
   '/descobertas': typeof DescobertasRoute
   '/entrar': typeof EntrarRoute
-  '/inteligencia': typeof InteligenciaRoute
   '/ranking': typeof RankingRoute
   '/reset-password': typeof ResetPasswordRoute
   '/rota-da-inovacao': typeof RotaDaInovacaoRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/admin-mapeamentos': typeof AuthenticatedAdminMapeamentosRoute
-  '/_authenticated/coordenacao': typeof AuthenticatedCoordenacaoRoute
+  '/_authenticated/coordenacao': typeof AuthenticatedCoordenacaoRouteWithChildren
+  '/_authenticated/indicadores-nucleos': typeof AuthenticatedIndicadoresNucleosRoute
   '/_authenticated/jornada': typeof AuthenticatedJornadaRoute
   '/_authenticated/mapa': typeof AuthenticatedMapaRoute
   '/_authenticated/mapeamento-ambiente': typeof AuthenticatedMapeamentoAmbienteRoute
+  '/_authenticated/mapeamento-oportunidades': typeof AuthenticatedMapeamentoOportunidadesRoute
   '/_authenticated/mapeamento-suporte': typeof AuthenticatedMapeamentoSuporteRoute
   '/_authenticated/missoes': typeof AuthenticatedMissoesRoute
   '/_authenticated/ouvir': typeof AuthenticatedOuvirRoute
@@ -227,7 +265,10 @@ export interface FileRoutesById {
   '/_authenticated/perfil': typeof AuthenticatedPerfilRoute
   '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
   '/api/evidencias-fotograficas': typeof ApiEvidenciasFotograficasRoute
+  '/_authenticated/coordenacao/ranking': typeof AuthenticatedCoordenacaoRankingRoute
   '/_authenticated/territorio/$nucleoId': typeof AuthenticatedTerritorioNucleoIdRoute
+  '/_authenticated/coordenacao/conector/$conectorId': typeof AuthenticatedCoordenacaoConectorConectorIdRoute
+  '/_authenticated/coordenacao/nucleo/$nucleoId': typeof AuthenticatedCoordenacaoNucleoNucleoIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -236,16 +277,17 @@ export interface FileRouteTypes {
     | '/conquistas'
     | '/descobertas'
     | '/entrar'
-    | '/inteligencia'
     | '/ranking'
     | '/reset-password'
     | '/rota-da-inovacao'
     | '/admin'
     | '/admin-mapeamentos'
     | '/coordenacao'
+    | '/indicadores-nucleos'
     | '/jornada'
     | '/mapa'
     | '/mapeamento-ambiente'
+    | '/mapeamento-oportunidades'
     | '/mapeamento-suporte'
     | '/missoes'
     | '/ouvir'
@@ -253,23 +295,27 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/relatorios'
     | '/api/evidencias-fotograficas'
+    | '/coordenacao/ranking'
     | '/territorio/$nucleoId'
+    | '/coordenacao/conector/$conectorId'
+    | '/coordenacao/nucleo/$nucleoId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/conquistas'
     | '/descobertas'
     | '/entrar'
-    | '/inteligencia'
     | '/ranking'
     | '/reset-password'
     | '/rota-da-inovacao'
     | '/admin'
     | '/admin-mapeamentos'
     | '/coordenacao'
+    | '/indicadores-nucleos'
     | '/jornada'
     | '/mapa'
     | '/mapeamento-ambiente'
+    | '/mapeamento-oportunidades'
     | '/mapeamento-suporte'
     | '/missoes'
     | '/ouvir'
@@ -277,7 +323,10 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/relatorios'
     | '/api/evidencias-fotograficas'
+    | '/coordenacao/ranking'
     | '/territorio/$nucleoId'
+    | '/coordenacao/conector/$conectorId'
+    | '/coordenacao/nucleo/$nucleoId'
   id:
     | '__root__'
     | '/'
@@ -285,16 +334,17 @@ export interface FileRouteTypes {
     | '/conquistas'
     | '/descobertas'
     | '/entrar'
-    | '/inteligencia'
     | '/ranking'
     | '/reset-password'
     | '/rota-da-inovacao'
     | '/_authenticated/admin'
     | '/_authenticated/admin-mapeamentos'
     | '/_authenticated/coordenacao'
+    | '/_authenticated/indicadores-nucleos'
     | '/_authenticated/jornada'
     | '/_authenticated/mapa'
     | '/_authenticated/mapeamento-ambiente'
+    | '/_authenticated/mapeamento-oportunidades'
     | '/_authenticated/mapeamento-suporte'
     | '/_authenticated/missoes'
     | '/_authenticated/ouvir'
@@ -302,7 +352,10 @@ export interface FileRouteTypes {
     | '/_authenticated/perfil'
     | '/_authenticated/relatorios'
     | '/api/evidencias-fotograficas'
+    | '/_authenticated/coordenacao/ranking'
     | '/_authenticated/territorio/$nucleoId'
+    | '/_authenticated/coordenacao/conector/$conectorId'
+    | '/_authenticated/coordenacao/nucleo/$nucleoId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -311,7 +364,6 @@ export interface RootRouteChildren {
   ConquistasRoute: typeof ConquistasRoute
   DescobertasRoute: typeof DescobertasRoute
   EntrarRoute: typeof EntrarRoute
-  InteligenciaRoute: typeof InteligenciaRoute
   RankingRoute: typeof RankingRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   RotaDaInovacaoRoute: typeof RotaDaInovacaoRoute
@@ -353,13 +405,6 @@ declare module '@tanstack/react-router' {
       path: '/entrar'
       fullPath: '/entrar'
       preLoaderRoute: typeof EntrarRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/inteligencia': {
-      id: '/inteligencia'
-      path: '/inteligencia'
-      fullPath: '/inteligencia'
-      preLoaderRoute: typeof InteligenciaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ranking': {
@@ -404,6 +449,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCoordenacaoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/indicadores-nucleos': {
+      id: '/_authenticated/indicadores-nucleos'
+      path: '/indicadores-nucleos'
+      fullPath: '/indicadores-nucleos'
+      preLoaderRoute: typeof AuthenticatedIndicadoresNucleosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/jornada': {
       id: '/_authenticated/jornada'
       path: '/jornada'
@@ -423,6 +475,13 @@ declare module '@tanstack/react-router' {
       path: '/mapeamento-ambiente'
       fullPath: '/mapeamento-ambiente'
       preLoaderRoute: typeof AuthenticatedMapeamentoAmbienteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/mapeamento-oportunidades': {
+      id: '/_authenticated/mapeamento-oportunidades'
+      path: '/mapeamento-oportunidades'
+      fullPath: '/mapeamento-oportunidades'
+      preLoaderRoute: typeof AuthenticatedMapeamentoOportunidadesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/mapeamento-suporte': {
@@ -474,6 +533,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiEvidenciasFotograficasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/coordenacao/ranking': {
+      id: '/_authenticated/coordenacao/ranking'
+      path: '/ranking'
+      fullPath: '/coordenacao/ranking'
+      preLoaderRoute: typeof AuthenticatedCoordenacaoRankingRouteImport
+      parentRoute: typeof AuthenticatedCoordenacaoRoute
+    }
     '/_authenticated/territorio/$nucleoId': {
       id: '/_authenticated/territorio/$nucleoId'
       path: '/territorio/$nucleoId'
@@ -481,16 +547,52 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTerritorioNucleoIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/coordenacao/conector/$conectorId': {
+      id: '/_authenticated/coordenacao/conector/$conectorId'
+      path: '/conector/$conectorId'
+      fullPath: '/coordenacao/conector/$conectorId'
+      preLoaderRoute: typeof AuthenticatedCoordenacaoConectorConectorIdRouteImport
+      parentRoute: typeof AuthenticatedCoordenacaoRoute
+    }
+    '/_authenticated/coordenacao/nucleo/$nucleoId': {
+      id: '/_authenticated/coordenacao/nucleo/$nucleoId'
+      path: '/nucleo/$nucleoId'
+      fullPath: '/coordenacao/nucleo/$nucleoId'
+      preLoaderRoute: typeof AuthenticatedCoordenacaoNucleoNucleoIdRouteImport
+      parentRoute: typeof AuthenticatedCoordenacaoRoute
+    }
   }
 }
+
+interface AuthenticatedCoordenacaoRouteChildren {
+  AuthenticatedCoordenacaoRankingRoute: typeof AuthenticatedCoordenacaoRankingRoute
+  AuthenticatedCoordenacaoConectorConectorIdRoute: typeof AuthenticatedCoordenacaoConectorConectorIdRoute
+  AuthenticatedCoordenacaoNucleoNucleoIdRoute: typeof AuthenticatedCoordenacaoNucleoNucleoIdRoute
+}
+
+const AuthenticatedCoordenacaoRouteChildren: AuthenticatedCoordenacaoRouteChildren =
+  {
+    AuthenticatedCoordenacaoRankingRoute: AuthenticatedCoordenacaoRankingRoute,
+    AuthenticatedCoordenacaoConectorConectorIdRoute:
+      AuthenticatedCoordenacaoConectorConectorIdRoute,
+    AuthenticatedCoordenacaoNucleoNucleoIdRoute:
+      AuthenticatedCoordenacaoNucleoNucleoIdRoute,
+  }
+
+const AuthenticatedCoordenacaoRouteWithChildren =
+  AuthenticatedCoordenacaoRoute._addFileChildren(
+    AuthenticatedCoordenacaoRouteChildren,
+  )
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAdminMapeamentosRoute: typeof AuthenticatedAdminMapeamentosRoute
-  AuthenticatedCoordenacaoRoute: typeof AuthenticatedCoordenacaoRoute
+  AuthenticatedCoordenacaoRoute: typeof AuthenticatedCoordenacaoRouteWithChildren
+  AuthenticatedIndicadoresNucleosRoute: typeof AuthenticatedIndicadoresNucleosRoute
   AuthenticatedJornadaRoute: typeof AuthenticatedJornadaRoute
   AuthenticatedMapaRoute: typeof AuthenticatedMapaRoute
   AuthenticatedMapeamentoAmbienteRoute: typeof AuthenticatedMapeamentoAmbienteRoute
+  AuthenticatedMapeamentoOportunidadesRoute: typeof AuthenticatedMapeamentoOportunidadesRoute
   AuthenticatedMapeamentoSuporteRoute: typeof AuthenticatedMapeamentoSuporteRoute
   AuthenticatedMissoesRoute: typeof AuthenticatedMissoesRoute
   AuthenticatedOuvirRoute: typeof AuthenticatedOuvirRoute
@@ -503,10 +605,13 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAdminMapeamentosRoute: AuthenticatedAdminMapeamentosRoute,
-  AuthenticatedCoordenacaoRoute: AuthenticatedCoordenacaoRoute,
+  AuthenticatedCoordenacaoRoute: AuthenticatedCoordenacaoRouteWithChildren,
+  AuthenticatedIndicadoresNucleosRoute: AuthenticatedIndicadoresNucleosRoute,
   AuthenticatedJornadaRoute: AuthenticatedJornadaRoute,
   AuthenticatedMapaRoute: AuthenticatedMapaRoute,
   AuthenticatedMapeamentoAmbienteRoute: AuthenticatedMapeamentoAmbienteRoute,
+  AuthenticatedMapeamentoOportunidadesRoute:
+    AuthenticatedMapeamentoOportunidadesRoute,
   AuthenticatedMapeamentoSuporteRoute: AuthenticatedMapeamentoSuporteRoute,
   AuthenticatedMissoesRoute: AuthenticatedMissoesRoute,
   AuthenticatedOuvirRoute: AuthenticatedOuvirRoute,
@@ -525,7 +630,6 @@ const rootRouteChildren: RootRouteChildren = {
   ConquistasRoute: ConquistasRoute,
   DescobertasRoute: DescobertasRoute,
   EntrarRoute: EntrarRoute,
-  InteligenciaRoute: InteligenciaRoute,
   RankingRoute: RankingRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   RotaDaInovacaoRoute: RotaDaInovacaoRoute,

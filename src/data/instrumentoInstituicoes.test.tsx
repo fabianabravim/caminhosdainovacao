@@ -92,31 +92,35 @@ describe("Instrumento 3 – Instituições de Ensino ou Pesquisa", () => {
     expect(blocosInstituicoesPesquisa.at(-1)?.perguntas[0]?.apoio).toContain("nome, contato e o motivo da indicação");
   });
 
-  it("renderiza o formulário completo, município, indicações obrigatórias e Caderno de Campo sem GPS", () => {
-    const html = renderToStaticMarkup(createElement(FormularioInstituicoesPesquisa, {
+  it("inicia o formulário e apresenta municípios, indicações obrigatórias e Caderno de Campo sem GPS", () => {
+    render(createElement(FormularioInstituicoesPesquisa, {
       nucleoId: "serra", userId: "conector-1", entrevista: undefined,
       onCancel: () => undefined, onComplete: () => undefined,
     }));
-    expect(html).toContain("Instrumento 3");
-    expect(html).not.toContain("GPS");
-    expect(html).toContain("A instituição possui laboratórios, incubadora");
-    expect(html).toContain("Pode indicar pesquisadores, egressos, empresas juniores ou empreendedores");
-    expect(html).toContain("Caderno de Campo");
-    expect(html).toContain("Os dados, ao final, serão disponibilizados na página do Instituto Jones dos Santos Neves");
-    expect(html).toContain('id="ip-ip_q10_indicacoes"');
-    expect(html).toContain('required=""');
-    expect(html).toContain("Respostas complementadas depois?");
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar questionário" }));
+    expect(screen.getByText("Roteiro semiestruturado · Instrumento 3")).toBeTruthy();
+    expect(screen.queryByLabelText(/GPS/i)).toBeNull();
+    expect(screen.getByText("Respostas complementadas depois?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Bloco 2 – Estrutura de pesquisa/ }));
+    expect(screen.getByText(/A instituição possui laboratórios, incubadora/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Bloco 6 – Indicações/ }));
+    expect(document.getElementById("ip-ip_q10_indicacoes")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Caderno de Campo/ }));
+    expect(screen.getByLabelText("Caderno de Campo")).toBeTruthy();
   });
 
   it("recupera identificação, respostas e Caderno de Campo de rascunho", () => {
-    const html = renderToStaticMarkup(createElement(FormularioInstituicoesPesquisa, {
+    render(createElement(FormularioInstituicoesPesquisa, {
       nucleoId: "serra", userId: "conector-1", entrevista,
       onCancel: () => undefined, onComplete: () => undefined,
     }));
-    expect(html).toContain('value="Instituto de Pesquisa"');
-    expect(html).toContain("Resposta recuperada");
-    expect(html).toContain("Indicação recuperada");
-    expect(html).toContain("Nota recuperada do caderno");
+    expect((screen.getByLabelText(/Instituição \(nome\)/) as HTMLInputElement).value).toBe("Instituto de Pesquisa");
+    fireEvent.click(screen.getByRole("button", { name: /Bloco 1 – Percepção sobre inovação/ }));
+    expect((document.getElementById("ip-ip_q1_percepcao_inovacao") as HTMLTextAreaElement).value).toBe("Resposta recuperada");
+    fireEvent.click(screen.getByRole("button", { name: /Bloco 6 – Indicações/ }));
+    expect((document.getElementById("ip-ip_q10_indicacoes") as HTMLTextAreaElement).value).toBe("Indicação recuperada");
+    fireEvent.click(screen.getByRole("button", { name: /Caderno de Campo/ }));
+    expect((screen.getByLabelText("Caderno de Campo") as HTMLTextAreaElement).value).toBe("Nota recuperada do caderno");
   });
 
   it("lista todos os municípios da fonte estadual existente e mantém abrangência em campo separado", () => {
@@ -124,6 +128,7 @@ describe("Instrumento 3 – Instituições de Ensino ou Pesquisa", () => {
       nucleoId: "serra", userId: "conector-1", entrevista: undefined,
       onCancel: () => undefined, onComplete: () => undefined,
     }));
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar questionário" }));
     const municipio = screen.getByRole("combobox", { name: /Município/ }) as HTMLSelectElement;
     expect([...municipio.options].slice(1).map(({ value }) => value)).toEqual(municipiosES.map(({ nome }) => nome));
     expect([...municipio.options].some(({ value }) => value === "Vitória")).toBe(true);
@@ -136,8 +141,11 @@ describe("Instrumento 3 – Instituições de Ensino ou Pesquisa", () => {
       nucleoId: "serra", userId: "conector-1", entrevista: undefined,
       onCancel: () => undefined, onComplete: () => undefined,
     }));
+    fireEvent.click(screen.getByRole("button", { name: /Iniciar questionário/ }));
     fireEvent.change(screen.getByLabelText("Forma de realização"), { target: { value: "individual" } });
+    fireEvent.click(screen.getByRole("button", { name: /Bloco 1 – Percepção sobre inovação/ }));
     fireEvent.change(screen.getByLabelText(/Para o\(a\) senhor\(a\), o que é inovação/), { target: { value: "Inovação registrada" } });
+    fireEvent.click(screen.getByRole("button", { name: /Caderno de Campo/ }));
     fireEvent.change(screen.getByLabelText("Caderno de Campo"), { target: { value: "Anotação de teste" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar rascunho" }));
 

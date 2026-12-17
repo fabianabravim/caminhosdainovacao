@@ -21,7 +21,7 @@ const conectorResponsavelSchema = z.object({
 
 type Client = SupabaseClient;
 type EntrevistaRow = {
-  id: string; conector_id: string; nucleo_id: string; instrumento: string;
+  id: string; conector_id: string; nucleo_id: string | null; instrumento: string;
   status: "rascunho" | "pendente_validacao" | "ajustes_solicitados" | "aprovada";
   versao_atual: number; criado_em: string; atualizado_em: string;
 };
@@ -67,6 +67,9 @@ async function validarResponsaveisEntrevista(
   const erroForma = validarResponsaveisOuvir(identificacao);
   if (erroForma) throw new Error(erroForma);
   if (identificacao["forma_realizacao"] === "individual") return;
+  if (identificacao[responsaveisOuvirKeys[0].id] !== userId) {
+    throw new Error("O primeiro integrante deve ser o Conector autenticado.");
+  }
 
   const diretorio = await carregarDiretorioResponsaveis(client);
   const idsAtivos = new Set(diretorio.filter(({ tipo }) => tipo === "perfil").map(({ id }) => id));
@@ -138,7 +141,7 @@ export const salvarRascunhoOuvir = createServerFn({ method: "POST" })
   .validator((input) => z.object({
     entrevistaId: z.string().uuid().nullable(),
     instrumento: instrumentoSchema,
-    nucleoId: z.string().min(1).max(60),
+    nucleoId: z.string().max(60).nullable(),
     identificacao: identificacaoSchema,
     respostas: respostasSchema,
     cadernoCampo: cadernoSchema,
@@ -146,10 +149,13 @@ export const salvarRascunhoOuvir = createServerFn({ method: "POST" })
   }).parse(input))
   .handler(async ({ data, context }) => {
     if (!(["gestores_publicos", "setor_produtivo", "instituicoes_pesquisa_inovacao", "inovadores"] as string[]).includes(data.instrumento)) throw new Error("Este instrumento ainda não está disponível para preenchimento.");
+    if (!data.nucleoId && data.identificacao["forma_realizacao"] !== "individual") {
+      throw new Error("A conta de teste deve preencher entrevistas individualmente.");
+    }
     await validarResponsaveisEntrevista(context.supabase as Client, data.identificacao, data.entrevistaId, context.userId);
     const campoMunicipio = data.instrumento === "setor_produtivo" ? "municipio_sede" : "municipio";
     const municipio = data.identificacao[campoMunicipio]?.trim() ?? "";
-    const municipioValido = data.instrumento === "instituicoes_pesquisa_inovacao"
+    const municipioValido = !data.nucleoId || data.instrumento === "instituicoes_pesquisa_inovacao"
       ? municipiosES.some(({ nome }) => nome === municipio)
       : municipioPertenceAoNucleo(municipio, data.nucleoId);
     if (municipio && !municipioValido) {
@@ -171,6 +177,9 @@ export const salvarRascunhoOuvir = createServerFn({ method: "POST" })
         }
       }
       if (!municipioLegadoPreservado) throw new Error("O município selecionado não pertence ao Núcleo Territorial informado.");
+    }
+    if (!data.nucleoId) {
+      throw new Error("O salvamento de entrevistas OUVIR sem Núcleo ainda não está disponível neste ambiente. Nenhuma alteração foi enviada.");
     }
     const { data: resultado, error } = await context.supabase.rpc("salvar_rascunho_entrevista_ouvir" as never, {
       p_entrevista_id: data.entrevistaId,
@@ -211,7 +220,7 @@ export const enviarEntrevistaOuvir = createServerFn({ method: "POST" })
     await validarResponsaveisEntrevista(client, metadata, data.entrevistaId, context.userId);
     const campoMunicipio = instrumento === "setor_produtivo" ? "municipio_sede" : "municipio";
     const municipio = metadata[campoMunicipio] ?? "";
-    const municipioValido = instrumento === "instituicoes_pesquisa_inovacao"
+    const municipioValido = entrevista.data.nucleo_id === null || instrumento === "instituicoes_pesquisa_inovacao"
       ? municipiosES.some(({ nome }) => nome === municipio)
       : municipioPertenceAoNucleo(municipio, entrevista.data.nucleo_id);
     if (!municipioValido) {

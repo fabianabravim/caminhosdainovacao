@@ -39,12 +39,10 @@ describe("ResponsaveisOuvir", () => {
   it("exibe dois seletores dinâmicos e impede a mesma pessoa nas duas posições", () => {
     render(<ResponsaveisInterativos inicial={{ forma_realizacao: "individual" }} />);
     fireEvent.change(screen.getByLabelText(/Forma de realização/), { target: { value: "dupla" } });
-    expect(screen.getByLabelText(/Conector responsável 1/)).toBeTruthy();
-    expect(screen.getByLabelText(/Conector responsável 2/)).toBeTruthy();
+    expect(screen.getByText("Integrante 1 · Conector autenticado")).toBeTruthy();
+    expect(screen.getByLabelText(/Integrante 2 · outro Conector/)).toBeTruthy();
 
-    const primeiro = screen.getByLabelText(/Conector responsável 1/) as HTMLSelectElement;
-    const segundo = screen.getByLabelText(/Conector responsável 2/) as HTMLSelectElement;
-    fireEvent.change(primeiro, { target: { value: "conector-a" } });
+    const segundo = screen.getByLabelText(/Integrante 2 · outro Conector/) as HTMLSelectElement;
     expect(within(segundo).queryByRole("option", { name: "Maria Silva — Núcleo Serra" })).toBeNull();
     fireEvent.change(segundo, { target: { value: "conector-b" } });
     expect(segundo.value).toBe("conector-b");
@@ -61,8 +59,8 @@ describe("ResponsaveisOuvir", () => {
       responsavel_2_nome: "João Santos",
       responsavel_2_nucleo: "Vitória",
     });
-    expect((screen.getByLabelText(/Conector responsável 1/) as HTMLSelectElement).value).toBe("conector-a");
-    expect((screen.getByLabelText(/Conector responsável 2/) as HTMLSelectElement).value).toBe("conector-b");
+    expect(screen.getByText("Integrante 1 · Conector autenticado")).toBeTruthy();
+    expect((screen.getByLabelText(/Integrante 2 · outro Conector/) as HTMLSelectElement).value).toBe("conector-b");
   });
 });
 

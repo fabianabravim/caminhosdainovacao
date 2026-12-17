@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { QuestionarioFluxo } from "@/components/jornada/QuestionarioFluxo";
 import { MunicipioNucleoSelect } from "@/components/jornada/MunicipioNucleoSelect";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -56,7 +57,7 @@ export function FormularioSetorProdutivo({
   onCancel,
   onComplete,
 }: {
-  nucleoId: string;
+  nucleoId: string | null;
   userId: string;
   entrevista: EntrevistaOuvir | undefined;
   onCancel: () => void;
@@ -65,7 +66,7 @@ export function FormularioSetorProdutivo({
   const [identificacao, setIdentificacao] = useState<Record<string, string>>(() => ({
     ...vazios,
     ...entrevista?.resposta.identificacao,
-    nucleo_id: entrevista?.nucleo_id ?? nucleoId,
+    nucleo_id: entrevista?.nucleo_id ?? nucleoId ?? "",
   }));
   const [respostas, setRespostas] = useState<Record<string, string>>(
     () => entrevista?.resposta.respostas ?? {},
@@ -74,6 +75,8 @@ export function FormularioSetorProdutivo({
   const [termo, setTermo] = useState<File | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [etapa, setEtapa] = useState(entrevista ? 0 : -1);
+  const etapas = ["Identificação", "Orientações para aplicação", ...blocosSetorProdutivo.map(({ titulo }) => titulo), "Consentimento e termo", "Caderno de Campo"];
 
   function setMeta(campo: string, valor: string) {
     setIdentificacao((atual) => ({ ...atual, [campo]: valor }));
@@ -152,13 +155,15 @@ export function FormularioSetorProdutivo({
   }
 
   return (
-    <form
+    <form noValidate
       className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
         void salvar(true);
       }}
     >
+      <QuestionarioFluxo titulo="Entrevista com o setor produtivo" descricao="Roteiro semiestruturado de Ouvir para registrar a perspectiva de empresas e demais atores produtivos." instrucoes={<ul className="list-disc space-y-1 pl-5">{orientacoesGeraisInstrumentos.map((item) => <li key={item}>{item}</li>)}</ul>} etapas={etapas} etapa={Math.max(0, etapa)} iniciado={etapa >= 0} aoIniciar={() => setEtapa(0)} aoSelecionarEtapa={setEtapa} aoVoltar={onCancel} acaoRascunho={<Button type="button" variant="outline" disabled={ocupado} onClick={() => void salvar(false)}>{ocupado ? "Salvando…" : "Salvar rascunho"}</Button>} textoFinalizar={entrevista?.status === "ajustes_solicitados" ? "Reenviar para validação" : "Enviar para validação"} ocupado={ocupado}>
+      {etapa === 0 ? <>
       <section className="panel space-y-4 rounded-lg p-4 sm:p-5">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">
@@ -169,7 +174,7 @@ export function FormularioSetorProdutivo({
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm font-medium" htmlFor="sp-nucleo">
             Núcleo Territorial (vínculo do Conector)
-            <input id="sp-nucleo" className={`${inputClass} mt-1.5`} value={entrevista?.nucleo_id ?? nucleoId} readOnly />
+            <input id="sp-nucleo" className={`${inputClass} mt-1.5`} value={entrevista?.nucleo_id ?? nucleoId ?? "Sem vínculo · conta de teste"} readOnly />
           </label>
           {camposIdentificacaoSetorProdutivo.map(({ id, label, tipo }) => id === "municipio_sede" ? (
             <MunicipioNucleoSelect key={id} id="sp-municipio-sede" label={label} nucleoId={entrevista?.nucleo_id ?? nucleoId} value={identificacao[id] ?? ""} onChange={(valor) => setMeta(id, valor)} />
@@ -292,6 +297,9 @@ export function FormularioSetorProdutivo({
         <ResponsaveisOuvir identificacao={identificacao} aoAlterar={setMeta} userId={userId} ocupado={ocupado} />
       </section>
 
+      </> : null}
+
+      {etapa === 1 ? <>
       <details className="panel rounded-lg p-4 sm:p-5">
         <summary className="cursor-pointer font-semibold">
           Notas metodológica e teórica do instrumento
@@ -320,8 +328,9 @@ export function FormularioSetorProdutivo({
           Telefone do Instituto Jones dos Santos Neves: {telefoneIjsnInstrumentos}
         </p>
       </section>
+      </> : null}
 
-      {blocosSetorProdutivo.map((bloco) => (
+      {blocosSetorProdutivo.map((bloco, indice) => etapa === indice + 2 ? (
         <section key={bloco.titulo} className="panel space-y-4 rounded-lg p-4 sm:p-5">
           <h3 className="text-lg font-semibold">{bloco.titulo}</h3>
           {bloco.orientacao ? <p className="text-sm font-medium">{bloco.orientacao}</p> : null}
@@ -357,8 +366,9 @@ export function FormularioSetorProdutivo({
             </label>
           ))}
         </section>
-      ))}
+      ) : null)}
 
+      {etapa === etapas.length - 2 ? <>
       <p className="rounded-md bg-surface p-3 text-sm leading-relaxed text-muted-foreground">
         {fechamentoInstrumentoSetorProdutivo}
       </p>
@@ -392,6 +402,9 @@ export function FormularioSetorProdutivo({
           {termo?.name ?? identificacao["termo_consentimento_nome"] ?? "Nenhum termo anexado"}
         </p>
       </section>
+      </> : null}
+
+      {etapa === etapas.length - 1 ? <>
       <section className="panel space-y-2 rounded-lg border-2 border-primary/20 p-4 sm:p-5">
         <label className="block text-lg font-semibold" htmlFor="sp-caderno">
           Caderno de Campo
@@ -409,31 +422,13 @@ export function FormularioSetorProdutivo({
           onChange={(event) => setCaderno(event.target.value)}
         />
       </section>
+      </> : null}
       {aviso ? (
         <p role="status" className="rounded-md border border-border bg-surface p-3 text-sm">
           {aviso}
         </p>
       ) : null}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={ocupado}>
-          Cancelar
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => void salvar(false)}
-          disabled={ocupado}
-        >
-          {ocupado ? "Salvando…" : "Salvar rascunho"}
-        </Button>
-        <Button type="submit" disabled={ocupado}>
-          {ocupado
-            ? "Enviando…"
-            : entrevista?.status === "ajustes_solicitados"
-              ? "Reenviar para validação"
-              : "Enviar para validação"}
-        </Button>
-      </div>
+      </QuestionarioFluxo>
     </form>
   );
 }

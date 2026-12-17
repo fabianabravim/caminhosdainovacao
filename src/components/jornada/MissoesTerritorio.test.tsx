@@ -54,18 +54,25 @@ describe("missões do movimento Traduzir em /missoes", () => {
     const xpLacunas = within(lacunas as HTMLElement).getByText("+40 XP");
     const xpReferencia = within(ambiente as HTMLElement).getByText("+50 XP");
     const informativoReferencia = within(ambiente as HTMLElement).getByText("Cada cadastro realizado gera 50 XP após validação da Coordenação.");
+    const informativoOportunidades = within(oportunidades as HTMLElement).getByText("Cada cadastro realizado gera 50 XP após validação da Coordenação.");
+    const informativoLacunas = within(lacunas as HTMLElement).getByText("Cada cadastro realizado gera 40 XP após validação da Coordenação.");
     expect(xpOportunidades.className).toBe(xpReferencia.className);
     expect(xpLacunas.className).toBe(xpOportunidades.className);
+    expect(informativoOportunidades.className).toBe(informativoReferencia.className);
+    expect(informativoLacunas.className).toBe(informativoReferencia.className);
     expect((oportunidades as HTMLElement).querySelector("[class*='border-t border-border/50']")).toBeNull();
     expect((lacunas as HTMLElement).querySelector("[class*='border-t border-border/50']")).toBeNull();
-    for (const card of [oportunidades, lacunas]) {
+    for (const [card, informativoEsperado] of [
+      [oportunidades, "Cada cadastro realizado gera 50 XP após validação da Coordenação."],
+      [lacunas, "Cada cadastro realizado gera 40 XP após validação da Coordenação."],
+    ] as const) {
       const cardElemento = card as HTMLElement;
       const cardReferencia = articulacoes as HTMLElement;
       const titulo = within(cardElemento).getByRole("heading");
       const tituloReferencia = within(cardReferencia).getByRole("heading");
       const descricao = cardElemento.querySelector("div.col-span-2.row-start-2 p");
       const descricaoReferencia = cardReferencia.querySelector("div.col-span-2.row-start-2 p");
-      const informativo = within(cardElemento).getByText("Cada cadastro realizado gera 50 XP após validação da Coordenação.");
+      const informativo = within(cardElemento).getByText(informativoEsperado);
       const botao = within(cardElemento).getByRole("button");
       const botaoReferencia = within(cardReferencia).getByRole("button");
       const iconeBotao = botao.querySelector("svg");

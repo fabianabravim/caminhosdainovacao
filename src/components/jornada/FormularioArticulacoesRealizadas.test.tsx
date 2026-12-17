@@ -30,6 +30,18 @@ function resultado(id = "atividade-1") {
 }
 
 describe("formulário Articulações Realizadas", () => {
+  it("salva um rascunho parcial sem exigir categoria, título, caderno ou evidência", async () => {
+    const user = userEvent.setup();
+    registrar.mockResolvedValue(resultado());
+    render(<FormularioArticulacoesRealizadas origem={null} onClose={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: "Salvar rascunho" }));
+
+    await waitFor(() => expect(registrar).toHaveBeenCalledOnce());
+    expect(registrar.mock.calls[0]?.[0]).toMatchObject({ titulo: "Rascunho", descricao: "" });
+    expect(registrar.mock.calls[0]?.[1]).toMatchObject({ rascunho: true });
+  });
+
   it("mostra os campos de Expositor, salva o título no histórico e recupera o título no rascunho", async () => {
     const user = userEvent.setup();
     registrar.mockResolvedValue(resultado());
@@ -73,8 +85,9 @@ describe("formulário Articulações Realizadas", () => {
     expect(screen.queryByLabelText(/Tipo de atividade/i)).toBeNull();
     await user.type(screen.getByLabelText(/Título da atividade/), "Oficina regional");
     await user.click(screen.getByRole("checkbox", { name: /Maria Silva/ }));
+    await user.type(screen.getByLabelText(/Observações Finais|Caderno de Campo/i), "Observações de teste");
     await user.click(screen.getByRole("button", { name: /Enviar para/ }));
-    expect(await screen.findByText(/Inclua pelo menos uma foto para enviar/)).toBeTruthy();
+    expect(await screen.findByText(/Inclua pelo menos uma foto para salvar ou enviar/)).toBeTruthy();
     expect(registrar).not.toHaveBeenCalled();
     const foto = new File(["foto"], "evidencia.jpg", { type: "image/jpeg" });
     await user.upload(screen.getByLabelText(/Selecionar da galeria/), foto);
@@ -91,8 +104,8 @@ describe("formulário Articulações Realizadas", () => {
     expect(screen.getByLabelText(/Maria Silva.*Núcleo Serra/)).toBeTruthy();
     expect(screen.getByLabelText(/João Santos.*Núcleo Cariacica/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Salvar rascunho" }));
-    expect(await screen.findByText(/Selecione ao menos um pesquisador/)).toBeTruthy();
-    expect(registrar).not.toHaveBeenCalled();
+    await waitFor(() => expect(registrar).toHaveBeenCalledOnce());
+    expect(registrar.mock.calls[0]?.[1]).toMatchObject({ rascunho: true });
   });
 
   it("apresenta no histÃ³rico os participantes salvos com seus NÃºcleos", () => {

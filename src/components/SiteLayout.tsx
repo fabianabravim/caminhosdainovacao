@@ -44,8 +44,8 @@ export function SiteLayout({ children, headerVariant = "portal", onHomePresentat
         <div className={`mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 ${headerVariant === "rota" ? "xl:min-h-20" : ""}`}>
           <Link to="/" aria-label="Caminhos da Inovação — Início">
             {/* Versão horizontal (desktop) e versão em duas linhas (telas estreitas), nas proporções originais */}
-            <img src="/assets/marca-horizontal-branco.png" alt="Caminhos da Inovação" width={1069} height={176} className="hidden h-11 w-auto sm:block" />
-            <img src="/assets/marca-2-linhas-branco.png" alt="Caminhos da Inovação" width={1920} height={678} className="h-9 w-auto sm:hidden" />
+            <img src="/assets/marca-horizontal-branco.png" alt="Caminhos da Inovação" width={1069} height={176} className="hidden h-12 w-auto sm:block" />
+            <img src="/assets/marca-2-linhas-branco.png" alt="Caminhos da Inovação" width={1920} height={678} className="h-11 w-auto sm:hidden" />
           </Link>
           <nav aria-label="Principal" className="hidden items-center gap-3 xl:flex">
             {headerVariant === "rota" ? <RotaHeaderLinks /> : <>

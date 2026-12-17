@@ -16,14 +16,14 @@ describe("pontuação compartilhada preservada", () => {
   it("ajustes solicitados não concedem pontos", () => {
     expect(pontos([{ id: "ajuste-1", missaoId: "exp-mapear-ator", statusValidacao: "ajustes_solicitados" }])).toBe(0);
   });
-  it("meta parcial de 9 dos 10 ativos não concede os 180 pontos", () => {
+  it("missão legada não concede XP antes de atingir a antiga meta", () => {
     expect(pontos(aprovados("exp-mapear-ator", 9))).toBe(0);
   });
-  it("10 ativos aprovados concedem exatamente 180 pontos", () => {
-    expect(pontos(aprovados("exp-mapear-ator", 10))).toBe(180);
+  it("missão legada continua sem XP mesmo quando atinge a antiga meta", () => {
+    expect(pontos(aprovados("exp-mapear-ator", 10))).toBe(0);
   });
-  it("aprovações excedentes não repetem os pontos da missão", () => {
-    expect(pontos(aprovados("exp-mapear-ator", 30))).toBe(180);
+  it("aprovações excedentes de missão legada não concedem XP", () => {
+    expect(pontos(aprovados("exp-mapear-ator", 30))).toBe(0);
     expect(calcularMissoes(aprovados("exp-mapear-ator", 30)).find(m => m.id === "exp-mapear-ator")?.progressoAtual).toBe(10);
   });
   it("preserva bloqueio de conclusão por pendência adicional", () => {
@@ -69,6 +69,9 @@ describe("pontuação compartilhada preservada", () => {
     expect(ambiente?.progressoAtual).toBe(1);
     expect(somarPontuacao(calculadas)).toBe(50);
   });
+  it("nao pontua atividade legada de escuta; OUVIR e contado por entrevista", () => {
+    expect(pontos([{ id: "escuta-legada", missaoId: "exp-escuta", statusValidacao: "aprovado", pontuavel: false }])).toBe(0);
+  });
   it("conta um mesmo ID apenas uma vez e usa o estado aprovado", () => {
     const calculadas = calcularMissoes([
       { id: "ambiente-unico", missaoId: "exp-ambiente", statusValidacao: "em_validacao" },
@@ -77,12 +80,17 @@ describe("pontuação compartilhada preservada", () => {
     expect(calculadas.find(({ id }) => id === "exp-ambiente")?.progressoAtual).toBe(1);
     expect(somarPontuacao(calculadas)).toBe(50);
   });
-  it("pontua apenas as metas ativas com recompensa de conclusão; registros ilimitados somam à parte", () => {
+  it("não paga metas e mantém o cálculo por registro das missões oficiais", () => {
     const metasComRecompensa = missoesTerritorio.filter((missao) => !missao.pontuacaoPorRegistro);
-    expect(pontos(metasComRecompensa.filter((m) => m.ativo).flatMap(m => aprovados(m.id, m.metaTotal)))).toBe(780);
+    expect(pontos(metasComRecompensa.filter((m) => m.ativo).flatMap(m => aprovados(m.id, m.metaTotal)))).toBe(0);
     expect(pontos([...aprovados("exp-ambiente", 2), ...aprovados("rec-mapeamento-suporte", 3)])).toBe(220);
   });
-  it("reconcilia o ledger histórico sem duplicar a pontuação central", () => {
+  it("calcula XP oficial por entrevista e exclui metas legadas", () => {
+    const entrevistas = Array.from({ length: 6 }, (_, i) => ({ id: `entrevista-${i}`, missaoId: "exp-escuta", statusValidacao: "aprovado" as const }));
+    const legados = [...aprovados("exp-mapear-ator", 10), ...aprovados("des-iniciativa", 5), ...aprovados("des-oportunidade", 4)];
+    expect(pontos(entrevistas)).toBe(600);
+    expect(pontos([...entrevistas, ...legados])).toBe(600);
+    expect(missoesTerritorio.filter(({ legado }) => legado).map(({ id }) => id).sort()).toEqual(["des-iniciativa", "des-oportunidade", "exp-mapear-ator"]);
     expect(reconciliarPontuacaoHistorica(80, 80)).toBe(80);
     expect(reconciliarPontuacaoHistorica(40, 80)).toBe(80);
     expect(reconciliarPontuacaoHistorica(80, 40)).toBe(80);

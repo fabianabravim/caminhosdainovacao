@@ -211,12 +211,14 @@ function FormSenhaCoordenacao({ titulo, email, onSalvar, onCancelar }: { titulo:
   );
 }
 
-export function FormUsuario({ usuario, nucleos, onSalvar }: { usuario: Usuario | null; nucleos: { id: string; nome: string }[]; onSalvar: (v: { id?: string; nome: string; email: string; papel: Papel; nucleoId: string | null; abrangenciaGlobalTeste: boolean }) => Promise<void> }) {
+export function FormUsuario({ usuario, nucleos, onSalvar }: { usuario: Usuario | null; nucleos: { id: string; nome: string }[]; onSalvar: (v: { id?: string; nome: string; email: string; papel: Papel; nucleoId: string | null; abrangenciaGlobalTeste: boolean; senhaInicial?: string }) => Promise<void> }) {
   const [nome, setNome] = useState(usuario?.nome ?? "");
   const [email, setEmail] = useState(usuario?.email ?? "");
   const [papel, setPapel] = useState<Papel>((usuario?.papel as Papel) ?? "CONECTOR");
   const [nucleoId, setNucleoId] = useState(usuario?.nucleoId ?? "");
   const [abrangenciaGlobalTeste, setAbrangenciaGlobalTeste] = useState(usuario?.abrangenciaGlobalTeste ?? false);
+  const [senhaInicial, setSenhaInicial] = useState("");
+  const [confirmarSenha, setConfirmarSenha] = useState("");
   const [erroFormulario, setErroFormulario] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   async function submit(e: FormEvent) {
@@ -224,10 +226,13 @@ export function FormUsuario({ usuario, nucleos, onSalvar }: { usuario: Usuario |
     const globalTeste = papel === "CONECTOR" && abrangenciaGlobalTeste;
     const erroNucleo = validarNucleoUsuario(papel, nucleoId || null, globalTeste);
     if (erroNucleo) return setErroFormulario(erroNucleo);
+    if (!usuario && senhaInicial.length < 10) return setErroFormulario("A senha inicial deve ter pelo menos 10 caracteres.");
+    if (!usuario && senhaInicial.length > 72) return setErroFormulario("A senha inicial deve ter no máximo 72 caracteres.");
+    if (!usuario && senhaInicial !== confirmarSenha) return setErroFormulario("A senha e a confirmação não coincidem.");
     setErroFormulario(null);
     setEnviando(true);
     try {
-      await onSalvar({ ...(usuario ? { id: usuario.id } : {}), nome, email, papel, nucleoId: nucleoId || null, abrangenciaGlobalTeste: globalTeste });
+      await onSalvar({ ...(usuario ? { id: usuario.id } : { senhaInicial }), nome, email, papel, nucleoId: nucleoId || null, abrangenciaGlobalTeste: globalTeste });
     } finally {
       setEnviando(false);
     }
@@ -236,9 +241,13 @@ export function FormUsuario({ usuario, nucleos, onSalvar }: { usuario: Usuario |
     <form onSubmit={submit} className="space-y-4">
       <DialogHeader><DialogTitle>{usuario ? "Editar usuário" : "Autorizar novo usuário"}</DialogTitle></DialogHeader>
       <div className="space-y-1.5"><Label htmlFor="nome">Nome completo</Label><Input id="nome" required minLength={2} value={nome} onChange={(e) => setNome(e.target.value)} /></div>
-      <div className="space-y-1.5"><Label htmlFor="email">E-mail</Label><Input id="email" type="email" required disabled={usuario?.acessoCriado} value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+      <div className="space-y-1.5"><Label htmlFor="email">E-mail</Label><Input id="email" type="email" required disabled={usuario?.acessoCriado} value={email} onChange={(e) => { setEmail(e.target.value); if (e.target.value.trim().toLowerCase() !== EMAIL_CONECTOR_TESTE) setAbrangenciaGlobalTeste(false); }} /></div>
+      {!usuario ? <>
+        <div className="space-y-1.5"><Label htmlFor="senha-inicial">Senha inicial</Label><Input id="senha-inicial" type="password" autoComplete="new-password" required minLength={10} maxLength={72} value={senhaInicial} onChange={(e) => setSenhaInicial(e.target.value)} aria-describedby="senha-inicial-ajuda" /><p id="senha-inicial-ajuda" className="text-xs text-muted-foreground">Use entre 10 e 72 caracteres. A senha será enviada somente ao servidor para criar o acesso.</p></div>
+        <div className="space-y-1.5"><Label htmlFor="confirmar-senha">Confirmar senha</Label><Input id="confirmar-senha" type="password" autoComplete="new-password" required minLength={10} maxLength={72} value={confirmarSenha} onChange={(e) => setConfirmarSenha(e.target.value)} /></div>
+      </> : null}
       <div className="space-y-1.5"><Label htmlFor="papel">Papel</Label><select id="papel" className={selectCls} disabled={usuario?.souEu} value={papel} onChange={(e) => { const novo = e.target.value as Papel; setPapel(novo); if (novo !== "CONECTOR") setAbrangenciaGlobalTeste(false); }}>{Object.entries(papeis).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>{usuario?.souEu ? <p className="text-xs text-muted-foreground">Você não pode alterar o seu próprio papel.</p> : null}</div>
-      {papel === "CONECTOR" && !usuario?.souEu ? <label className="flex items-start gap-2 rounded-md border border-primary/20 bg-primary/5 p-3 text-sm"><input type="checkbox" checked={abrangenciaGlobalTeste} onChange={(e) => { setAbrangenciaGlobalTeste(e.target.checked); if (e.target.checked) setNucleoId(""); }} /><span><span className="font-medium">Conector de teste com abrangência global</span><span className="mt-1 block text-xs text-muted-foreground">{abrangenciaGlobalTeste ? "Esta autorização ficará sem Núcleo fixo e poderá selecionar Núcleos ao cadastrar ambientes." : "Sem marcar esta opção, Conectores precisam de um Núcleo Territorial."}</span></span></label> : null}
+      {papel === "CONECTOR" && !usuario?.souEu && (!email.trim() || email.trim().toLowerCase() === EMAIL_CONECTOR_TESTE) ? <label className="flex items-start gap-2 rounded-md border border-primary/20 bg-primary/5 p-3 text-sm"><input type="checkbox" checked={abrangenciaGlobalTeste} onChange={(e) => { setAbrangenciaGlobalTeste(e.target.checked); if (e.target.checked) setNucleoId(""); }} /><span><span className="font-medium">Conector de teste com abrangência global</span><span className="mt-1 block text-xs text-muted-foreground">{abrangenciaGlobalTeste ? "Esta autorização ficará sem Núcleo fixo e usará o isolamento da conta de teste." : "Conectores comuns precisam de um Núcleo Territorial."}</span></span></label> : null}
       <div className="space-y-1.5"><Label htmlFor="nucleo">Núcleo Territorial</Label><select id="nucleo" className={selectCls} disabled={papel === "CONECTOR" && abrangenciaGlobalTeste} required={papel === "CONECTOR" && !abrangenciaGlobalTeste} value={nucleoId} onChange={(e) => setNucleoId(e.target.value)}><option value="">{abrangenciaGlobalTeste ? "Sem Núcleo fixo (abrangência global)" : "Sem Núcleo"}</option>{nucleos.map((n) => <option key={n.id} value={n.id}>{n.nome}</option>)}</select></div>
       {erroFormulario ? <p role="alert" className="text-sm text-destructive">{erroFormulario}</p> : null}
       <Button type="submit" className="w-full rounded-full" disabled={enviando}>{enviando ? "Salvando?" : "Salvar"}</Button>

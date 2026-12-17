@@ -21,7 +21,7 @@ export interface FotoFormulario {
 
 export function erroEvidencias(fotos: readonly FotoFormulario[], enviar: boolean, exigirFonte: boolean, exigirFoto = true) {
   if (fotos.length > MAX_FOTOS) return "Inclua no máximo dez fotos.";
-  if (enviar && exigirFoto && fotos.length === 0) return "Inclua pelo menos uma foto para enviar o cadastro.";
+  if (enviar && exigirFoto && fotos.length === 0) return "Inclua pelo menos uma foto para salvar ou enviar o cadastro.";
   if (exigirFonte && fotos.some((foto) => !foto.fonte.trim())) {
     return "Identifique a fonte de cada imagem antes de salvar.";
   }

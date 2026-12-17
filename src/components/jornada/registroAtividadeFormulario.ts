@@ -20,7 +20,7 @@ export const registroFormularioSchema = z.object({
   local: texto(1000),
   atores: texto(5000),
   resultados: texto(10000),
-  observacoes: texto(10000),
+  observacoes: obrigatorio("Preencha Observações Finais (Caderno de Campo).", 10000),
   evidenciaLink: texto(2048).refine((v) => {
     if (!v) return true;
     try { return ["http:", "https:"].includes(new URL(v).protocol); } catch { return false; }

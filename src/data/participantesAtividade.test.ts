@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buscarConectores, erroParticipantes, nomeConector } from "@/lib/participantesAtividade";
+import { listarConectoresParticipantes, erroParticipantes, nomeConector } from "@/lib/participantesAtividade";
 
 const ana = { id: "a", nome: "Ana Martins", nucleo: "Serra" };
 const bruno = { id: "b", nome: "Bruno Almeida", nucleo: "Núcleo Caparaó" };
@@ -10,11 +10,9 @@ describe("participantes das atividades", () => {
     expect(nomeConector(ana)).toBe("Ana Martins — Núcleo Serra");
     expect(nomeConector(bruno)).toBe("Bruno Almeida — Núcleo Caparaó");
   });
-  it("ordena por nome, exclui o responsável e pesquisa nome ou Núcleo sem acentos", () => {
+  it("lista em ordem e exclui o responsável da lista", () => {
     const opcoes = [celia, ana, bruno];
-    expect(buscarConectores(opcoes, "a", "")).toEqual([bruno, celia]);
-    expect(buscarConectores(opcoes, "a", "caparao")).toEqual([bruno]);
-    expect(buscarConectores(opcoes, "a", "CELIA")).toEqual([celia]);
+    expect(listarConectoresParticipantes(opcoes, "a")).toEqual([bruno, celia]);
   });
   it("exige a forma e exige um segundo Conector apenas em dupla", () => {
     expect(erroParticipantes({ forma: "", participanteId: "" })).toMatch(/forma/);

@@ -14,6 +14,7 @@ export const tiposAtividade: TipoAtividadeConfig[] = [
     rotulo: "Mapeamento de ator/ativo",
     icone: "🧭",
     fontes: ["ativos_inovacao", "ambientes_inovacao"],
+    legado: true,
   },
   { id: "visita_territorial", rotulo: "Visita territorial", icone: "🚶", fontes: [] },
   { id: "escuta_territorial", rotulo: "Escuta territorial", icone: "🎧", fontes: ["escutas_territoriais"] },
@@ -35,12 +36,14 @@ export const tiposAtividade: TipoAtividadeConfig[] = [
     rotulo: "Identificação de iniciativa",
     icone: "💡",
     fontes: ["iniciativas_reveladas"],
+    legado: true,
   },
   {
     id: "identificacao_oportunidade",
     rotulo: "Identificação de oportunidade",
     icone: "🔎",
     fontes: ["oportunidades_identificadas"],
+    legado: true,
   },
   { id: "mapeamento_oportunidades", rotulo: "Mapeamento de Oportunidades", icone: "🔎", fontes: ["mapeamento_oportunidades"], somenteMissao: true },
   { id: "mapeamento_lacunas", rotulo: "Mapeamento de Lacunas", icone: "🧩", fontes: ["lacunas_inovacao"], somenteMissao: true },
@@ -89,8 +92,10 @@ export const tipoAtividadeMap = tiposAtividade.reduce<Record<string, TipoAtivida
   {},
 );
 
-export function tiposAtividadeParaPerfil(perfil: string) {
-  return tiposAtividade.filter((tipo) => !tipo.somenteMissao && (perfil !== "CONECTOR" || tipo.id !== "relatorio"));
+export function tiposAtividadeParaPerfil(perfil: string, tipoLegadoExistente?: string) {
+  return tiposAtividade.filter((tipo) => !tipo.somenteMissao
+    && (!tipo.legado || tipo.id === tipoLegadoExistente)
+    && (perfil !== "CONECTOR" || tipo.id !== "relatorio"));
 }
 
 /** Tipo de atividade sugerido para cada fonte de progresso das missões. */

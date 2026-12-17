@@ -11,6 +11,7 @@ import { missaoTerritorialMap } from "@/data/missoes.config";
 import { missaoArticulacoesRealizadasId } from "@/data/articulacoesRealizadas";
 import { useRegistroAtividade } from "@/components/jornada/registroAtividadeBase";
 import { ConsultarEvidenciasFotograficas } from "@/components/jornada/EvidenciasFotograficas";
+import { CancelarRascunho } from "@/components/jornada/CancelarRascunho";
 import { DetalhesParticipantesAtividade } from "@/components/jornada/ParticipantesAtividade";
 import { Button } from "@/components/ui/button";
 import { RespostasMapeamentoOportunidadesLacunas } from "@/components/jornada/FormularioMapeamentoOportunidadesLacunas";
@@ -35,7 +36,10 @@ export function MinhasAtividades() {
     ...atividadesCompartilhadas.filter((atividade) => atividade.conectorId !== perfil.userId),
   ].sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
   const [filtro, setFiltro] = useState<Filtro>("todas");
-  const atividadesVisiveis = filtro === "todas" ? minhasAtividades : minhasAtividades.filter((a) => a.status === filtro);
+  const [canceladas, setCanceladas] = useState<Set<string>>(() => new Set());
+  const [avisoCancelamento, setAvisoCancelamento] = useState<string | null>(null);
+  const atividadesAtuais = minhasAtividades.filter((atividade) => !canceladas.has(atividade.id));
+  const atividadesVisiveis = filtro === "todas" ? atividadesAtuais : atividadesAtuais.filter((a) => a.status === filtro);
 
   return (
     <section className="min-w-0 space-y-4">
@@ -48,6 +52,7 @@ export function MinhasAtividades() {
           </p>
         </div>
       </div>
+      {avisoCancelamento ? <p role="status" className="text-sm text-muted-foreground">{avisoCancelamento}</p> : null}
 
       <div className="grid min-w-0 grid-cols-2 gap-1.5 sm:flex sm:flex-wrap" aria-label="Filtrar atividades por status">
         {filtros.map((item) => (
@@ -89,8 +94,9 @@ export function MinhasAtividades() {
             const tipo = tipoAtividadeMap[a.tipoId];
             const missao = a.missoesRelacionadas.map((id) => missaoTerritorialMap[id]).find(Boolean);
             const tipoInterno = Boolean(a.missaoId && missoesComTipoAtividadeInterno.has(a.missaoId));
-            const pontosArticulacaoAprovada = a.conectorId === perfil.userId && a.tipoId === "articulacoes_realizadas" && a.missaoId === missaoArticulacoesRealizadasId && a.status === "aprovada"
-              ? missaoTerritorialMap[missaoArticulacoesRealizadasId]?.pontuacao
+            const missaoArticulacao = missaoTerritorialMap[missaoArticulacoesRealizadasId];
+            const pontosArticulacaoAprovada = missaoArticulacao?.pontuacaoOficial && a.conectorId === perfil.userId && a.tipoId === "articulacoes_realizadas" && a.missaoId === missaoArticulacoesRealizadasId && a.status === "aprovada"
+              ? missaoArticulacao.pontuacao
               : undefined;
             return (
               <li key={a.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-3 p-4 lg:grid-cols-[6rem_9rem_minmax(10rem,1fr)_8rem_8rem_minmax(10rem,1fr)] lg:items-center">
@@ -99,7 +105,7 @@ export function MinhasAtividades() {
                       {a.data ? new Date(`${a.data}T12:00:00`).toLocaleDateString("pt-BR") : "—"}
                     </p>
                     <p className="mt-1 text-[0.72rem] text-muted-foreground lg:mt-0">
-                      {!tipoInterno ? <>{tipo?.icone} {tipo?.rotulo}</> : null}
+                      {!tipoInterno ? <>{tipo?.icone} {tipo?.rotulo}{tipo?.legado ? <span className="ml-1 font-semibold text-muted-foreground">· Legado</span> : null}</> : null}
                     </p>
                     <h4 className="mt-1 font-display text-sm font-semibold [overflow-wrap:anywhere] lg:mt-0">
                       {a.titulo}
@@ -120,8 +126,12 @@ export function MinhasAtividades() {
                     {missao ? `${missao.icone} ${missao.titulo}` : "—"}
                   </p>
                   {(a.status === "rascunho" || a.status === "ajustes_solicitados") && a.conectorId === perfil.userId && (perfil.perfil !== "CONECTOR" || (Boolean(a.missaoId) && a.tipoId !== "relatorio")) ? (
-                    <div className="col-span-full">
+                    <div className="col-span-full flex flex-wrap gap-2">
                       <Button type="button" size="sm" variant="outline" onClick={() => abrir({ rascunho: a })}>{a.status === "rascunho" ? "Continuar rascunho" : "Corrigir e reenviar"}</Button>
+                      {a.status === "rascunho" ? <CancelarRascunho tipo="atividade" registroId={a.id} aoConcluir={(limpezaCompleta) => {
+                        setCanceladas((atuais) => new Set(atuais).add(a.id));
+                        setAvisoCancelamento(limpezaCompleta ? "Rascunho cancelado." : "Rascunho cancelado; a remoção de arquivos associados continua pendente e será tentada novamente.");
+                      }} /> : null}
                     </div>
                   ) : <ConsultarEvidenciasFotograficas ids={a.evidenciasIds ?? []} />}
                   <details className="col-span-full min-w-0 space-y-2 text-sm">

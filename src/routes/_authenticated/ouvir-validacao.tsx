@@ -1,12 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { AppShell } from "@/components/AppShell";
-import { RevisaoEntrevistasOuvir } from "@/components/jornada/RevisaoEntrevistasOuvir";
-import { MeuNucleoProvider } from "@/context/MeuNucleoContext";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { itemMenuCoordenacaoPorId } from "@/data/navegacaoCoordenacao";
 
 export const Route = createFileRoute("/_authenticated/ouvir-validacao")({
   head: () => ({ meta: [
-    { title: "Validação de entrevistas OUVIR — ROTA da Inovação" },
+    { title: itemMenuCoordenacaoPorId("central-aprovacoes").tituloAba },
     { name: "description", content: "Avaliação das entrevistas enviadas pelos Conectores." },
   ] }),
-  component: () => <MeuNucleoProvider><AppShell titulo="Validação de entrevistas" subtitulo="Coordenação" mostrarPontos={false} ampla jornadaResponsiva><RevisaoEntrevistasOuvir /></AppShell></MeuNucleoProvider>,
+  component: () => <Navigate to="/admin-mapeamentos" search={{ aba: "ouvir" }} replace />,
 });

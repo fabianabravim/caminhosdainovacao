@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { QuestionarioFluxo } from "@/components/jornada/QuestionarioFluxo";
 import { ResponsaveisOuvir } from "@/components/jornada/ResponsaveisOuvir";
 import {
   blocosInstituicoesPesquisa,
@@ -32,7 +33,7 @@ export function FormularioInstituicoesPesquisa({
   onCancel,
   onComplete,
 }: {
-  nucleoId: string;
+  nucleoId: string | null;
   userId: string;
   entrevista: EntrevistaOuvir | undefined;
   onCancel: () => void;
@@ -41,13 +42,15 @@ export function FormularioInstituicoesPesquisa({
   const [identificacao, setIdentificacao] = useState<Record<string, string>>(() => ({
     ...camposVazios,
     ...entrevista?.resposta.identificacao,
-    nucleo_id: entrevista?.nucleo_id ?? nucleoId,
+    nucleo_id: entrevista?.nucleo_id ?? nucleoId ?? "",
   }));
   const [respostas, setRespostas] = useState<Record<string, string>>(() => entrevista?.resposta.respostas ?? {});
   const [caderno, setCaderno] = useState(entrevista?.resposta.caderno_campo ?? "");
   const [termo, setTermo] = useState<File | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [etapa, setEtapa] = useState(entrevista ? 0 : -1);
+  const etapas = ["Identificação", "Orientações para aplicação", ...blocosInstituicoesPesquisa.map(({ titulo }) => titulo), "Consentimento e termo", "Caderno de Campo"];
 
   function setMeta(campo: string, valor: string) {
     setIdentificacao((atual) => ({ ...atual, [campo]: valor }));
@@ -122,7 +125,9 @@ export function FormularioInstituicoesPesquisa({
   }
 
   return (
-    <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); void salvar(true); }}>
+    <form className="space-y-5" noValidate onSubmit={(event) => { event.preventDefault(); void salvar(true); }}>
+      <QuestionarioFluxo titulo="Entrevista com instituições de pesquisa e inovação" descricao="Roteiro semiestruturado de Ouvir para registrar a atuação de instituições de ensino, pesquisa, ciência e tecnologia." instrucoes={<ul className="list-disc space-y-1 pl-5">{orientacoesGeraisInstrumentos.map((item) => <li key={item}>{item}</li>)}</ul>} etapas={etapas} etapa={Math.max(0, etapa)} iniciado={etapa >= 0} aoIniciar={() => setEtapa(0)} aoSelecionarEtapa={setEtapa} aoVoltar={onCancel} acaoRascunho={<Button type="button" variant="outline" disabled={ocupado} onClick={() => void salvar(false)}>{ocupado ? "Salvando…" : "Salvar rascunho"}</Button>} textoFinalizar={entrevista?.status === "ajustes_solicitados" ? "Reenviar para validação" : "Enviar para validação"} ocupado={ocupado}>
+      {etapa === 0 ? <>
       <section className="panel space-y-4 rounded-lg p-4 sm:p-5">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Roteiro semiestruturado · Instrumento 3</p>
@@ -130,7 +135,7 @@ export function FormularioInstituicoesPesquisa({
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-sm font-medium" htmlFor="ip-nucleo">Núcleo Territorial (vínculo do Conector)
-            <input id="ip-nucleo" className={`${inputClass} mt-1.5`} value={entrevista?.nucleo_id ?? nucleoId} readOnly />
+            <input id="ip-nucleo" className={`${inputClass} mt-1.5`} value={entrevista?.nucleo_id ?? nucleoId ?? "Sem vínculo · conta de teste"} readOnly />
           </label>
           {camposIdentificacaoInstituicoes.map(({ id, label, tipo, ...campo }) => {
             const obrigatorio = campo.obrigatorio !== false;
@@ -192,14 +197,16 @@ export function FormularioInstituicoesPesquisa({
         <ResponsaveisOuvir identificacao={identificacao} aoAlterar={setMeta} userId={userId} ocupado={ocupado} />
       </section>
 
-      <section className="panel rounded-lg p-4 sm:p-5">
+      </> : null}
+
+      {etapa === 1 ? <section className="panel rounded-lg p-4 sm:p-5">
         <h3 className="font-semibold">Orientações metodológicas para os Conectores</h3>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted-foreground">
           {orientacoesGeraisInstrumentos.map((orientacao) => <li key={orientacao}>{orientacao}</li>)}
         </ul>
-      </section>
+      </section> : null}
 
-      {blocosInstituicoesPesquisa.map((bloco) => (
+      {blocosInstituicoesPesquisa.map((bloco, indice) => etapa === indice + 2 ? (
         <section key={bloco.titulo} className="panel space-y-4 rounded-lg p-4 sm:p-5">
           <h3 className="text-lg font-semibold">{bloco.titulo}</h3>
           {bloco.orientacao ? <p className="text-sm font-medium">{bloco.orientacao}</p> : null}
@@ -211,8 +218,9 @@ export function FormularioInstituicoesPesquisa({
             </label>
           ))}
         </section>
-      ))}
+      ) : null)}
 
+      {etapa === etapas.length - 2 ? <>
       <p className="rounded-md bg-surface p-3 text-sm leading-relaxed text-muted-foreground">{fechamentoInstrumentoInstituicoes}</p>
       <section className="panel space-y-2 rounded-lg p-4 sm:p-5">
         <label className="block text-sm font-semibold" htmlFor="ip-termo">Termo de Consentimento Livre e Esclarecido (PDF) <span className="text-destructive" aria-hidden="true">*</span></label>
@@ -229,17 +237,17 @@ export function FormularioInstituicoesPesquisa({
         }} />
         <p className="text-xs text-muted-foreground">{termo?.name ?? identificacao["termo_consentimento_nome"] ?? "Nenhum termo anexado"}</p>
       </section>
+      </> : null}
+
+      {etapa === etapas.length - 1 ? <>
       <section className="panel space-y-2 rounded-lg border-2 border-primary/20 p-4 sm:p-5">
         <label className="block text-lg font-semibold" htmlFor="ip-caderno">Caderno de Campo</label>
         <p className="text-sm leading-relaxed text-muted-foreground">Anotações das impressões e captação daquilo que não foi dito pelo entrevistado. Digite e envie junto com o questionário.</p>
         <textarea id="ip-caderno" className={`${inputClass} min-h-36`} rows={6} maxLength={20000} value={caderno} onChange={(event) => setCaderno(event.target.value)} />
       </section>
+      </> : null}
       {aviso ? <p role="status" className="rounded-md border border-border bg-surface p-3 text-sm">{aviso}</p> : null}
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={ocupado}>Cancelar</Button>
-        <Button type="button" variant="outline" onClick={() => void salvar(false)} disabled={ocupado}>{ocupado ? "Salvando…" : "Salvar rascunho"}</Button>
-        <Button type="submit" disabled={ocupado}>{ocupado ? "Enviando…" : entrevista?.status === "ajustes_solicitados" ? "Reenviar para validação" : "Enviar para validação"}</Button>
-      </div>
+      </QuestionarioFluxo>
     </form>
   );
 }

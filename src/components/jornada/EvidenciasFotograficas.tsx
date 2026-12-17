@@ -58,9 +58,9 @@ export function EvidenciasFotograficas({ fotos, aoAlterar, exigirFonte = false, 
 
   return (
     <fieldset disabled={ocupado} className="min-w-0 space-y-3 rounded-lg border border-border bg-surface/60 p-3 sm:p-4">
-      <legend className="px-1 text-sm font-semibold text-primary">Evidências fotográficas</legend>
+      <legend className="px-1 text-sm font-semibold text-primary">Evidências fotográficas (obrigatórias)</legend>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        {exigirFoto ? "Inclua de 1 a 10 imagens para enviar. Rascunhos podem ser salvos sem fotos." : "Anexe imagens quando disponíveis. O envio não exige fotografias; você pode adicionar até dez."}
+        {exigirFoto ? "Anexe pelo menos uma foto para salvar ou enviar o registro. Você pode incluir até dez." : "Anexe imagens quando disponíveis. Você pode adicionar até dez."}
         {exigirFonte ? " Capturas de sites institucionais e imagens documentais são aceitas. Informe a instituição e o link ou a referência do documento." : ""}
       </p>
       <div className="flex flex-wrap gap-2">

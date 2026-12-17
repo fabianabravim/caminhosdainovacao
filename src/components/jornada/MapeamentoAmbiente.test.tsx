@@ -38,6 +38,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   rpc: async () => ({ data: { responsavel: { id: "responsavel", nome: "Ana Martins", nucleo: "Serra" }, opcoes: [{ id: "dupla", nome: "João Lima", nucleo: "Colatina" }] } }),
 } }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/rascunhos.functions", () => ({ cancelarRascunhoFormulario: vi.fn(), limparRascunhosComArquivosPendentes: vi.fn(async () => ({ limpezaCompleta: true })) }));
 vi.mock("@/lib/ouvir.functions", () => ({ listarResponsaveisEntrevistaOuvir: diretorio }));
 vi.mock("@/lib/mapeamentoAmbiente.functions", () => ({
   consultarAcessoMapeamento: acesso,
@@ -48,26 +49,54 @@ vi.mock("@/lib/mapeamentoAmbiente.functions", () => ({
 
 afterEach(() => {
   cleanup();
-  salvar.mockClear();
-  listar.mockClear();
+  salvar.mockReset();
+  salvar.mockResolvedValue({ id: "rascunho" });
+  listar.mockReset();
+  listar.mockResolvedValue({ mapeamentos: [], globalProjection: false });
   upload.mockClear();
-  acesso.mockClear();
-  diretorio.mockClear();
+  acesso.mockReset();
+  acesso.mockResolvedValue({ global: false, nucleos: [] });
+  diretorio.mockReset();
+  diretorio.mockResolvedValue([
+    { id: "responsavel", nome: "Ana Martins", nucleo: "Serra", tipo: "perfil" },
+    { id: "dupla", nome: "João Lima", nucleo: "Colatina", tipo: "perfil" },
+  ]);
   obter.mockReset();
   globalScope.enabled = false;
 });
 
-function render(conteudo: React.ReactNode) {
+function render(conteudo: React.ReactNode, iniciarQuestionario = true) {
   const raiz = createRootRoute();
   const router = createRouter({ routeTree: raiz, history: createMemoryHistory({ initialEntries: ["/"] }) });
-  return renderBase(<RouterContextProvider router={router}><QueryClientProvider client={new QueryClient()}>{conteudo}</QueryClientProvider></RouterContextProvider>);
+  const resultado = renderBase(<RouterContextProvider router={router}><QueryClientProvider client={new QueryClient()}>{conteudo}</QueryClientProvider></RouterContextProvider>);
+  const botaoInicio = iniciarQuestionario && screen.queryByRole("button", { name: /Iniciar question/ });
+  if (botaoInicio) fireEvent.click(botaoInicio);
+  return resultado;
+}
+
+function anexarFoto(fonte = "Portal institucional") {
+  vi.stubGlobal("URL", class extends URL {
+    static override createObjectURL() { return "blob:ambiente-teste"; }
+    static override revokeObjectURL() {}
+  });
+  fireEvent.change(screen.getByLabelText("Selecionar da galeria"), {
+    target: { files: [new File(["foto"], "foto.png", { type: "image/png" })] },
+  });
+  fireEvent.change(screen.getByLabelText("Fonte da foto 1"), { target: { value: fonte } });
 }
 
 describe("questionários da missão Mapeamento de ambientes", () => {
+  it("apresenta o início padronizado antes das perguntas", () => {
+    render(<MapeamentoAmbiente iniciarCadastro />, false);
+    expect(screen.getByText("Instruções para preenchimento")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Iniciar questionário" })).toBeTruthy();
+    expect(screen.queryByLabelText("Nome do ambiente de inovação")).toBeNull();
+  });
+
   it("identifica a etapa como Caderno de Campo e preserva a orientação e o campo existente", () => {
     render(<MapeamentoAmbiente iniciarCadastro />);
     fireEvent.click(screen.getByRole("button", { name: /Observações Finais \(Caderno de Campo\)/ }));
-    expect(screen.getByRole("heading", { name: "Observações Finais (Caderno de Campo)" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 3, name: /Observações Finais \(Caderno de Campo\)/ })).toBeTruthy();
     expect(screen.getByText(orientacaoObservacoes)).toBeTruthy();
     expect(screen.getByLabelText(orientacaoObservacoes).tagName).toBe("TEXTAREA");
   });
@@ -78,20 +107,15 @@ describe("questionários da missão Mapeamento de ambientes", () => {
     expect(screen.getByLabelText("Nome do ambiente de inovação")).toBeTruthy();
     expect(screen.queryByLabelText("Núcleo Territorial do cadastro")).toBeNull();
     expect(listar).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Meus envios" }));
-    expect(await screen.findByText("Você ainda não cadastrou ambientes.")).toBeTruthy();
-    expect(screen.queryByText(/consulta de ambientes mapeados.*não está disponível neste ambiente/i)).toBeNull();
-    expect(listar).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("link", { name: "Escolher missão para cadastrar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Meus envios" })).toBeNull();
   });
 
   it("mostra falha objetiva e permite repetir a consulta de Meus envios", async () => {
     listar
       .mockRejectedValueOnce(new Error("Não foi possível carregar seus envios. Tente novamente."))
       .mockResolvedValueOnce({ mapeamentos: [], globalProjection: false });
-    render(<MapeamentoAmbiente iniciarCadastro />);
+    render(<MapeamentoAmbiente />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Meus envios" }));
     const alerta = await screen.findByRole("alert");
     expect(within(alerta).getByText("Não foi possível carregar seus envios. Tente novamente.")).toBeTruthy();
     expect(screen.queryByText(/consulta de ambientes mapeados.*não está disponível neste ambiente/i)).toBeNull();
@@ -101,31 +125,44 @@ describe("questionários da missão Mapeamento de ambientes", () => {
     expect(listar).toHaveBeenCalledTimes(2);
   });
 
-  it("oferece Núcleos diversos somente à conta com escopo global de teste", async () => {
+  it("permite que a conta de teste inicie o cadastro sem consultar nem selecionar nucleos", async () => {
     globalScope.enabled = true;
-    acesso.mockResolvedValueOnce({ global: true, nucleos: [{ id: "serra", nome: "Serra" }, { id: "colatina", nome: "Colatina" }] });
+    acesso.mockResolvedValueOnce({ global: true, nucleos: [] });
     render(<MapeamentoAmbiente iniciarCadastro />);
-    const seletor = await screen.findByLabelText("Núcleo Territorial do cadastro");
-    expect(within(seletor).getByRole("option", { name: "Serra" })).toBeTruthy();
-    expect(within(seletor).getByRole("option", { name: "Colatina" })).toBeTruthy();
-    fireEvent.change(seletor, { target: { value: "colatina" } });
-    expect((seletor as HTMLSelectElement).value).toBe("colatina");
+    expect(screen.queryByLabelText(/Contexto territorial/)).toBeNull();
+    expect(acesso).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Forma de realização (obrigatório)"), { target: { value: "individual" } });
-    fireEvent.change(screen.getByLabelText("Nome do ambiente de inovação"), { target: { value: "Ambiente Colatina" } });
+    fireEvent.change(screen.getByLabelText("Nome do ambiente de inovação"), { target: { value: "Ambiente de teste" } });
     fireEvent.click(screen.getByRole("radio", { name: "Incubadora" }));
+    fireEvent.click(screen.getByRole("button", { name: /Observações Finais \(Caderno de Campo\)/ }));
+    fireEvent.change(screen.getByLabelText(orientacaoObservacoes), { target: { value: "Observação de teste" } });
+    anexarFoto();
     fireEvent.click(screen.getByRole("button", { name: /Salvar rascunho/ }));
-    await waitFor(() => expect(salvar).toHaveBeenCalledWith({ data: expect.objectContaining({ nucleoId: "colatina" }) }));
+    await waitFor(() => expect(salvar).toHaveBeenCalledWith({ data: expect.objectContaining({ nucleoId: null }) }));
   });
 
+  it("salva um rascunho parcial sem caderno de campo nem evidência", async () => {
+    render(<MapeamentoAmbiente iniciarCadastro />);
+    fireEvent.change(screen.getByLabelText("Forma de realização (obrigatório)"), { target: { value: "individual" } });
+    fireEvent.click(screen.getByRole("button", { name: /Observações Finais \(Caderno de Campo\)/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Salvar rascunho/ }));
+    await waitFor(() => expect(salvar).toHaveBeenCalledWith({ data: expect.objectContaining({
+      nome: null, municipio: null, tipo: null, enviar: false, evidenciasIds: [],
+    }) }));
+  });
   it("reutiliza o diretório autorizado e salva o ID real do Conector participante", async () => {
     render(<MapeamentoAmbiente iniciarCadastro />);
     fireEvent.change(screen.getByLabelText("Forma de realização (obrigatório)"), { target: { value: "dupla" } });
 
     const participante = await screen.findByLabelText<HTMLSelectElement>("Conector participante (obrigatório)");
     expect(await within(participante).findByRole("option", { name: "Jo\u00e3o Lima — N\u00facleo Colatina" })).toBeTruthy();
+    expect(screen.queryByRole("searchbox")).toBeNull();
     expect(diretorio).toHaveBeenCalledOnce();
     fireEvent.change(participante, { target: { value: "dupla" } });
     fireEvent.change(screen.getByLabelText("Nome do ambiente de inovação"), { target: { value: "Ambiente teste" } });
+    fireEvent.click(screen.getByRole("button", { name: /Observações Finais \(Caderno de Campo\)/ }));
+    fireEvent.change(screen.getByLabelText(orientacaoObservacoes), { target: { value: "Observação de teste" } });
+    anexarFoto();
     fireEvent.click(screen.getByRole("button", { name: /Salvar rascunho/ }));
 
     await waitFor(() => expect(salvar).toHaveBeenCalledWith({
@@ -155,7 +192,10 @@ describe("questionários da missão Mapeamento de ambientes", () => {
     });
 
     render(<MapeamentoAmbiente />);
-    fireEvent.click(await screen.findByRole("button", { name: "Continuar rascunho" }));
+    const continuar = await screen.findByRole<HTMLButtonElement>("button", { name: "Continuar rascunho" });
+    await waitFor(() => expect(continuar.disabled).toBe(false));
+    fireEvent.click(continuar);
+    fireEvent.click(await screen.findByRole("button", { name: /Iniciar question/ }));
     const participante = await screen.findByLabelText<HTMLSelectElement>("Conector participante (obrigatório)");
     await within(participante).findByRole("option", { name: "Jo\u00e3o Lima — N\u00facleo Colatina" });
     expect(participante.value).toBe("dupla");
@@ -244,6 +284,7 @@ describe("questionários da missão Mapeamento de ambientes", () => {
       fireEvent.change(screen.getByLabelText("Forma de realização (obrigatório)"), { target: { value: "individual" } });
       fireEvent.change(screen.getByLabelText("Nome do ambiente de inovação"), { target: { value: "Ambiente de teste" } });
       fireEvent.click(screen.getByRole("button", { name: /Observações Finais/ }));
+      fireEvent.change(screen.getByLabelText(orientacaoObservacoes), { target: { value: "Observação de teste" } });
       fireEvent.change(screen.getByLabelText("Selecionar da galeria"), {
         target: { files: [new File(["foto"], "evidencia.png", { type: "image/png" })] },
       });
@@ -358,11 +399,14 @@ describe("questionários da missão Mapeamento de ambientes", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Incubadora" }));
     fireEvent.click(screen.getByRole("button", { name: /Questionário específico/ }));
     fireEvent.click(screen.getByRole("radio", { name: "Fundação" }));
+    fireEvent.click(screen.getByRole("button", { name: /Observações Finais \(Caderno de Campo\)/ }));
+    fireEvent.change(screen.getByLabelText(orientacaoObservacoes), { target: { value: "Rascunho de teste" } });
+    anexarFoto();
     fireEvent.click(screen.getByRole("button", { name: /Salvar rascunho/ }));
     await waitFor(() => expect(salvar).toHaveBeenCalledWith({
       data: expect.objectContaining({
         enviar: false,
-        evidenciasIds: [],
+        evidenciasIds: [expect.any(String)],
         formaRealizacao: "individual",
         conectorParticipanteId: null,
         tipo: "incubadora",
@@ -411,7 +455,7 @@ describe("questionários da missão Mapeamento de ambientes", () => {
         approved_at: "2026-12-04T12:00:00.000Z", evidencias_ids: [], conector_id: "responsavel",
         conector_participante_id: null, forma_realizacao: "individual", participantes_identificacao: {},
         nucleo_id: "serra",
-      } satisfies Tables<"mapeamentos_ambientes">],
+      } as unknown as Tables<"mapeamentos_ambientes">],
     });
     render(<MapeamentoAmbiente />);
     expect(await screen.findByText("Ambiente teste")).toBeTruthy();

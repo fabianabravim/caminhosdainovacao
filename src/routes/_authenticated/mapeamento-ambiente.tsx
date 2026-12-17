@@ -43,33 +43,27 @@ function MapeamentoAmbientePage() {
     return <Navigate to="/mapeamento-ambiente" search={{}} replace />;
   }
 
-  return (
-    <AppShell
-      titulo={diagnostico ? "Diagnóstico de Perfil e Acesso" : "Mapeamento de ambientes"}
-      subtitulo={diagnostico ? "Verificação somente de leitura" : "Reconhecer · Dados Secundários"}
-      mostrarPontos={false}
-      ampla
-      jornadaResponsiva
-    >
-      {diagnostico === "perfil" ? (
-        <div className="space-y-5">
-          <Link to="/mapeamento-ambiente" search={{}} className="inline-flex min-h-10 items-center rounded-full border border-border px-4 text-sm font-semibold text-primary hover:bg-secondary">
-            Voltar ao Mapeamento de Ambientes
-          </Link>
-          <DiagnosticoPerfilAcesso />
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {permissao.data?.podeRevisar ? (
-            <Link to="/mapeamento-ambiente" search={{ diagnostico: "perfil" }} className="inline-flex min-h-10 items-center rounded-full border border-primary/25 bg-primary/5 px-4 text-sm font-semibold text-primary hover:bg-primary/10">
-              Diagnóstico de Perfil e Acesso
-            </Link>
-          ) : null}
-          <MeuNucleoProvider>
-            <MapeamentoAmbiente key={iniciarCadastro ? "missao" : "lista"} iniciarCadastro={iniciarCadastro} />
-          </MeuNucleoProvider>
-        </div>
-      )}
+  if (diagnostico === "perfil") return (
+    <AppShell titulo="Diagnóstico de Perfil e Acesso" subtitulo="Verificação somente de leitura" mostrarPontos={false} ampla jornadaResponsiva>
+      <div className="space-y-5">
+        <Link to="/mapeamento-ambiente" search={{}} className="inline-flex min-h-10 items-center rounded-full border border-border px-4 text-sm font-semibold text-primary hover:bg-secondary">
+          Voltar ao Mapeamento de Ambientes
+        </Link>
+        <DiagnosticoPerfilAcesso />
+      </div>
     </AppShell>
   );
+
+  return <MeuNucleoProvider>
+    <AppShell titulo="Mapeamento de ambientes" subtitulo="Reconhecer" mostrarPontos={false} ampla jornadaResponsiva>
+      <div className="space-y-4">
+        {permissao.data?.podeRevisar ? (
+          <Link to="/mapeamento-ambiente" search={{ diagnostico: "perfil" }} className="inline-flex min-h-10 items-center rounded-full border border-primary/25 bg-primary/5 px-4 text-sm font-semibold text-primary hover:bg-primary/10">
+            Diagnóstico de Perfil e Acesso
+          </Link>
+        ) : null}
+        <MapeamentoAmbiente key={iniciarCadastro ? "missao" : "lista"} iniciarCadastro={iniciarCadastro} />
+      </div>
+    </AppShell>
+  </MeuNucleoProvider>;
 }

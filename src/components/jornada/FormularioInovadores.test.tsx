@@ -29,12 +29,15 @@ describe("formulário do Instrumento 4 — Inovadores", () => {
     const props = { nucleoId: "serra", userId: "conector-1", onCancel: vi.fn(), onComplete: vi.fn() };
     const { unmount } = render(<FormularioInovadores {...props} entrevista={undefined} />);
 
+    fireEvent.click(screen.getByRole("button", { name: "Iniciar questionário" }));
     expect(screen.getByText("Roteiro semiestruturado · Instrumento 4")).toBeTruthy();
     expect(screen.queryByLabelText(/GPS/i)).toBeNull();
-    expect(document.querySelectorAll("textarea[id^='in-in_q']")).toHaveLength(13);
 
     fireEvent.change(document.getElementById("in-forma-realizacao") as HTMLSelectElement, { target: { value: "individual" } });
+    fireEvent.click(screen.getByRole("button", { name: /Bloco 1/ }));
+    expect(document.querySelector("textarea[id='in-in_q1_historia']")).toBeTruthy();
     fireEvent.change(document.getElementById("in-in_q1_historia") as HTMLTextAreaElement, { target: { value: "História preenchida para recuperação" } });
+    fireEvent.click(screen.getByRole("button", { name: /Caderno de Campo/ }));
     fireEvent.change(screen.getByLabelText("Caderno de Campo"), { target: { value: "Nota de campo salva" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar rascunho" }));
 
@@ -72,8 +75,11 @@ describe("formulário do Instrumento 4 — Inovadores", () => {
     } as EntrevistaOuvir;
     render(<FormularioInovadores {...props} entrevista={entrevistaRecuperada} />);
 
+    fireEvent.click(screen.getByRole("button", { name: /Bloco 1/ }));
     expect((document.getElementById("in-in_q1_historia") as HTMLTextAreaElement).value).toBe("História preenchida para recuperação");
+    fireEvent.click(screen.getByRole("button", { name: /Caderno de Campo/ }));
     expect((screen.getByLabelText("Caderno de Campo") as HTMLTextAreaElement).value).toBe("Nota de campo salva");
+    fireEvent.click(screen.getByRole("button", { name: /Identificação/ }));
     expect((document.getElementById("in-forma-realizacao") as HTMLSelectElement).value).toBe("individual");
   });
 });

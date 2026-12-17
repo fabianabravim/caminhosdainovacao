@@ -1,4 +1,14 @@
 @import "tailwindcss" source(none);
+
+@utility scrollbar-hidden {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @source "../src";
 @import "tw-animate-css";
 
@@ -109,6 +119,16 @@
   --brand-secondary-hover: color-mix(in oklab, var(--brand-secondary) 88%, white);
   --energy: oklch(0.82 0.17 83); /* âmbar de energia, uso pontual */
   --energy-soft: oklch(0.96 0.045 88);
+  --status-pending-bg: #FDF0CC;
+  --status-pending-fg: #7A5300;
+  --status-approved-bg: #DDF3E6;
+  --status-approved-fg: #1F6B45;
+  --status-adjustments-bg: #FDE3D3;
+  --status-adjustments-fg: #9A3F0B;
+  --status-neutral-bg: #ECEAF0;
+  --status-neutral-fg: #55505F;
+  --status-progress-bg: #ECE8F4;
+  --status-progress-fg: #463868;
 
   --background: oklch(0.985 0.004 295);
   --foreground: oklch(0.29 0.018 290);
@@ -152,6 +172,25 @@
 .rota-login-overlay {
   background: var(--login-overlay-mobile);
 }
+
+.painel-status {
+  display: inline-flex;
+  min-height: 1.75rem;
+  max-width: 100%;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 9999px;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.painel-status--pendente { color: var(--status-pending-fg); background: var(--status-pending-bg); }
+.painel-status--aprovado { color: var(--status-approved-fg); background: var(--status-approved-bg); }
+.painel-status--ajustes { color: var(--status-adjustments-fg); background: var(--status-adjustments-bg); }
+.painel-status--neutro { color: var(--status-neutral-fg); background: var(--status-neutral-bg); }
+.painel-status--andamento { color: var(--status-progress-fg); background: var(--status-progress-bg); }
 
 @media (min-width: 768px) {
   .rota-login-overlay {

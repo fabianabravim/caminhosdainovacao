@@ -36,6 +36,8 @@ export interface MeuNucleoState {
   progressoPorMovimento: Record<MovimentoId, number>;
   missoesPorMovimento: (m: MovimentoId) => MissaoTerritorialCalculada[];
   pontuacaoTotal: number;
+  /** Pontuação individual do Conector autenticado, pelas mesmas regras de aprovação e XP. */
+  pontuacaoConector: number;
   missoesConcluidas: number;
   missoesEmValidacao: number;
   atividadesEmValidacao: number;

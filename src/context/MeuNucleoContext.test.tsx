@@ -87,7 +87,7 @@ function preparar({
           : { data: [], error: null },
       then: (resolve: (resultado: unknown) => void) => {
         if (tabela === "pontuacoes_missoes") {
-          const data = filtros["referencia_tipo"] === "entrevista_ouvir" ? [{ pontos: 200 }] : [];
+          const data = filtros["referencia_tipo"] === "entrevista_ouvir" ? [{ referencia_id: "entrevista-1" }, { referencia_id: "entrevista-2" }] : [];
           return Promise.resolve({ data, error: null }).then(resolve);
         }
         if (tabela === "mapeamentos_ambientes") return Promise.resolve({ data: [], error: null }).then(resolve);
@@ -105,6 +105,13 @@ describe("acesso à Jornada", () => {
     mocks.compartilhadas.mockResolvedValue({ data: null, error: { code: "42703" } });
   });
   afterEach(cleanup);
+
+  it("mantém conteúdo público renderizado enquanto não há perfil autenticado disponível", async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: null }, error: new Error("sem sessão") });
+    render(<MeuNucleoProvider fallbackOnUnavailable><div>Descobertas públicas</div></MeuNucleoProvider>);
+    expect(await screen.findByText("Descobertas públicas")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("Acesso não disponível")).toBeNull());
+  });
 
   it("mantém o acesso autorizado mesmo quando a equipe e as atividades não podem ser consultadas", async () => {
     preparar({ erroDadosNucleo: true });
@@ -208,8 +215,8 @@ describe("acesso à Jornada", () => {
     expect(await screen.findByText("Conector de teste")).toBeTruthy();
     const dados: DadosAtividade = {
       tipoId: "escuta_territorial", data: "2026-12-04", municipio: "Serra", local: "",
-      titulo: "Escuta", descricao: "", atores: "", resultados: "", observacoes: "",
-      localizacao: "",
+      titulo: "Escuta", descricao: "", atores: "", resultados: "", observacoes: "Observações finais de teste",
+      localizacao: "", evidenciasIds: ["foto-teste"],
     };
     await expect(registrarAtividade(dados)).rejects.toThrow("missão válida e compatível");
     await expect(registrarAtividade({ ...dados, missaoId: "exp-ambiente" })).rejects.toThrow("missão válida e compatível");

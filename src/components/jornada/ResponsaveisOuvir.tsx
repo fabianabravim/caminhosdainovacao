@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
@@ -36,13 +36,43 @@ export function ResponsaveisOuvir({
   const nomeResponsavelIndividual = identificacao["responsavel_1_nome"] || atual?.nome;
   const nucleoResponsavelIndividual = identificacao["responsavel_1_nucleo"] || atual?.nucleo;
 
+  useEffect(() => {
+    if (forma !== "dupla" || !atual) return;
+
+    const primeiro = responsaveisOuvirKeys[0];
+    const segundo = responsaveisOuvirKeys[1];
+    const primeiroEhAutenticado = identificacao[primeiro.id] === userId;
+    const segundoEhAutenticado = identificacao[segundo.id] === userId;
+    const dadosPrimeiroAnterior = {
+      id: identificacao[primeiro.id] ?? "",
+      nome: identificacao[primeiro.nome] ?? "",
+      nucleo: identificacao[primeiro.nucleo] ?? "",
+    };
+
+    if (segundoEhAutenticado && dadosPrimeiroAnterior.id && dadosPrimeiroAnterior.id !== userId) {
+      aoAlterar(segundo.id, dadosPrimeiroAnterior.id);
+      aoAlterar(segundo.nome, dadosPrimeiroAnterior.nome);
+      aoAlterar(segundo.nucleo, dadosPrimeiroAnterior.nucleo);
+    } else if (segundoEhAutenticado && !primeiroEhAutenticado) {
+      aoAlterar(segundo.id, "");
+      aoAlterar(segundo.nome, "");
+      aoAlterar(segundo.nucleo, "");
+    }
+
+    if (!primeiroEhAutenticado || identificacao[primeiro.nome] !== atual.nome || identificacao[primeiro.nucleo] !== atual.nucleo) {
+      aoAlterar(primeiro.id, atual.id);
+      aoAlterar(primeiro.nome, atual.nome);
+      aoAlterar(primeiro.nucleo, atual.nucleo);
+    }
+  }, [forma, atual, userId, identificacao, aoAlterar]);
+
   function opcoes(indice: number): ConectorResponsavelOuvir[] {
     const chave = responsaveisOuvirKeys[indice]!;
     const outraChave = responsaveisOuvirKeys[indice === 0 ? 1 : 0]!;
     const selecionado = identificacao[chave.id];
     const outroSelecionado = identificacao[outraChave.id];
-    const resultado = lista.filter(({ id: conectorId }) => conectorId !== outroSelecionado);
-    if (selecionado && !resultado.some(({ id: conectorId }) => conectorId === selecionado)) {
+    const resultado = lista.filter(({ id: conectorId }) => conectorId !== outroSelecionado && (indice !== 1 || conectorId !== userId));
+    if (selecionado && !(indice === 1 && selecionado === userId) && !resultado.some(({ id: conectorId }) => conectorId === selecionado)) {
       const nome = identificacao[chave.nome];
       const nucleo = identificacao[chave.nucleo];
       if (nome && nucleo) resultado.push({ id: selecionado, nome, nucleo });
@@ -89,9 +119,17 @@ export function ResponsaveisOuvir({
 
       {forma === "dupla" ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          {responsaveisOuvirKeys.map((chave, indice) => (
+          {responsaveisOuvirKeys.map((chave, indice) => indice === 0 ? (
+            <div key={chave.id} className="space-y-1 text-sm" aria-live="polite">
+              <p className="block font-medium">Integrante 1 · Conector autenticado</p>
+              {atual ? <p>{rotuloConectorOuvir(atual)}</p> : identificacao[chave.id] === userId && identificacao[chave.nome] && identificacao[chave.nucleo]
+                ? <p>{rotuloConectorOuvir({ nome: identificacao[chave.nome]!, nucleo: identificacao[chave.nucleo]! })}</p>
+                : consulta.isPending ? <p role="status">Carregando identificação...</p>
+                  : <p role="alert" className="text-destructive">Não foi possível identificar o Conector autenticado.</p>}
+            </div>
+          ) : (
             <label key={chave.id} htmlFor={`${id}-${chave.id}`} className="block text-sm font-medium">
-              Conector responsável {indice + 1} <span className="text-destructive" aria-hidden="true">*</span>
+              Integrante 2 · outro Conector <span className="text-destructive" aria-hidden="true">*</span>
               <select
                 id={`${id}-${chave.id}`}
                 className={inputClass}

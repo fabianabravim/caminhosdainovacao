@@ -22,36 +22,3 @@ export function DimensoesGrid() {
     </div>
   );
 }
-
-export function DimensoesBarras() {
-  const max = Math.max(...Object.values(progressoDimensoes));
-  return (
-    <div className="panel rounded-2xl p-4">
-      <p className="font-display text-sm font-semibold">Equilíbrio das 4 dimensões</p>
-      <div className="mt-4 flex h-36 items-end justify-between gap-3">
-        {dimensoes.map((d) => {
-          const v = progressoDimensoes[d.id];
-          return (
-            <div key={d.id} className="flex flex-1 flex-col items-center gap-2">
-              <span className="text-[0.68rem] font-semibold" style={{ color: d.colorVar }}>
-                {v}%
-              </span>
-              <div className="flex w-full flex-1 items-end">
-                <div
-                  className="w-full rounded-t-lg transition-[height] duration-700"
-                  style={{
-                    height: `${(v / max) * 100}%`,
-                    background: `linear-gradient(180deg, ${d.colorVar}, color-mix(in oklab, ${d.colorVar} 25%, transparent))`,
-                    boxShadow: `0 0 22px -8px ${d.colorVar}`,
-                  }}
-                />
-              </div>
-              <span className="text-base leading-none">{d.icone}</span>
-              <span className="text-[0.62rem] text-muted-foreground">{d.nome}</span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}

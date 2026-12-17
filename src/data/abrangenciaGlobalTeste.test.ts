@@ -26,15 +26,12 @@ describe("abrangência global do Conector de teste", () => {
     expect(podeUsarAbrangenciaGlobalTeste({ ...base, ...alteracao })).toBe(false);
   });
 
-  it("limita Conector real ao próprio Núcleo", () => {
-    expect(nucleoPermitidoNoMapeamento({ global: false, nucleoDoPerfil: "serra", nucleoSelecionado: "serra", nucleosDisponiveis: ["serra", "colatina"] })).toBe(true);
-    expect(nucleoPermitidoNoMapeamento({ global: false, nucleoDoPerfil: "serra", nucleoSelecionado: "colatina", nucleosDisponiveis: ["serra", "colatina"] })).toBe(false);
+  it("mantém o Conector comum restrito ao próprio Núcleo", () => {
+    expect(nucleoPermitidoNoMapeamento({ global: false, nucleoDoPerfil: "serra", nucleoSelecionado: "serra" })).toBe(true);
+    expect(nucleoPermitidoNoMapeamento({ global: false, nucleoDoPerfil: "serra", nucleoSelecionado: "colatina" })).toBe(false);
   });
 
-  it("permite ao Conector global escolher núcleos disponíveis e rejeita IDs fora da lista", () => {
-    const nucleos = ["serra", "colatina"];
-    expect(nucleoPermitidoNoMapeamento({ global: true, nucleoDoPerfil: null, nucleoSelecionado: "serra", nucleosDisponiveis: nucleos })).toBe(true);
-    expect(nucleoPermitidoNoMapeamento({ global: true, nucleoDoPerfil: null, nucleoSelecionado: "colatina", nucleosDisponiveis: nucleos })).toBe(true);
-    expect(nucleoPermitidoNoMapeamento({ global: true, nucleoDoPerfil: null, nucleoSelecionado: "outro", nucleosDisponiveis: nucleos })).toBe(false);
+  it("não permite escolher Núcleo territorial no escopo global de teste", () => {
+    expect(nucleoPermitidoNoMapeamento({ global: true, nucleoDoPerfil: null, nucleoSelecionado: "serra" })).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { municipiosDoNucleo } from "@/data/municipiosNucleo";
+import { municipiosES } from "@/lib/municipiosES";
 
 const inputClass =
   "min-h-11 w-full rounded-md border border-border/80 bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 disabled:cursor-not-allowed disabled:opacity-60";
@@ -12,12 +13,12 @@ export function MunicipioNucleoSelect({
   label = "Município",
 }: {
   id: string;
-  nucleoId: string;
+  nucleoId: string | null;
   value: string;
   onChange: (municipio: string) => void;
   label?: string;
 }) {
-  const municipios = municipiosDoNucleo(nucleoId);
+  const municipios = nucleoId ? municipiosDoNucleo(nucleoId) : municipiosES.map(({ nome }) => nome);
   const nucleoAnterior = useRef(nucleoId);
   const municipioLegado = Boolean(value) && !municipios.includes(value);
 
@@ -29,7 +30,7 @@ export function MunicipioNucleoSelect({
   }, [nucleoId, onChange]);
 
   const mensagem = !nucleoId
-    ? "Selecione primeiro o Núcleo Territorial."
+    ? null
     : municipioLegado && municipios.length === 0
       ? `Não há municípios cadastrados para este Núcleo. O município anterior “${value}” foi preservado; não é possível enviar a entrevista.`
       : municipios.length === 0
@@ -48,14 +49,12 @@ export function MunicipioNucleoSelect({
         id={id}
         className={`${inputClass} mt-1.5`}
         value={municipioLegado ? "" : value}
-        disabled={!nucleoId || municipios.length === 0}
+        disabled={municipios.length === 0}
         required
         aria-describedby={mensagem ? `${id}-ajuda` : undefined}
         onChange={(event) => onChange(event.target.value)}
       >
-        <option value="">
-          {nucleoId ? "Selecione o município" : "Selecione primeiro o Núcleo Territorial"}
-        </option>
+        <option value="">Selecione o município</option>
         {municipios.map((municipio) => (
           <option key={municipio} value={municipio}>
             {municipio}

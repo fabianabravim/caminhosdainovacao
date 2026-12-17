@@ -33,12 +33,13 @@ export type Database = {
           origem_dados_secundarios: boolean
           fonte_contribuicao: string | null
           id: string
+          is_test: boolean
           local: string
           localizacao: string
           missao_id: string | null
           missoes_relacionadas: string[]
           municipio: string
-          nucleo_id: string
+          nucleo_id: string | null
           observacoes: string
           resultados: string
           status: string
@@ -64,12 +65,13 @@ export type Database = {
           origem_dados_secundarios?: boolean
           fonte_contribuicao?: string | null
           id?: string
+          is_test?: boolean
           local?: string
           localizacao?: string
           missao_id?: string | null
           missoes_relacionadas?: string[]
           municipio?: string
-          nucleo_id: string
+          nucleo_id: string | null
           observacoes?: string
           resultados?: string
           status?: string
@@ -95,12 +97,13 @@ export type Database = {
           origem_dados_secundarios?: boolean
           fonte_contribuicao?: string | null
           id?: string
+          is_test?: boolean
           local?: string
           localizacao?: string
           missao_id?: string | null
           missoes_relacionadas?: string[]
           municipio?: string
-          nucleo_id?: string
+          nucleo_id?: string | null
           observacoes?: string
           resultados?: string
           status?: string
@@ -126,6 +129,7 @@ export type Database = {
           created_at: string
           demonstrativo: boolean
           email: string
+          global_test_scope: boolean
           id: string
           nome: string
           nucleo_id: string | null
@@ -139,6 +143,7 @@ export type Database = {
           created_at?: string
           demonstrativo?: boolean
           email: string
+          global_test_scope?: boolean
           id?: string
           nome: string
           nucleo_id?: string | null
@@ -152,6 +157,7 @@ export type Database = {
           created_at?: string
           demonstrativo?: boolean
           email?: string
+          global_test_scope?: boolean
           id?: string
           nome?: string
           nucleo_id?: string | null
@@ -261,6 +267,7 @@ export type Database = {
           caminho: string
           fonte: string
           pronta: boolean
+          is_test: boolean
           atividade_id: string | null
           mapeamento_id: string | null
           criada_em: string
@@ -270,37 +277,39 @@ export type Database = {
           autor_id: string
           fonte?: string
           pronta?: boolean
+          is_test?: boolean
           atividade_id?: string | null
           mapeamento_id?: string | null
           criada_em?: string
         }
         Update: {
           pronta?: boolean
+          is_test?: boolean
         }
         Relationships: []
       }
       mapeamentos_suportes: {
         Row: {
-          id: string; conector_id: string; nucleo_id: string; conector_participante_id: string | null
+          id: string; conector_id: string; nucleo_id: string | null; conector_participante_id: string | null
           forma_realizacao: Database["public"]["Enums"]["forma_realizacao_atividade"]
           participantes_identificacao: Json; municipio: string | null; ano_referencia: number | null
           tipo: Database["public"]["Enums"]["tipo_suporte_mapeado"] | null
           status: "rascunho" | "em_validacao" | "ajustes_solicitados" | "aprovado"
           versao_atual: number; chave_cadastro: string; assinatura_envio: string | null; evidencias_ids: string[]
-          criado_em: string; atualizado_em: string; enviado_em: string | null
+          criado_em: string; atualizado_em: string; enviado_em: string | null; is_test: boolean
         }
         Insert: never
         Update: never
         Relationships: []
       }
       respostas_mapeamento_suporte: {
-        Row: { suporte_id: string; versao: number; versao_catalogo: number; respostas: Json; criada_em: string }
+        Row: { suporte_id: string; versao: number; versao_catalogo: number; respostas: Json; criada_em: string; is_test: boolean }
         Insert: never
         Update: never
         Relationships: []
       }
       revisoes_mapeamento_suporte: {
-        Row: { suporte_id: string; versao: number; revisor_id: string; decisao: string; comentario: string; criada_em: string }
+        Row: { suporte_id: string; versao: number; revisor_id: string; decisao: string; comentario: string; criada_em: string; is_test: boolean }
         Insert: never
         Update: never
         Relationships: []
@@ -315,9 +324,10 @@ export type Database = {
           conector_id: string
           created_at: string
           id: string
+          is_test: boolean
           municipio: string | null
           nome: string | null
-          nucleo_id: string
+          nucleo_id: string | null
           possivel_duplicado: boolean
           possivel_duplicado_de: string | null
           status: string
@@ -335,9 +345,10 @@ export type Database = {
           conector_id: string
           created_at?: string
           id?: string
+          is_test?: boolean
           municipio?: string | null
           nome?: string | null
-          nucleo_id: string
+          nucleo_id: string | null
           possivel_duplicado?: boolean
           possivel_duplicado_de?: string | null
           status?: string
@@ -355,9 +366,10 @@ export type Database = {
           conector_id?: string
           created_at?: string
           id?: string
+          is_test?: boolean
           municipio?: string | null
           nome?: string | null
-          nucleo_id?: string
+          nucleo_id?: string | null
           possivel_duplicado?: boolean
           possivel_duplicado_de?: string | null
           status?: string
@@ -380,6 +392,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          is_test: boolean
           mapeamento_id: string
           respostas: Json
           versao: number
@@ -414,6 +427,7 @@ export type Database = {
           created_at: string
           decisao: string
           id: string
+          is_test: boolean
           mapeamento_id: string
           revisor_id: string
         }
