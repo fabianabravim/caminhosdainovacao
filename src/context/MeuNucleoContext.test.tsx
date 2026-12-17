@@ -87,7 +87,7 @@ function preparar({
           : { data: [], error: null },
       then: (resolve: (resultado: unknown) => void) => {
         if (tabela === "pontuacoes_missoes") {
-          const data = filtros["referencia_tipo"] === "entrevista_ouvir" ? [{ pontos: 200 }] : [];
+          const data = filtros["referencia_tipo"] === "entrevista_ouvir" ? [{ referencia_id: "entrevista-1" }, { referencia_id: "entrevista-2" }] : [];
           return Promise.resolve({ data, error: null }).then(resolve);
         }
         if (tabela === "mapeamentos_ambientes") return Promise.resolve({ data: [], error: null }).then(resolve);

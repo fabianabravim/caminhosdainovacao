@@ -6,7 +6,7 @@ import { criarEnvioUnico, errosFormulario, formularioAlterado, vinculoRegistro, 
 import { ArrowLeft, Building2, Check, FileText, Handshake, Link as LinkIcon, Plus, X, type LucideIcon } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { missoesComTipoAtividadeInterno, tipoAtividadeMap, tiposAtividadeParaPerfil, tipoAtividadePorFonte, tiposAtividade } from "@/data/atividades.config";
+import { missoesComTipoAtividadeInterno, tipoAtividadeMap, tiposAtividadeParaPerfil, tipoAtividadePorFonte } from "@/data/atividades.config";
 import { AjudaInovacao } from "@/components/jornada/AjudaInovacao";
 import { useMeuNucleo, type ResultadoRegistro } from "@/context/meuNucleoBase";
 import { missaoTerritorialMap } from "@/data/missoes.config";
@@ -297,6 +297,9 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
   const missaoOrigem = missaoId ? missaoTerritorialMap[missaoId] : undefined;
   const tipoAtividadeDerivadoDaMissao = Boolean(missaoId && missoesComTipoAtividadeInterno.has(missaoId));
   const tipoIdDerivado = missaoOrigem ? tipoAtividadePorFonte(missaoOrigem.fonteProgresso)?.id : undefined;
+  const tiposDisponiveis = tiposAtividadeParaPerfil(perfil.perfil, rascunho?.tipoId);
+  const tipoPadrao = tiposDisponiveis[0]?.id ?? "";
+  const tipoPresetNovo = preset.tipoId && !tipoAtividadeMap[preset.tipoId]?.legado ? preset.tipoId : undefined;
   const novoRelatorio = (rascunho?.tipoId ?? preset.tipoId) === "relatorio";
   const [resultado, setResultado] = useState<ResultadoRegistro | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -304,8 +307,8 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
 
   const [inicial] = useState<FormularioAtividade>(() => ({
     tipoId: tipoAtividadeDerivadoDaMissao
-      ? tipoIdDerivado ?? rascunho?.tipoId ?? preset.tipoId ?? ""
-      : rascunho?.tipoId ?? preset.tipoId ?? tiposAtividade[0]?.id ?? "",
+      ? tipoIdDerivado ?? rascunho?.tipoId ?? tipoPresetNovo ?? tipoPadrao
+      : rascunho?.tipoId ?? tipoPresetNovo ?? tipoPadrao,
     data: rascunho?.data ?? "",
     municipio: rascunho?.municipio ?? "",
     local: rascunho?.local ?? "",
@@ -488,9 +491,9 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
             {!tipoAtividadeDerivadoDaMissao ? <div>
               <label className={rotuloCls} htmlFor="atv-tipo">Tipo de atividade (obrigatório)</label>
               <select id="atv-tipo" className={campo} value={form.tipoId} onChange={set("tipoId")} {...atributos("tipoId")}>
-                {tiposAtividadeParaPerfil(perfil.perfil).map((t) => (
+                {tiposDisponiveis.map((t) => (
                   <option key={t.id} value={t.id}>
-                    {t.icone} {t.rotulo}
+                    {t.icone} {t.rotulo}{t.legado ? " · Legado" : ""}
                   </option>
                 ))}
               </select>{erroCampo("tipoId")}

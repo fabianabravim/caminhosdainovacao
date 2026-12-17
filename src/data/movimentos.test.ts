@@ -36,12 +36,14 @@ describe("movimentos oficiais", () => {
     expect(missoesDoMovimento(missoesTerritorio, movimento)).toHaveLength(quantidade);
   });
 
-  it("recompensas fixas 380/400/0/0 e total fixo 780 (sem missões descontinuadas)", () => {
-    expect(pontuacaoTotalMovimento(missoesTerritorio, "reconhecer")).toBe(380);
-    expect(pontuacaoTotalMovimento(missoesTerritorio, "ouvir")).toBe(400);
+  it("não soma bônus de meta e mantém OUVIR como XP fixo por registro", () => {
+    expect(pontuacaoTotalMovimento(missoesTerritorio, "reconhecer")).toBe(0);
+    expect(pontuacaoTotalMovimento(missoesTerritorio, "ouvir")).toBe(0);
     expect(pontuacaoTotalMovimento(missoesTerritorio, "traduzir")).toBe(0);
     expect(pontuacaoTotalMovimento(missoesTerritorio, "articular")).toBe(0);
-    expect(missoesTerritorio.filter((m) => !m.pontuacaoPorRegistro && m.ativo).reduce((s, m) => s + m.pontuacao, 0)).toBe(780);
+    expect(missoesTerritorio.filter((m) => m.pontuacaoOficial && !m.pontuacaoPorRegistro).reduce((s, m) => s + m.pontuacao, 0)).toBe(0);
+    expect(missoesTerritorio.filter((m) => m.legado).every((m) => !m.pontuacaoOficial)).toBe(true);
+    expect(missoesTerritorio.find((missao) => missao.id === "exp-escuta")).toMatchObject({ pontuacao: 100, pontuacaoPorRegistro: true, pontuacaoOficial: true, metaTotal: 0 });
     expect(missoesDoMovimento(missoesTerritorio, "traduzir").map(({ id }) => id)).toEqual([
       "des-mapeamento-oportunidades",
       "des-mapeamento-lacunas",
@@ -49,13 +51,13 @@ describe("movimentos oficiais", () => {
     expect(missoesDoMovimento(missoesTerritorio, "articular").map(({ id }) => id)).toEqual(["tra-articulacoes-realizadas"]);
   });
 
-  it("progresso usa apenas o progresso aprovado e respeita a meta", () => {
+  it("não aplica meta percentual a OUVIR, que pontua por entrevista aprovada", () => {
     const calc = missoesTerritorio.map((m) => ({
       ...m,
       progressoAtual: m.id === "exp-escuta" ? 99 : 0, // excesso não ultrapassa a meta
     }));
     const p = calcularProgressoPorMovimento(calc);
-    expect(p.ouvir).toBe(60); // 6 de 10 (6 escutas + 4 oportunidades)
+    expect(p.ouvir).toBe(0);
     expect(p.reconhecer).toBe(0);
     expect(p.traduzir).toBe(0);
   });

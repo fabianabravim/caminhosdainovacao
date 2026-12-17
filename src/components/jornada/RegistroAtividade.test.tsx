@@ -138,6 +138,27 @@ describe("Seleção por movimento e missão", () => {
     expect(tiposAtividadeParaPerfil("ADMINISTRADOR").some((tipo) => tipo.id === "relatorio")).toBe(true);
   });
 
+  it("oculta tipos legados em novos cadastros e os mantém disponíveis para retomar registros existentes", () => {
+    const tiposLegados = ["mapeamento_ativo", "identificacao_iniciativa", "identificacao_oportunidade"];
+    const novos = tiposAtividadeParaPerfil("CONECTOR").map(({ id }) => id);
+    expect(novos).not.toEqual(expect.arrayContaining(tiposLegados));
+    for (const id of tiposLegados) {
+      expect(tiposAtividadeParaPerfil("CONECTOR", id).some((tipo) => tipo.id === id && tipo.legado)).toBe(true);
+    }
+  });
+
+  it("mantém atividades antigas visíveis e identificadas como legado", () => {
+    atividadesMock.push({
+      id: "atividade-legada", conectorId: "responsavel", tipoId: "mapeamento_ativo",
+      titulo: "Ator cadastrado historicamente", data: "2026-10-22", municipio: "Serra",
+      status: "aprovada", criadoEm: "2026-10-22", missoesRelacionadas: [],
+    });
+    render(<RegistroAtividadeProvider><MinhasAtividades /></RegistroAtividadeProvider>);
+    expect(screen.getByRole("heading", { name: "Ator cadastrado historicamente" })).toBeTruthy();
+    expect(screen.getByText(/Mapeamento de ator\/ativo/)).toBeTruthy();
+    expect(screen.getByText("· Legado")).toBeTruthy();
+  });
+
   it("Coordenação consulta relatórios antigos e pode iniciar um novo", async () => {
     perfilMock.current = "COORDENACAO";
     atividadesMock.push({
@@ -386,6 +407,15 @@ describe("tipo genérico derivado para modalidades ARTICULAR", () => {
 });
 
 describe("Etapa 3A sem persistência", () => {
+  it("não oferece tipos legados no seletor de um novo registro", async () => {
+    await abrir();
+    const seletor = screen.getByLabelText<HTMLSelectElement>("Tipo de atividade (obrigatório)");
+    const idsDisponiveis = [...seletor.options].map(({ value }) => value);
+    expect(idsDisponiveis).not.toEqual(expect.arrayContaining([
+      "mapeamento_ativo", "identificacao_iniciativa", "identificacao_oportunidade",
+    ]));
+  });
+
   it("gerencia as fotos no formulário genérico sem submeter ou perder os campos", async () => {
     await abrir();
     await preencher(false);
@@ -474,7 +504,7 @@ describe("Etapa 3A sem persistência", () => {
   it("impede que o tipo escolhido atribua a atividade a uma missão incompatível", async () => {
     const { user } = await abrir();
     await preencher();
-    await user.selectOptions(screen.getByLabelText("Tipo de atividade (obrigatório)"), "mapeamento_ativo");
+    await user.selectOptions(screen.getByLabelText("Tipo de atividade (obrigatório)"), "visita_territorial");
     await user.click(screen.getByRole("button", { name: "ENVIAR REGISTRO" }));
     expect(screen.getByText("Selecione um tipo compatível com esta missão.")).toBeDefined();
     expect(registrar).not.toHaveBeenCalled();

@@ -9,9 +9,9 @@ import {
 } from "@/data/missoes.config";
 import { tipoAtividadeMap } from "@/data/atividades.config";
 import { calcularProgressoPorMovimento, missoesDoMovimento } from "@/data/movimentos";
-import { calcularMissoes, reconciliarPontuacaoHistorica, somarPontuacao } from "@/data/pontuacao";
+import { calcularMissoes, somarPontuacao } from "@/data/pontuacao";
 import { missaoArticulacoesRealizadasId } from "@/data/articulacoesRealizadas";
-import { contribuicoesProgressoSuporte, missaoSuporteId } from "@/data/mapeamentoSuporte";
+import { contribuicoesProgressoSuporte } from "@/data/mapeamentoSuporte";
 import { MeuNucleoContext, type MeuNucleoState } from "@/context/meuNucleoBase";
 import { supabase } from "@/integrations/supabase/client";
 import { vincularPerfilAutorizado } from "@/lib/acesso.functions";
@@ -105,8 +105,7 @@ export function MeuNucleoProvider({ children, fallbackOnUnavailable = false }: {
   const [mapeamentosAmbienteAprovados, setMapeamentosAmbienteAprovados] = useState<RegistroJornada[]>([]);
   const [mapeamentosAmbienteDoConector, setMapeamentosAmbienteDoConector] = useState<RegistroJornada[]>([]);
   const [mapeamentosSuporte, setMapeamentosSuporte] = useState<RegistroJornada[]>([]);
-  const [pontosSuporteHistoricos, setPontosSuporteHistoricos] = useState(0);
-  const [pontosEntrevistasOuvir, setPontosEntrevistasOuvir] = useState(0);
+  const [entrevistasOuvirAprovadas, setEntrevistasOuvirAprovadas] = useState<string[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [abrangenciaGlobalTeste, setAbrangenciaGlobalTeste] = useState(false);
@@ -263,8 +262,7 @@ export function MeuNucleoProvider({ children, fallbackOnUnavailable = false }: {
       setMapeamentosAmbienteAprovados([]);
       setMapeamentosAmbienteDoConector([]);
       setMapeamentosSuporte([]);
-      setPontosSuporteHistoricos(0);
-      setPontosEntrevistasOuvir(0);
+      setEntrevistasOuvirAprovadas([]);
       return;
     }
     let ativo = true;
@@ -288,19 +286,12 @@ export function MeuNucleoProvider({ children, fallbackOnUnavailable = false }: {
   useEffect(() => {
     if (!perfil) return;
     let ativo = true;
-    void supabase.from("pontuacoes_missoes").select("pontos")
-      .eq("user_id", perfil.userId).eq("missao_id", missaoSuporteId)
-      .then(({ data, error }) => {
-        if (!ativo) return;
-        if (error) return;
-        setPontosSuporteHistoricos((data ?? []).reduce((total, item) => total + item.pontos, 0));
-      });
-    void supabase.from("pontuacoes_missoes").select("pontos")
+    void supabase.from("pontuacoes_missoes").select("referencia_id")
       .eq("user_id", perfil.userId).eq("missao_id", "exp-escuta").eq("referencia_tipo", "entrevista_ouvir")
       .then(({ data, error }) => {
         if (!ativo) return;
         if (error) return;
-        setPontosEntrevistasOuvir((data ?? []).reduce((total, item) => total + item.pontos, 0));
+        setEntrevistasOuvirAprovadas([...new Set((data ?? []).map((item) => item.referencia_id))]);
       });
     void supabase.from("mapeamentos_suportes").select("id,municipio,tipo,status,criado_em")
       .eq("conector_id", perfil.userId).neq("status", "rascunho")
@@ -380,9 +371,17 @@ export function MeuNucleoProvider({ children, fallbackOnUnavailable = false }: {
       if (!missaoId || !a.fonteContribuicao) return [];
       return [{ id: `reg-${a.id}`, missaoId, fonte: a.fonteContribuicao, titulo: a.titulo, descricao: a.descricao, data: a.data, local: a.local, atores: a.atores, resultado: a.resultados, localizacao: a.localizacao, municipio: a.municipio || undefined, anexoNome: a.evidenciaFoto ?? a.evidenciaDocumento, statusValidacao: statusValidacaoDe(a.status), criadoEm: a.criadoEm }];
     });
-    const missoes = calcularMissoes(abrangenciaGlobalTeste ? [] : [...registros, ...mapeamentosAmbienteAprovados, ...mapeamentosSuporte]);
-    const registrosPessoais: RegistroJornada[] = abrangenciaGlobalTeste ? [] : atividades.flatMap((atividade) => {
-      if (atividade.conectorId !== perfil.userId || atividade.demonstrativo || atividade.status === "rascunho") return [];
+    const entrevistasOuvir = entrevistasOuvirAprovadas.map((id) => ({ id: `ouvir:${id}`, missaoId: "exp-escuta", statusValidacao: "aprovado" as const }));
+    const comoContribuicoes = (itens: readonly RegistroJornada[]) => itens.map((registro) => ({
+      id: registro.id,
+      missaoId: registro.missaoId,
+      statusValidacao: registro.statusValidacao,
+      pontuavel: registro.missaoId !== "exp-escuta",
+    }));
+    const missoes = calcularMissoes(abrangenciaGlobalTeste ? [] : [...comoContribuicoes([...registros, ...mapeamentosAmbienteAprovados, ...mapeamentosSuporte]), ...entrevistasOuvir]);
+    const atividadesPessoais = [...new Map([...atividades, ...atividadesCompartilhadas].map((item) => [item.id, item])).values()];
+    const registrosPessoais: RegistroJornada[] = abrangenciaGlobalTeste ? [] : atividadesPessoais.flatMap((atividade) => {
+      if ((atividade.conectorId !== perfil.userId && atividade.conectorParticipanteId !== perfil.userId) || atividade.demonstrativo || atividade.status === "rascunho") return [];
       const missaoId = atividade.missaoId ?? atividade.missoesRelacionadas[0];
       if (!missaoId || !atividade.fonteContribuicao) return [];
       return [{ id: `reg-${atividade.id}`, missaoId, fonte: atividade.fonteContribuicao,
@@ -392,9 +391,17 @@ export function MeuNucleoProvider({ children, fallbackOnUnavailable = false }: {
         anexoNome: atividade.evidenciaFoto ?? atividade.evidenciaDocumento,
         statusValidacao: statusValidacaoDe(atividade.status), criadoEm: atividade.criadoEm }];
     });
-    const missoesPessoais = calcularMissoes(abrangenciaGlobalTeste ? [] : [...registrosPessoais, ...mapeamentosAmbienteDoConector, ...mapeamentosSuporte]);
-    const suportePessoalCalculado = (missoesPessoais.find((m) => m.id === missaoSuporteId)?.progressoAtual ?? 0)
-      * (missoesPessoais.find((m) => m.id === missaoSuporteId)?.pontuacao ?? 0);
+    const missoesPessoais = calcularMissoes(abrangenciaGlobalTeste ? [] : [...comoContribuicoes([...registrosPessoais, ...mapeamentosAmbienteDoConector, ...mapeamentosSuporte]), ...entrevistasOuvir]);
+    const pontosArticulacoesTerritoriais = (missoes.find((missao) => missao.id === missaoArticulacoesRealizadasId)?.registrosPontuaveis ?? 0)
+      * (missoes.find((missao) => missao.id === missaoArticulacoesRealizadasId)?.pontuacao ?? 0);
+    const atividadesArticulacoesAprovadasDoConector = new Set(atividadesPessoais.filter((atividade) =>
+      atividade.conectorId === perfil.userId && !atividade.demonstrativo
+      && atividade.tipoId === "articulacoes_realizadas"
+      && atividade.missaoId === missaoArticulacoesRealizadasId
+      && atividade.status === "aprovada",
+    ).map(({ id }) => id));
+    const pontosArticulacoesDoConector = atividadesArticulacoesAprovadasDoConector.size
+      * (missoesPessoais.find((missao) => missao.id === missaoArticulacoesRealizadasId)?.pontuacao ?? 0);
     const progressoPorDimensao = Object.fromEntries(ordemDimensoes.map((d) => {
       const feito = missoes.filter((m) => m.dimensao === d && m.metaTotal > 0).reduce((s, m) => s + m.progressoAtual, 0);
       const meta = metaTotalDimensao(d);
@@ -407,20 +414,6 @@ export function MeuNucleoProvider({ children, fallbackOnUnavailable = false }: {
     const metaGeral = missoes.reduce((s, m) => s + m.metaTotal, 0);
     const feitoGeral = missoes.filter((m) => m.metaTotal > 0).reduce((s, m) => s + m.progressoAtual, 0);
     const individuais = atividades.filter((a) => a.conectorId === perfil.userId);
-    const missaoSuporteCalculada = missoes.find((m) => m.id === missaoSuporteId);
-    const pontosSuporteCalculados = (missaoSuporteCalculada?.progressoAtual ?? 0)
-      * (missaoSuporteCalculada?.pontuacao ?? 0);
-    const missaoArticulacoesCalculada = missoes.find((m) => m.id === missaoArticulacoesRealizadasId);
-    const pontosArticulacoesTerritoriais = (missaoArticulacoesCalculada?.progressoAtual ?? 0)
-      * (missaoArticulacoesCalculada?.pontuacao ?? 0);
-    const atividadesArticulacoesAprovadasDoConector = new Set(atividades.filter((atividade) =>
-      !atividade.demonstrativo && atividade.conectorId === perfil.userId
-      && atividade.tipoId === "articulacoes_realizadas"
-      && atividade.missaoId === missaoArticulacoesRealizadasId
-      && atividade.status === "aprovada",
-    ).map(({ id }) => id));
-    const pontosArticulacoesDoConector = atividadesArticulacoesAprovadasDoConector.size
-      * (missaoArticulacoesCalculada?.pontuacao ?? 0);
     return {
       perfil,
       abrangenciaGlobalTeste,
@@ -438,15 +431,9 @@ export function MeuNucleoProvider({ children, fallbackOnUnavailable = false }: {
       progressoPorMovimento: calcularProgressoPorMovimento(missoes),
       missoesPorMovimento: (mov) => missoesDoMovimento(missoes, mov),
       pontuacaoTotal: abrangenciaGlobalTeste ? 0 : somarPontuacao(missoes)
-        - pontosSuporteCalculados
-        + reconciliarPontuacaoHistorica(pontosSuporteCalculados, pontosSuporteHistoricos)
         - pontosArticulacoesTerritoriais
-        + pontosArticulacoesDoConector
-        + pontosEntrevistasOuvir,
-      pontuacaoConector: abrangenciaGlobalTeste ? 0 : somarPontuacao(missoesPessoais)
-        - suportePessoalCalculado
-        + reconciliarPontuacaoHistorica(suportePessoalCalculado, pontosSuporteHistoricos)
-        + pontosEntrevistasOuvir,
+        + pontosArticulacoesDoConector,
+      pontuacaoConector: abrangenciaGlobalTeste ? 0 : somarPontuacao(missoesPessoais),
       missoesConcluidas: missoes.filter((m) => m.status === "concluida").length,
       missoesEmValidacao: missoes.filter((m) => m.status === "validacao").length,
       atividadesEmValidacao: atividades.filter((a) => a.status === "em_validacao").length,
@@ -454,7 +441,7 @@ export function MeuNucleoProvider({ children, fallbackOnUnavailable = false }: {
       indicadoresIndividuais: indicadoresIndividuais.map((i) => ({ ...i, valor: i.fonte ? individuais.filter((a) => a.fonteContribuicao === i.fonte && a.status === "aprovada").length : 0 })),
       registrarAtividade,
     };
-  }, [abrangenciaGlobalTeste, atividades, atividadesCompartilhadas, conectoresNucleo, mapeamentosAmbienteAprovados, mapeamentosSuporte, perfil, pontosEntrevistasOuvir, pontosSuporteHistoricos, registrarAtividade]);
+  }, [abrangenciaGlobalTeste, atividades, atividadesCompartilhadas, conectoresNucleo, entrevistasOuvirAprovadas, mapeamentosAmbienteAprovados, mapeamentosAmbienteDoConector, mapeamentosSuporte, perfil, registrarAtividade]);
 
   if (carregando) return fallbackOnUnavailable ? children : <div className="topo-lines grid min-h-[60vh] place-items-center text-sm text-muted-foreground"><div className="text-center"><span className="mx-auto mb-3 block h-8 w-8 animate-spin rounded-full border-2 border-primary/20 border-t-primary" /><p>Carregando sua Jornada…</p></div></div>;
   if (erro || !value) return fallbackOnUnavailable ? children : <div className="topo-lines min-h-[70vh] px-5 py-16"><div className="panel mx-auto max-w-md rounded-lg p-6 text-center"><h2 className="text-lg font-semibold">Acesso não disponível</h2><p className="mt-2 text-sm text-muted-foreground">{erro ?? "Este perfil não possui um Núcleo Territorial vinculado."}</p></div></div>;

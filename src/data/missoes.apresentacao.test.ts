@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { apresentacaoDoMovimento, apresentacaoMissoes, textosPontuacaoCartao } from "@/data/missoes.apresentacao";
-import { missoesTerritorio } from "@/data/missoes.config";
+import { apresentacaoDoMovimento, apresentacaoMissoes, missoesExibidasConector, textosPontuacaoCartao } from "@/data/missoes.apresentacao";
+import { missoesTerritorio, missaoTerritorialMap } from "@/data/missoes.config";
 import { movimentoPorMissao, missoesDoMovimento, ordemMovimentos } from "@/data/movimentos";
+import { calcularMissoes } from "@/data/pontuacao";
 
 const bloco = apresentacaoMissoes.reconhecer;
 if (!bloco) throw new Error("Bloco de apresentação de Reconhecer ausente");
@@ -104,6 +105,15 @@ describe("Apresentação de Reconhecer — Dados Secundários", () => {
     }
   });
 
+  it("usa a pontuação da missão para o texto auxiliar de cada card de Traduzir", () => {
+    const missoes = missoesDoMovimento(calcularMissoes([]), "traduzir");
+    const { bloco } = apresentacaoDoMovimento("traduzir", missoes);
+    expect(bloco?.cartoes.map(textosPontuacaoCartao)).toEqual([
+      { destaque: "+50 XP", auxiliar: "Cada cadastro realizado gera 50 XP após validação da Coordenação." },
+      { destaque: "+40 XP", auxiliar: "Cada cadastro realizado gera 40 XP após validação da Coordenação." },
+    ]);
+  });
+
   it("monta os cinco cards ARTICULAR a partir das missões ativas e mantém suas regras de recompensa", () => {
     const missoesArticulacao = missoesDoMovimento(missoesTerritorio, "articular") as unknown as Parameters<typeof apresentacaoDoMovimento>[1];
     const resultado = apresentacaoDoMovimento("articular", missoesArticulacao);
@@ -127,5 +137,25 @@ describe("Apresentação de Reconhecer — Dados Secundários", () => {
     expect(apresentacaoMissoes.ouvir).toBeUndefined();
     expect(apresentacaoMissoes.traduzir).toBeUndefined();
     expect(apresentacaoMissoes.articular).toBeUndefined();
+  });
+
+  it("mantém uma fonte única com os nomes e IDs de missões exibidos ao Conector", () => {
+    expect(missoesExibidasConector.map(({ titulo }) => titulo)).toEqual([
+      "Mapeamento de ambientes",
+      "Mapeamento de suporte",
+      "Gestores Públicos",
+      "Setor Produtivo",
+      "Instituições de Pesquisa e Inovação",
+      "Inovadores",
+      "Mapeamento de Oportunidades",
+      "Mapeamento de Lacunas",
+      "Articulações Realizadas",
+    ]);
+    expect(missoesExibidasConector.some(({ missaoId }) => ["exp-mapear-ator", "des-iniciativa", "des-oportunidade"].includes(missaoId))).toBe(false);
+    expect(missoesExibidasConector.filter(({ instrumento }) => instrumento).map(({ xpPorRegistro }) => xpPorRegistro)).toEqual([100, 100, 100, 100]);
+    expect(missaoTerritorialMap["exp-escuta"]).toMatchObject({ pontuacao: 100, pontuacaoPorRegistro: true, metaTotal: 0 });
+    for (const missao of missoesExibidasConector) {
+      expect(missao.xpPorRegistro).toBe(missaoTerritorialMap[missao.missaoId]?.pontuacao);
+    }
   });
 });

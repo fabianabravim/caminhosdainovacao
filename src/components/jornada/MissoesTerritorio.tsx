@@ -5,7 +5,7 @@ import { EtapaOuvir } from "@/components/jornada/EtapaOuvir";
 import { useMeuNucleo } from "@/context/meuNucleoBase";
 import { movimentosApresentacao } from "@/data/movimentos.apresentacao";
 import { movimentoDaMissao } from "@/data/movimentos";
-import { apresentacaoDoMovimento, textosPontuacaoCartao, type CartaoMissao } from "@/data/missoes.apresentacao";
+import { apresentacaoDoMovimento, missoesExibidasDoMovimento, textosPontuacaoCartao, type CartaoMissao } from "@/data/missoes.apresentacao";
 import { statusMissaoLabel } from "@/data/missoes.config";
 import { Button } from "@/components/ui/button";
 import type { MissaoTerritorialCalculada, StatusMissao } from "@/types";
@@ -38,6 +38,8 @@ export function MissoesTerritorio() {
         if (formularioOuvirAberto && dim.id !== "ouvir") return null;
         const missoesDoMovimento = missoesPorMovimento(dim.id);
         const { bloco, missoes } = apresentacaoDoMovimento(dim.id, missoesDoMovimento);
+        const idsVisiveis = new Set(missoesExibidasDoMovimento(dim.id).map(({ missaoId }) => missaoId));
+        const cartoesVisiveis = bloco?.cartoes.filter((cartao) => cartao.missaoId && idsVisiveis.has(cartao.missaoId));
         const exibeMissoesLegadas = dim.id !== "ouvir";
         const apresentaCartoes = dim.id === "reconhecer";
         return (
@@ -61,7 +63,7 @@ export function MissoesTerritorio() {
             {dim.id === "ouvir" ? <div className="mb-4"><EtapaOuvir compacta aoAbrirFormulario={setFormularioOuvirAberto} /></div> : null}
             {bloco ? (
               <div className="grid min-w-0 auto-rows-fr grid-cols-1 gap-2.5 md:grid-cols-2">
-                {bloco.cartoes.map((cartao) => {
+                {cartoesVisiveis?.map((cartao) => {
                   const missao = cartao.missaoId
                     ? missoesDoMovimento.find((m) => m.id === cartao.missaoId)
                     : undefined;
@@ -77,7 +79,7 @@ export function MissoesTerritorio() {
               </div>
             ) : exibeMissoesLegadas ? (
             <div className="grid min-w-0 grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
-              {missoes.map((m) => {
+              {missoes.filter((missao) => idsVisiveis.has(missao.id)).map((m) => {
                 const concluida = m.status === "concluida";
                 const articulacao = movimentoDaMissao(m.id) === "articular";
                 return (

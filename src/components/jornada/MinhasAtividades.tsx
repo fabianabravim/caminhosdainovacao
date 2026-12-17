@@ -94,8 +94,9 @@ export function MinhasAtividades() {
             const tipo = tipoAtividadeMap[a.tipoId];
             const missao = a.missoesRelacionadas.map((id) => missaoTerritorialMap[id]).find(Boolean);
             const tipoInterno = Boolean(a.missaoId && missoesComTipoAtividadeInterno.has(a.missaoId));
-            const pontosArticulacaoAprovada = a.conectorId === perfil.userId && a.tipoId === "articulacoes_realizadas" && a.missaoId === missaoArticulacoesRealizadasId && a.status === "aprovada"
-              ? missaoTerritorialMap[missaoArticulacoesRealizadasId]?.pontuacao
+            const missaoArticulacao = missaoTerritorialMap[missaoArticulacoesRealizadasId];
+            const pontosArticulacaoAprovada = missaoArticulacao?.pontuacaoOficial && a.conectorId === perfil.userId && a.tipoId === "articulacoes_realizadas" && a.missaoId === missaoArticulacoesRealizadasId && a.status === "aprovada"
+              ? missaoArticulacao.pontuacao
               : undefined;
             return (
               <li key={a.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-3 p-4 lg:grid-cols-[6rem_9rem_minmax(10rem,1fr)_8rem_8rem_minmax(10rem,1fr)] lg:items-center">
@@ -104,7 +105,7 @@ export function MinhasAtividades() {
                       {a.data ? new Date(`${a.data}T12:00:00`).toLocaleDateString("pt-BR") : "—"}
                     </p>
                     <p className="mt-1 text-[0.72rem] text-muted-foreground lg:mt-0">
-                      {!tipoInterno ? <>{tipo?.icone} {tipo?.rotulo}</> : null}
+                      {!tipoInterno ? <>{tipo?.icone} {tipo?.rotulo}{tipo?.legado ? <span className="ml-1 font-semibold text-muted-foreground">· Legado</span> : null}</> : null}
                     </p>
                     <h4 className="mt-1 font-display text-sm font-semibold [overflow-wrap:anywhere] lg:mt-0">
                       {a.titulo}

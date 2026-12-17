@@ -64,10 +64,10 @@ export function calcularProgressoPorMovimento(
 }
 
 export function pontuacaoTotalMovimento(
-  missoes: Pick<MissaoTerritorialConfig, "id" | "ativo" | "pontuacao" | "metaTotal" | "pontuacaoPorRegistro">[],
+  missoes: Pick<MissaoTerritorialConfig, "id" | "ativo" | "pontuacao" | "metaTotal" | "pontuacaoPorRegistro" | "pontuacaoOficial">[],
   movimento: MovimentoId,
 ): number {
-  return missoesDoMovimento(missoes, movimento).filter((m) => !m.pontuacaoPorRegistro).reduce(
+  return missoesDoMovimento(missoes, movimento).filter((m) => m.pontuacaoOficial && !m.pontuacaoPorRegistro).reduce(
     (s, m) => s + m.pontuacao * (m.pontuacaoPorRegistro ? m.metaTotal : 1),
     0,
   );

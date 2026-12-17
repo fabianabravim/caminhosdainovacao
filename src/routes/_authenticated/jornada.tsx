@@ -156,7 +156,7 @@ function VisaoGeral({ irPara }: { irPara: (aba: AbaJornadaId) => void }) {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold">{atividade.titulo}</p>
                   <p className="mt-1 break-words text-xs text-muted-foreground">
-                    {tipoAtividadeMap[atividade.tipoId]?.rotulo ?? "Atividade"} · {atividade.data ? new Date(atividade.data + "T12:00:00").toLocaleDateString("pt-BR") : "—"}
+                    {tipoAtividadeMap[atividade.tipoId]?.rotulo ?? "Atividade"}{tipoAtividadeMap[atividade.tipoId]?.legado ? " · Legado" : ""} · {atividade.data ? new Date(atividade.data + "T12:00:00").toLocaleDateString("pt-BR") : "—"}
                   </p>
                 </div>
                 <span className={`h-fit max-w-28 rounded-full border px-2 py-0.5 text-center text-[0.62rem] font-semibold sm:max-w-none ${estiloStatusAtividade[atividade.status]}`}>

@@ -8,7 +8,7 @@ import type {
 /**
  * CONFIGURAÇÃO CENTRAL DAS MISSÕES DO TERRITÓRIO
  * ---------------------------------------------
- * Todos os valores são PROVISÓRIOS e vivem apenas neste arquivo:
+ * Valores e habilitação de XP oficial vivem apenas neste arquivo:
  * meta, unidade, tipo, fonte de progresso, CTA, exigência de validação,
  * pontuação, conquista, limite e ativo/inativo.
  * As telas (cards, progresso do Núcleo, jornada e ranking) se ajustam sozinhas.
@@ -31,6 +31,7 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     cta: "Cadastrar ativo",
     exigeValidacao: false,
     pontuacao: 180,
+    legado: true,
     conquista: "Cartógrafo do Território",
     limite: 0,
     ativo: true,
@@ -49,6 +50,7 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     exigeValidacao: true,
     pontuacao: 50,
     pontuacaoPorRegistro: true,
+    pontuacaoOficial: true,
     limite: 0,
     ativo: true,
   },
@@ -66,6 +68,7 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     exigeValidacao: true,
     pontuacao: 40,
     pontuacaoPorRegistro: true,
+    pontuacaoOficial: true,
     limite: 0,
     ativo: true,
   },
@@ -76,12 +79,14 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     descricao: "Converse com atores do território e registre percepções, desafios e sonhos locais.",
     icone: "🎧",
     tipoMissao: "validacao",
-    metaTotal: 6,
+    metaTotal: 0,
     unidade: "escutas registradas",
     fonteProgresso: "escutas_territoriais",
     cta: "Registrar escuta",
     exigeValidacao: true,
-    pontuacao: 160,
+    pontuacao: 100,
+    pontuacaoPorRegistro: true,
+    pontuacaoOficial: true,
     conquista: "Escuta Profunda",
     limite: 0,
     ativo: true,
@@ -119,6 +124,7 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     exigeValidacao: true,
     pontuacao: 50,
     pontuacaoPorRegistro: true,
+    pontuacaoOficial: true,
     limite: 0,
     ativo: true,
   },
@@ -172,6 +178,7 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     cta: "Registrar iniciativa",
     exigeValidacao: true,
     pontuacao: 200,
+    legado: true,
     conquista: "Revelador de Inovações",
     limite: 0,
     ativo: true,
@@ -207,6 +214,7 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     cta: "Registrar oportunidade",
     exigeValidacao: true,
     pontuacao: 240,
+    legado: true,
     conquista: "Olhar de Oportunidade",
     limite: 0,
     ativo: true,
@@ -225,6 +233,7 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     exigeValidacao: true,
     pontuacao: 50,
     pontuacaoPorRegistro: true,
+    pontuacaoOficial: true,
     limite: 0,
     ativo: true,
   },
@@ -242,6 +251,7 @@ export const missoesTerritorio: MissaoTerritorialConfig[] = [
     exigeValidacao: true,
     pontuacao: 40,
     pontuacaoPorRegistro: true,
+    pontuacaoOficial: true,
     limite: 0,
     ativo: true,
   },
@@ -322,7 +332,7 @@ export function missoesPorDimensao(dimensao: DimensaoId) {
 }
 
 export function pontuacaoTotalDimensao(dimensao: DimensaoId) {
-  return missoesPorDimensao(dimensao).filter((m) => !m.pontuacaoPorRegistro).reduce((s, m) => s + m.pontuacao, 0);
+  return missoesPorDimensao(dimensao).filter((m) => m.pontuacaoOficial && !m.pontuacaoPorRegistro).reduce((s, m) => s + m.pontuacao, 0);
 }
 
 export function metaTotalDimensao(dimensao: DimensaoId) {
