@@ -6,6 +6,7 @@ import { QuestionarioFluxo } from "@/components/jornada/QuestionarioFluxo";
 import { CancelarRascunho } from "@/components/jornada/CancelarRascunho";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useMeuNucleo } from "@/context/meuNucleoBase";
+import { missaoTerritorialMap } from "@/data/missoes.config";
 import { supabase } from "@/integrations/supabase/client";
 import { municipiosES } from "@/lib/municipiosES";
 import { consultarSuporte, listarSuportes, situacaoSuporte, type SuporteRegistro } from "@/lib/mapeamentoSuporte.browser";
@@ -21,6 +22,7 @@ import { DetalhesParticipantesAtividade, ParticipantesAtividade } from "./Partic
 
 const etapas = ["Identificação geral", "Questionário específico", "Evidências fotográficas"];
 const campo = "min-h-11 min-w-0 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm";
+const xpSuporte = missaoTerritorialMap["rec-mapeamento-suporte"]?.pontuacao ?? 0;
 const tipoPorId = (id: string | null) => tiposSuporte.find(({ id: tipo }) => id === tipo)?.rotulo;
 const objetivo: PerguntaSuporte = { id: "objetivo", enunciado: identificacaoSuporte.objetivo, tipo: "texto", campos: [] };
 const perguntasGerais = [objetivo, identificacaoSuporte.publicoAlvo];
@@ -155,7 +157,7 @@ export function MapeamentoSuporte({ iniciarCadastro }: { iniciarCadastro: boolea
   return <div className="space-y-4">
     <section className="panel flex flex-wrap items-center justify-between gap-3 rounded-lg p-5">
       <div><h2 className="font-brand-condensed text-2xl font-semibold">Meus cadastros de suporte</h2>
-        <p className="text-sm text-muted-foreground">{abrangenciaGlobalTeste ? "Os registros desta conta são isolados e não geram XP oficial." : "40 pontos por cadastro aprovado pela Coordenação."}</p></div>
+        <p className="text-sm text-muted-foreground">{abrangenciaGlobalTeste ? "Os registros desta conta são isolados e não geram XP oficial." : `${xpSuporte} pontos por cadastro aprovado pela Coordenação.`}</p></div>
       <Button asChild variant="outline"><Link to="/missoes">Escolher missão para cadastrar</Link></Button>
     </section>
     {aviso ? <p role="status">{aviso}</p> : null}
@@ -307,7 +309,7 @@ function FormularioSuporte({ editor, userId, voltar }: { editor: Editor; userId:
             <li className="text-muted-foreground">Dados de teste isolados. Sem XP oficial.</li>
           ) : (
             <>
-              <li className="font-medium text-primary">+40 XP</li>
+              <li className="font-medium text-primary">+{xpSuporte} XP</li>
               <li>Após validação da Coordenação.</li>
             </>
           )}

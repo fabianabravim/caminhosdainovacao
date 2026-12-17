@@ -20,6 +20,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { municipiosES } from "@/lib/municipiosES";
 import { useMeuNucleo } from "@/context/meuNucleoBase";
+import { missaoTerritorialMap } from "@/data/missoes.config";
 import { listarResponsaveisEntrevistaOuvir } from "@/lib/ouvir.functions";
 import {
   conferirRespostasEspecificas,
@@ -1229,7 +1230,7 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
             ) : item.globalProjection && !item.proprio ? null : item.conector_id !== perfil.userId ? (
               <span className="shrink-0 text-sm text-muted-foreground">Atividade compartilhada</span>
             ) : item.status === "aprovado" ? (
-              <span className="shrink-0 text-sm font-semibold text-emerald-700">{abrangenciaGlobalTeste ? "Aprovado · teste sem XP oficial" : "Aprovado · +50 XP"}</span>
+              <span className="shrink-0 text-sm font-semibold text-emerald-700">{abrangenciaGlobalTeste ? "Aprovado · teste sem XP oficial" : `Aprovado · +${missaoTerritorialMap["exp-ambiente"]?.pontuacao ?? 0} XP`}</span>
             ) : (
               <span className="shrink-0 text-sm text-muted-foreground">Aguardando Coordenação</span>
             )}

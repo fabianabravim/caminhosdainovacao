@@ -245,7 +245,7 @@ describe("questionários da missão Mapeamento de ambientes", () => {
       globalProjection: true,
       mapeamentos: [{
         id: "ambiente-proprio",
-        nucleo_id: "serra", is_test: false,
+        nucleo_id: "serra",
         nucleo_nome: "Serra",
         nome: "Meu ambiente",
         municipio: "Serra",
@@ -454,8 +454,8 @@ describe("questionários da missão Mapeamento de ambientes", () => {
         submitted_at: "2026-12-04T12:00:00.000Z",
         approved_at: "2026-12-04T12:00:00.000Z", evidencias_ids: [], conector_id: "responsavel",
         conector_participante_id: null, forma_realizacao: "individual", participantes_identificacao: {},
-        nucleo_id: "serra", is_test: false,
-      } satisfies Tables<"mapeamentos_ambientes">],
+        nucleo_id: "serra",
+      } as unknown as Tables<"mapeamentos_ambientes">],
     });
     render(<MapeamentoAmbiente />);
     expect(await screen.findByText("Ambiente teste")).toBeTruthy();
