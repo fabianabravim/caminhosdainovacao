@@ -20,6 +20,7 @@ import { Route as RotaDaInovacaoRouteImport } from './routes/rota-da-inovacao'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAdminMapeamentosRouteImport } from './routes/_authenticated/admin-mapeamentos'
 import { Route as AuthenticatedCoordenacaoRouteImport } from './routes/_authenticated/coordenacao'
+import { Route as AuthenticatedIndicadoresNucleosRouteImport } from './routes/_authenticated/indicadores-nucleos'
 import { Route as AuthenticatedJornadaRouteImport } from './routes/_authenticated/jornada'
 import { Route as AuthenticatedMapaRouteImport } from './routes/_authenticated/mapa'
 import { Route as AuthenticatedMapeamentoAmbienteRouteImport } from './routes/_authenticated/mapeamento-ambiente'
@@ -31,7 +32,10 @@ import { Route as AuthenticatedOuvirValidacaoRouteImport } from './routes/_authe
 import { Route as AuthenticatedPerfilRouteImport } from './routes/_authenticated/perfil'
 import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authenticated/relatorios'
 import { Route as ApiEvidenciasFotograficasRouteImport } from './routes/api/evidencias-fotograficas'
+import { Route as AuthenticatedCoordenacaoRankingRouteImport } from './routes/_authenticated/coordenacao.ranking'
 import { Route as AuthenticatedTerritorioNucleoIdRouteImport } from './routes/_authenticated/territorio.$nucleoId'
+import { Route as AuthenticatedCoordenacaoConectorConectorIdRouteImport } from './routes/_authenticated/coordenacao.conector.$conectorId'
+import { Route as AuthenticatedCoordenacaoNucleoNucleoIdRouteImport } from './routes/_authenticated/coordenacao.nucleo.$nucleoId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -87,6 +91,12 @@ const AuthenticatedCoordenacaoRoute =
   AuthenticatedCoordenacaoRouteImport.update({
     id: '/coordenacao',
     path: '/coordenacao',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedIndicadoresNucleosRoute =
+  AuthenticatedIndicadoresNucleosRouteImport.update({
+    id: '/indicadores-nucleos',
+    path: '/indicadores-nucleos',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedJornadaRoute = AuthenticatedJornadaRouteImport.update({
@@ -149,11 +159,29 @@ const ApiEvidenciasFotograficasRoute =
     path: '/api/evidencias-fotograficas',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AuthenticatedCoordenacaoRankingRoute =
+  AuthenticatedCoordenacaoRankingRouteImport.update({
+    id: '/ranking',
+    path: '/ranking',
+    getParentRoute: () => AuthenticatedCoordenacaoRoute,
+  } as any)
 const AuthenticatedTerritorioNucleoIdRoute =
   AuthenticatedTerritorioNucleoIdRouteImport.update({
     id: '/territorio/$nucleoId',
     path: '/territorio/$nucleoId',
     getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCoordenacaoConectorConectorIdRoute =
+  AuthenticatedCoordenacaoConectorConectorIdRouteImport.update({
+    id: '/conector/$conectorId',
+    path: '/conector/$conectorId',
+    getParentRoute: () => AuthenticatedCoordenacaoRoute,
+  } as any)
+const AuthenticatedCoordenacaoNucleoNucleoIdRoute =
+  AuthenticatedCoordenacaoNucleoNucleoIdRouteImport.update({
+    id: '/nucleo/$nucleoId',
+    path: '/nucleo/$nucleoId',
+    getParentRoute: () => AuthenticatedCoordenacaoRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -166,7 +194,8 @@ export interface FileRoutesByFullPath {
   '/rota-da-inovacao': typeof RotaDaInovacaoRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/admin-mapeamentos': typeof AuthenticatedAdminMapeamentosRoute
-  '/coordenacao': typeof AuthenticatedCoordenacaoRoute
+  '/coordenacao': typeof AuthenticatedCoordenacaoRouteWithChildren
+  '/indicadores-nucleos': typeof AuthenticatedIndicadoresNucleosRoute
   '/jornada': typeof AuthenticatedJornadaRoute
   '/mapa': typeof AuthenticatedMapaRoute
   '/mapeamento-ambiente': typeof AuthenticatedMapeamentoAmbienteRoute
@@ -178,7 +207,10 @@ export interface FileRoutesByFullPath {
   '/perfil': typeof AuthenticatedPerfilRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/api/evidencias-fotograficas': typeof ApiEvidenciasFotograficasRoute
+  '/coordenacao/ranking': typeof AuthenticatedCoordenacaoRankingRoute
   '/territorio/$nucleoId': typeof AuthenticatedTerritorioNucleoIdRoute
+  '/coordenacao/conector/$conectorId': typeof AuthenticatedCoordenacaoConectorConectorIdRoute
+  '/coordenacao/nucleo/$nucleoId': typeof AuthenticatedCoordenacaoNucleoNucleoIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -190,7 +222,8 @@ export interface FileRoutesByTo {
   '/rota-da-inovacao': typeof RotaDaInovacaoRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/admin-mapeamentos': typeof AuthenticatedAdminMapeamentosRoute
-  '/coordenacao': typeof AuthenticatedCoordenacaoRoute
+  '/coordenacao': typeof AuthenticatedCoordenacaoRouteWithChildren
+  '/indicadores-nucleos': typeof AuthenticatedIndicadoresNucleosRoute
   '/jornada': typeof AuthenticatedJornadaRoute
   '/mapa': typeof AuthenticatedMapaRoute
   '/mapeamento-ambiente': typeof AuthenticatedMapeamentoAmbienteRoute
@@ -202,7 +235,10 @@ export interface FileRoutesByTo {
   '/perfil': typeof AuthenticatedPerfilRoute
   '/relatorios': typeof AuthenticatedRelatoriosRoute
   '/api/evidencias-fotograficas': typeof ApiEvidenciasFotograficasRoute
+  '/coordenacao/ranking': typeof AuthenticatedCoordenacaoRankingRoute
   '/territorio/$nucleoId': typeof AuthenticatedTerritorioNucleoIdRoute
+  '/coordenacao/conector/$conectorId': typeof AuthenticatedCoordenacaoConectorConectorIdRoute
+  '/coordenacao/nucleo/$nucleoId': typeof AuthenticatedCoordenacaoNucleoNucleoIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -216,7 +252,8 @@ export interface FileRoutesById {
   '/rota-da-inovacao': typeof RotaDaInovacaoRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/admin-mapeamentos': typeof AuthenticatedAdminMapeamentosRoute
-  '/_authenticated/coordenacao': typeof AuthenticatedCoordenacaoRoute
+  '/_authenticated/coordenacao': typeof AuthenticatedCoordenacaoRouteWithChildren
+  '/_authenticated/indicadores-nucleos': typeof AuthenticatedIndicadoresNucleosRoute
   '/_authenticated/jornada': typeof AuthenticatedJornadaRoute
   '/_authenticated/mapa': typeof AuthenticatedMapaRoute
   '/_authenticated/mapeamento-ambiente': typeof AuthenticatedMapeamentoAmbienteRoute
@@ -228,7 +265,10 @@ export interface FileRoutesById {
   '/_authenticated/perfil': typeof AuthenticatedPerfilRoute
   '/_authenticated/relatorios': typeof AuthenticatedRelatoriosRoute
   '/api/evidencias-fotograficas': typeof ApiEvidenciasFotograficasRoute
+  '/_authenticated/coordenacao/ranking': typeof AuthenticatedCoordenacaoRankingRoute
   '/_authenticated/territorio/$nucleoId': typeof AuthenticatedTerritorioNucleoIdRoute
+  '/_authenticated/coordenacao/conector/$conectorId': typeof AuthenticatedCoordenacaoConectorConectorIdRoute
+  '/_authenticated/coordenacao/nucleo/$nucleoId': typeof AuthenticatedCoordenacaoNucleoNucleoIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -243,6 +283,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin-mapeamentos'
     | '/coordenacao'
+    | '/indicadores-nucleos'
     | '/jornada'
     | '/mapa'
     | '/mapeamento-ambiente'
@@ -254,7 +295,10 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/relatorios'
     | '/api/evidencias-fotograficas'
+    | '/coordenacao/ranking'
     | '/territorio/$nucleoId'
+    | '/coordenacao/conector/$conectorId'
+    | '/coordenacao/nucleo/$nucleoId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -267,6 +311,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/admin-mapeamentos'
     | '/coordenacao'
+    | '/indicadores-nucleos'
     | '/jornada'
     | '/mapa'
     | '/mapeamento-ambiente'
@@ -278,7 +323,10 @@ export interface FileRouteTypes {
     | '/perfil'
     | '/relatorios'
     | '/api/evidencias-fotograficas'
+    | '/coordenacao/ranking'
     | '/territorio/$nucleoId'
+    | '/coordenacao/conector/$conectorId'
+    | '/coordenacao/nucleo/$nucleoId'
   id:
     | '__root__'
     | '/'
@@ -292,6 +340,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/admin-mapeamentos'
     | '/_authenticated/coordenacao'
+    | '/_authenticated/indicadores-nucleos'
     | '/_authenticated/jornada'
     | '/_authenticated/mapa'
     | '/_authenticated/mapeamento-ambiente'
@@ -303,7 +352,10 @@ export interface FileRouteTypes {
     | '/_authenticated/perfil'
     | '/_authenticated/relatorios'
     | '/api/evidencias-fotograficas'
+    | '/_authenticated/coordenacao/ranking'
     | '/_authenticated/territorio/$nucleoId'
+    | '/_authenticated/coordenacao/conector/$conectorId'
+    | '/_authenticated/coordenacao/nucleo/$nucleoId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -397,6 +449,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCoordenacaoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/indicadores-nucleos': {
+      id: '/_authenticated/indicadores-nucleos'
+      path: '/indicadores-nucleos'
+      fullPath: '/indicadores-nucleos'
+      preLoaderRoute: typeof AuthenticatedIndicadoresNucleosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/jornada': {
       id: '/_authenticated/jornada'
       path: '/jornada'
@@ -474,6 +533,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiEvidenciasFotograficasRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/coordenacao/ranking': {
+      id: '/_authenticated/coordenacao/ranking'
+      path: '/ranking'
+      fullPath: '/coordenacao/ranking'
+      preLoaderRoute: typeof AuthenticatedCoordenacaoRankingRouteImport
+      parentRoute: typeof AuthenticatedCoordenacaoRoute
+    }
     '/_authenticated/territorio/$nucleoId': {
       id: '/_authenticated/territorio/$nucleoId'
       path: '/territorio/$nucleoId'
@@ -481,13 +547,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTerritorioNucleoIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/coordenacao/conector/$conectorId': {
+      id: '/_authenticated/coordenacao/conector/$conectorId'
+      path: '/conector/$conectorId'
+      fullPath: '/coordenacao/conector/$conectorId'
+      preLoaderRoute: typeof AuthenticatedCoordenacaoConectorConectorIdRouteImport
+      parentRoute: typeof AuthenticatedCoordenacaoRoute
+    }
+    '/_authenticated/coordenacao/nucleo/$nucleoId': {
+      id: '/_authenticated/coordenacao/nucleo/$nucleoId'
+      path: '/nucleo/$nucleoId'
+      fullPath: '/coordenacao/nucleo/$nucleoId'
+      preLoaderRoute: typeof AuthenticatedCoordenacaoNucleoNucleoIdRouteImport
+      parentRoute: typeof AuthenticatedCoordenacaoRoute
+    }
   }
 }
+
+interface AuthenticatedCoordenacaoRouteChildren {
+  AuthenticatedCoordenacaoRankingRoute: typeof AuthenticatedCoordenacaoRankingRoute
+  AuthenticatedCoordenacaoConectorConectorIdRoute: typeof AuthenticatedCoordenacaoConectorConectorIdRoute
+  AuthenticatedCoordenacaoNucleoNucleoIdRoute: typeof AuthenticatedCoordenacaoNucleoNucleoIdRoute
+}
+
+const AuthenticatedCoordenacaoRouteChildren: AuthenticatedCoordenacaoRouteChildren =
+  {
+    AuthenticatedCoordenacaoRankingRoute: AuthenticatedCoordenacaoRankingRoute,
+    AuthenticatedCoordenacaoConectorConectorIdRoute:
+      AuthenticatedCoordenacaoConectorConectorIdRoute,
+    AuthenticatedCoordenacaoNucleoNucleoIdRoute:
+      AuthenticatedCoordenacaoNucleoNucleoIdRoute,
+  }
+
+const AuthenticatedCoordenacaoRouteWithChildren =
+  AuthenticatedCoordenacaoRoute._addFileChildren(
+    AuthenticatedCoordenacaoRouteChildren,
+  )
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAdminMapeamentosRoute: typeof AuthenticatedAdminMapeamentosRoute
-  AuthenticatedCoordenacaoRoute: typeof AuthenticatedCoordenacaoRoute
+  AuthenticatedCoordenacaoRoute: typeof AuthenticatedCoordenacaoRouteWithChildren
+  AuthenticatedIndicadoresNucleosRoute: typeof AuthenticatedIndicadoresNucleosRoute
   AuthenticatedJornadaRoute: typeof AuthenticatedJornadaRoute
   AuthenticatedMapaRoute: typeof AuthenticatedMapaRoute
   AuthenticatedMapeamentoAmbienteRoute: typeof AuthenticatedMapeamentoAmbienteRoute
@@ -504,7 +605,8 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAdminMapeamentosRoute: AuthenticatedAdminMapeamentosRoute,
-  AuthenticatedCoordenacaoRoute: AuthenticatedCoordenacaoRoute,
+  AuthenticatedCoordenacaoRoute: AuthenticatedCoordenacaoRouteWithChildren,
+  AuthenticatedIndicadoresNucleosRoute: AuthenticatedIndicadoresNucleosRoute,
   AuthenticatedJornadaRoute: AuthenticatedJornadaRoute,
   AuthenticatedMapaRoute: AuthenticatedMapaRoute,
   AuthenticatedMapeamentoAmbienteRoute: AuthenticatedMapeamentoAmbienteRoute,
