@@ -70,7 +70,7 @@ export function MenuTerritoriosInovacao() {
           <Link to="/descobertas"><Lightbulb aria-hidden="true" />Descobertas</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link to="/ranking"><Trophy aria-hidden="true" />Movimento dos Territórios</Link>
+          <Link to="/indicadores-nucleos"><Trophy aria-hidden="true" />Movimento dos Territórios</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

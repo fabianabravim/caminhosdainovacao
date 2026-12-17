@@ -23,7 +23,7 @@ it("preserva as três seções da Jornada e permite navegar pelo novo menu", asy
   await user.click(screen.getByRole("button", { name: /Territórios da Inovação/ }));
   expect(screen.getByRole("link", { name: "Mapa dos Núcleos" }).getAttribute("href")).toBe("/mapa");
   expect(screen.getByRole("link", { name: "Descobertas" }).getAttribute("href")).toBe("/descobertas");
-  expect(screen.getByRole("link", { name: "Movimento dos Territórios" }).getAttribute("href")).toBe("/ranking");
+  expect(screen.getByRole("link", { name: "Movimento dos Territórios" }).getAttribute("href")).toBe("/indicadores-nucleos");
 });
 
 it.each(["CONECTOR", "COORDENACAO"])("expõe o submenu para o perfil %s", async () => {
@@ -36,7 +36,7 @@ it.each(["CONECTOR", "COORDENACAO"])("expõe o submenu para o perfil %s", async 
   expect(screen.getByRole("link", { name: "Descobertas" }).getAttribute("href"))
     .toBe("/descobertas");
   expect(screen.getByRole("link", { name: "Movimento dos Territórios" }).getAttribute("href"))
-    .toBe("/ranking");
+    .toBe("/indicadores-nucleos");
 });
 
 it.each([
@@ -52,7 +52,7 @@ it.each([
   await user.click(screen.getByRole("button", { name: /Territórios da Inovação/ }));
   expect(screen.getByRole("link", { name: "Mapa dos Núcleos" }).getAttribute("href")).toBe("/mapa");
   expect(screen.getByRole("link", { name: "Descobertas" }).getAttribute("href")).toBe("/descobertas");
-  expect(screen.getByRole("link", { name: "Movimento dos Territórios" }).getAttribute("href")).toBe("/ranking");
+  expect(screen.getByRole("link", { name: "Movimento dos Territórios" }).getAttribute("href")).toBe("/indicadores-nucleos");
 });
 
 it("mantém o foco por teclado e destaca o submenu sem contorno retangular", async () => {

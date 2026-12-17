@@ -31,6 +31,9 @@ export function AppShell({
   mostrarPontos = true,
   ampla = false,
   jornadaResponsiva = false,
+  voltarSomenteMobile = false,
+  rotaPaiVoltar,
+  cabecalhoCoordenacao = false,
   navegacao,
   children,
 }: {
@@ -44,6 +47,12 @@ export function AppShell({
   ampla?: boolean;
   /** Ativa somente os ajustes responsivos próprios da página Jornada. */
   jornadaResponsiva?: boolean;
+  /** Mantém a ação Voltar disponível apenas em telas móveis quando a página tem breadcrumb. */
+  voltarSomenteMobile?: boolean;
+  /** Destino de retorno quando a página foi aberta sem histórico anterior. */
+  rotaPaiVoltar?: "/coordenacao" | "/jornada" | undefined;
+  /** Aplica a composição compacta da Coordenação somente abaixo do breakpoint sm da área. */
+  cabecalhoCoordenacao?: boolean;
   /** Navegação local fornecida pela página, separada do menu principal. */
   navegacao?: ReactNode;
   children: ReactNode;
@@ -68,6 +77,7 @@ export function AppShell({
     ? `${partesNome[0]![0]}${partesNome.at(-1)![0]}`.toLocaleUpperCase("pt-BR")
     : partesNome[0] ?? "";
   const pontos = meuNucleo?.pontuacaoConector ?? 0;
+
 
   useEffect(() => {
     let ativo = true;
@@ -122,30 +132,31 @@ export function AppShell({
       router.history.back();
       return;
     }
-    void navigate({ to: "/jornada", replace: true });
+    void navigate({ to: rotaPaiVoltar ?? (cabecalhoCoordenacao ? "/coordenacao" : "/jornada"), replace: true });
   }
 
   return (
     <div className={`topo-lines min-h-screen bg-background pb-24 ${jornadaResponsiva ? "min-w-0 overflow-x-clip" : cabecalhoConectorMobile ? "max-sm:min-w-0 max-sm:overflow-x-clip" : ""}`}>
       <Celebracao />
-      <header className={`sticky top-0 z-30 border-b border-primary-foreground/15 bg-brand-dark px-4 text-primary-foreground ${jornadaResponsiva || cabecalhoConectorMobile ? "py-2 sm:py-3" : "py-3"}`}>
-        <div className={`mx-auto grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 ${cabecalhoConectorMobile ? "max-sm:gap-y-1 sm:gap-y-3" : jornadaResponsiva ? "gap-y-1 sm:gap-y-3" : "gap-y-3"} ${navegacao ? "xl:grid-cols-[auto_minmax(0,1fr)_auto]" : ""} ${ampla ? "max-w-7xl" : "max-w-3xl"}`}>
-          <div className={`flex min-w-0 flex-col items-start sm:flex-row sm:items-center sm:gap-4 ${cabecalhoConectorMobile ? "max-sm:contents gap-0.5 sm:gap-4" : jornadaResponsiva ? "max-sm:col-span-2 max-sm:row-start-1 gap-0.5 sm:gap-4" : "gap-1.5"}`}>
-            <div className={`${cabecalhoConectorMobile ? "max-sm:col-start-1 max-sm:row-start-1 max-sm:w-[clamp(8.25rem,39vw,9.5rem)]" : jornadaResponsiva ? "w-44 min-[375px]:w-[13.5rem]" : "w-[12.25rem]"} max-w-full shrink-0 sm:w-[14rem] lg:w-[clamp(14rem,20vw,18rem)]`}>
-              <img src={marcaCaminhos} alt="Caminhos da Inovação" width={1069} height={176} className="block h-auto w-full object-contain" />
+      <header className={`sticky top-0 z-30 border-b border-primary-foreground/15 bg-brand-dark px-4 text-primary-foreground ${cabecalhoCoordenacao ? "max-md:min-h-[calc(56px+env(safe-area-inset-top))] max-md:pt-[env(safe-area-inset-top)] max-md:pb-0 md:py-3" : jornadaResponsiva || cabecalhoConectorMobile ? "py-2 sm:py-3" : "py-3"}`}>
+        <div className={`mx-auto grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 ${cabecalhoCoordenacao ? "max-md:min-h-14 max-md:grid-cols-[2.5rem_minmax(0,1fr)_auto] max-md:gap-x-2" : ""} ${cabecalhoConectorMobile ? "max-sm:gap-y-1 sm:gap-y-3" : jornadaResponsiva ? "gap-y-1 sm:gap-y-3" : "gap-y-3"} ${navegacao ? "xl:grid-cols-[auto_minmax(0,1fr)_auto]" : ""} ${ampla ? "max-w-7xl" : "max-w-3xl"}`}>
+          <div className={`flex min-w-0 flex-col items-start sm:flex-row sm:items-center sm:gap-4 ${cabecalhoCoordenacao ? "max-md:contents gap-0.5 md:gap-4" : cabecalhoConectorMobile ? "max-sm:contents gap-0.5 sm:gap-4" : jornadaResponsiva ? "max-sm:col-span-2 max-sm:row-start-1 gap-0.5 sm:gap-4" : "gap-1.5"}`}>
+            <div className={`${cabecalhoCoordenacao ? "max-md:col-start-1 max-md:row-start-1 max-md:h-8 max-md:w-8 max-md:overflow-hidden" : cabecalhoConectorMobile ? "max-sm:col-start-1 max-sm:row-start-1 max-sm:w-[clamp(8.25rem,39vw,9.5rem)]" : jornadaResponsiva ? "w-44 min-[375px]:w-[13.5rem]" : "w-[12.25rem]"} max-w-full shrink-0 ${cabecalhoCoordenacao ? "md:w-[14rem] lg:w-[clamp(14rem,20vw,18rem)]" : "sm:w-[14rem] lg:w-[clamp(14rem,20vw,18rem)]"}`}>
+              <img src={marcaCaminhos} alt="Caminhos da Inovação" width={1069} height={176} className={`block h-auto w-full object-contain ${cabecalhoCoordenacao ? "max-md:!h-8 max-md:!w-auto max-md:!max-w-none max-md:object-left" : ""}`} />
             </div>
-            <div className={cabecalhoConectorMobile ? "min-w-0 max-sm:col-span-2 max-sm:row-start-2 max-sm:w-full" : "min-w-0"}>
-            <h1 className={cn("font-brand-condensed font-semibold", cabecalhoConectorMobile ? "max-sm:text-base max-sm:whitespace-normal max-sm:leading-tight sm:text-xl" : jornadaResponsiva ? "text-base sm:text-xl text-balance leading-tight" : "text-xl truncate", tituloClassName, cabecalhoConectorMobile ? "max-sm:!text-base max-sm:!leading-tight" : "")}>
+            <div className={cabecalhoCoordenacao ? "min-w-0 max-md:col-start-2 max-md:row-start-1 max-md:w-full" : cabecalhoConectorMobile ? "min-w-0 max-sm:col-span-2 max-sm:row-start-2 max-sm:w-full" : "min-w-0"}>
+            <h1 className={cn("font-brand-condensed font-semibold", cabecalhoCoordenacao ? "max-md:truncate max-md:whitespace-nowrap max-md:text-base max-md:leading-5 md:text-xl" : cabecalhoConectorMobile ? "max-sm:text-base max-sm:whitespace-normal max-sm:leading-tight sm:text-xl" : jornadaResponsiva ? "text-base sm:text-xl text-balance leading-tight" : "text-xl truncate", tituloClassName, cabecalhoCoordenacao ? "max-md:!text-base max-md:!leading-5" : cabecalhoConectorMobile ? "max-sm:!text-base max-sm:!leading-tight" : "")}>
               {titulo}
             </h1>
             {subtitulo ? (
-              <p className={cn("truncate text-primary-foreground/75", cabecalhoConectorMobile ? "max-sm:text-[0.625rem] sm:text-xs" : jornadaResponsiva ? "text-[0.625rem] sm:text-xs" : "text-xs", subtituloClassName, cabecalhoConectorMobile ? "max-sm:!mt-0 max-sm:!text-[0.625rem]" : "")}>{subtitulo}</p>
+              <p className={cn("truncate text-primary-foreground/75", cabecalhoCoordenacao ? "max-md:hidden" : cabecalhoConectorMobile ? "max-sm:text-[0.625rem] sm:text-xs" : jornadaResponsiva ? "text-[0.625rem] sm:text-xs" : "text-xs", subtituloClassName, cabecalhoConectorMobile ? "max-sm:!mt-0 max-sm:!text-[0.625rem]" : "")}>{subtitulo}</p>
             ) : null}
+            {cabecalhoCoordenacao ? <p className="hidden text-xs font-medium text-white max-md:block">Coordenação</p> : null}
             </div>
           </div>
           {navegacao ? <div className={`min-w-0 ${cabecalhoConectorMobile ? "col-span-2 row-start-3" : "col-span-2 row-start-2"} xl:col-span-1 xl:col-start-2 xl:row-start-1`}>{navegacao}</div> : null}
-          <div className={`flex shrink-0 items-center gap-2 ${cabecalhoConectorMobile ? "max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end" : navegacao ? jornadaResponsiva ? "col-start-2 row-start-1 max-sm:col-span-2 max-sm:row-start-3 max-sm:justify-self-end xl:col-start-3" : "col-start-2 row-start-1 xl:col-start-3" : jornadaResponsiva ? "max-sm:col-span-2 max-sm:row-start-2 max-sm:justify-self-end" : ""}`}>
-          <LinkAdministracao className={`border-primary-foreground/25 bg-primary-foreground/10 text-primary-foreground ${jornadaResponsiva || cabecalhoConectorMobile ? "max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:px-0 max-sm:[&_span]:hidden" : ""}`} />
+          <div className={`flex shrink-0 items-center gap-2 ${cabecalhoCoordenacao ? "max-md:col-start-3 max-md:row-start-1 max-md:justify-self-end" : cabecalhoConectorMobile ? "max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end" : navegacao ? jornadaResponsiva ? "col-start-2 row-start-1 max-sm:col-span-2 max-sm:row-start-3 max-sm:justify-self-end xl:col-start-3" : "col-start-2 row-start-1 xl:col-start-3" : jornadaResponsiva ? "max-sm:col-span-2 max-sm:row-start-2 max-sm:justify-self-end" : ""}`}>
+          <LinkAdministracao className={`border-primary-foreground/25 bg-primary-foreground/10 text-primary-foreground ${jornadaResponsiva || cabecalhoConectorMobile || cabecalhoCoordenacao ? "max-md:h-11 max-md:w-11 max-md:justify-center max-md:px-0 max-md:[&_span]:hidden" : ""}`} />
           {menuPerfilAtivo ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -161,7 +172,7 @@ export function AppShell({
                     <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                   </Button>
                 ) : (
-                  <Button type="button" variant="outline" aria-label="Menu do perfil" className={`tap grid shrink-0 place-items-center rounded-full border border-primary-foreground/25 bg-primary-foreground/10 p-0 text-primary-foreground hover:bg-primary-foreground/20 hover:text-primary-foreground ${jornadaResponsiva ? "h-11 w-11 sm:h-9 sm:w-9" : "h-9 w-9"}`}>
+                  <Button type="button" variant="outline" aria-label="Menu do perfil" className={`tap grid shrink-0 place-items-center rounded-full border border-primary-foreground/25 bg-primary-foreground/10 p-0 text-primary-foreground hover:bg-primary-foreground/20 hover:text-primary-foreground ${cabecalhoCoordenacao ? "h-11 w-11 md:h-9 md:w-9" : jornadaResponsiva ? "h-11 w-11 sm:h-9 sm:w-9" : "h-9 w-9"}`}>
                     <UserRound className="h-4 w-4" />
                   </Button>
                 )}
@@ -201,8 +212,10 @@ export function AppShell({
         </div>
       </header>
       <main className={`mx-auto ${jornadaResponsiva ? "w-full min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:py-7" : "px-4 py-5"} ${ampla ? "max-w-7xl" : "max-w-3xl"}`}>
-        <div className="mb-4">
-          <Button type="button" variant="outline" onClick={voltar}>
+        <div className={cabecalhoCoordenacao
+          ? voltarSomenteMobile ? "mb-4 md:hidden" : "hidden"
+          : voltarSomenteMobile ? "mb-4 md:hidden" : "mb-4"}>
+          <Button type="button" variant="outline" aria-label="Voltar" className="min-h-11 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" onClick={voltar}>
             <ArrowLeft aria-hidden="true" />
             Voltar
           </Button>

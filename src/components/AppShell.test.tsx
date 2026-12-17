@@ -102,5 +102,74 @@ it("mantém o avatar completo do Conector nas páginas que ocultam a pontuação
   expect(perfil.textContent).toContain("Ana Souza");
   expect(perfil.textContent).toContain("125 pts");
 });
+
+it("compõe o cabeçalho mobile compacto da Coordenação sem alterar o título acessível da marca", async () => {
+  getSession.mockResolvedValue({ data: { session: { user: { id: "coordenacao" } } } });
+  onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
+  setMeuNucleo.mockReturnValue({ perfil: { perfil: "COORDENACAO", nome: "Maria Oliveira", userId: "coordenacao" }, pontuacaoConector: 0 });
+  const queryClient = new QueryClient();
+  const { container } = render(
+    <QueryClientProvider client={queryClient}>
+      <AppShell titulo="Central de aprovações" subtitulo="Filas independentes de análise" mostrarPontos={false} cabecalhoCoordenacao><div /></AppShell>
+    </QueryClientProvider>,
+  );
+
+  expect(screen.getByRole("heading", { level: 1, name: "Central de aprovações" })).toBeTruthy();
+  expect(screen.getByText("Coordenação").className).toContain("text-white");
+  expect(screen.getByRole("img", { name: "Caminhos da Inovação" })).toBeTruthy();
+  expect(screen.queryByText("CAMINHOS DA INOVAÇÃO")).toBeNull();
+  const header = container.querySelector("header")!;
+  expect(header.className).toContain("max-md:min-h-[calc(56px+env(safe-area-inset-top))]");
+  const logo = screen.getByRole("img", { name: "Caminhos da Inovação" });
+  expect(logo.className).toContain("max-md:!h-8");
+  expect(screen.getByRole("heading", { level: 1 }).className).toContain("max-md:!text-base");
+  const perfil = await screen.findByRole("button", { name: "Menu do perfil" });
+  expect(perfil.className).toContain("h-11");
+  expect(perfil.className).toContain("w-11");
+});
+
+it("mantém os estilos do cabeçalho compartilhado sem a variação da Coordenação", () => {
+  getSession.mockResolvedValue({ data: { session: null } });
+  onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
+  setMeuNucleo.mockReturnValue(null);
+  const queryClient = new QueryClient();
+  const { container } = render(<QueryClientProvider client={queryClient}><AppShell titulo="ROTA"><div /></AppShell></QueryClientProvider>);
+  expect(container.querySelector("header")?.className).not.toContain("max-md:min-h-[calc(56px+env(safe-area-inset-top))]");
+});
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/rascunhos.functions", () => ({ cancelarRascunhoFormulario: vi.fn(), limparRascunhosComArquivosPendentes: vi.fn(async () => ({ limpezaCompleta: true })) }));
+
+it("shows the mobile back button and uses the parent route without history", async () => {
+  getSession.mockResolvedValue({ data: { session: null } });
+  onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
+  setMeuNucleo.mockReturnValue({ perfil: { perfil: "COORDENACAO", nome: "Maria Oliveira", userId: "coordenacao" }, pontuacaoConector: 0 });
+  const queryClient = new QueryClient();
+  render(
+    <QueryClientProvider client={queryClient}>
+      <AppShell titulo="Central" mostrarPontos={false} cabecalhoCoordenacao voltarSomenteMobile rotaPaiVoltar="/coordenacao">
+        <nav aria-label="Trilha de navegação" className="hidden md:flex">Panel / Central</nav>
+      </AppShell>
+    </QueryClientProvider>,
+  );
+
+  const voltar = await screen.findByRole("button", { name: "Voltar" });
+  expect(voltar.className).toContain("min-h-11");
+  expect(voltar.className).toContain("focus-visible:outline");
+  expect(voltar.parentElement?.className).toContain("md:hidden");
+  const trilha = screen.getByRole("navigation");
+  expect(trilha.className).toContain("hidden");
+  expect(trilha.className).toContain("md:flex");
+  expect(trilha.getAttribute("data-mobile-uma-linha")).toBeNull();
+
+  await userEvent.click(voltar);
+  expect(navigate).toHaveBeenCalledWith({ to: "/coordenacao", replace: true });
+});
+
+it("hides the back action on the Coordination overview", async () => {
+  getSession.mockResolvedValue({ data: { session: null } });
+  onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
+  setMeuNucleo.mockReturnValue({ perfil: { perfil: "COORDENACAO", nome: "Maria Oliveira", userId: "coordenacao" }, pontuacaoConector: 0 });
+  const queryClient = new QueryClient();
+  const { container } = render(<QueryClientProvider client={queryClient}><AppShell titulo="Overview" mostrarPontos={false} cabecalhoCoordenacao><div /></AppShell></QueryClientProvider>);
+  expect(container.querySelector("main > div")?.className).toBe("hidden");
+});
