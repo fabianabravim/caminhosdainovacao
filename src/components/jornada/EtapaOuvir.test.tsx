@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { EtapaOuvir } from "@/components/jornada/EtapaOuvir";
 import { MissoesTerritorio } from "@/components/jornada/MissoesTerritorio";
+import { missaoTerritorialMap } from "@/data/missoes.config";
 
 const mocks = vi.hoisted(() => ({
   perfil: { perfil: "CONECTOR", userId: "conector-teste", nucleoId: "serra" as string | null },
@@ -12,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   consultaErro: null as Error | null,
   invalidarConsultas: vi.fn(),
   cancelarRascunho: vi.fn(),
+  consultaLimpezaHabilitada: false,
 }));
 
 vi.mock("@/context/meuNucleoBase", () => ({
@@ -25,11 +29,15 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }));
 vi.mock("@tanstack/react-query", () => ({
-  useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({ data: queryKey[0] === "ouvir-limpezas-pendentes" ? mocks.limpezasPendentes : mocks.entrevistas, isLoading: false, error: mocks.consultaErro }),
+  useQuery: ({ queryKey, enabled }: { queryKey: unknown[]; enabled?: boolean }) => {
+    if (queryKey[0] === "ouvir-limpezas-pendentes") mocks.consultaLimpezaHabilitada = enabled !== false;
+    return { data: queryKey[0] === "ouvir-limpezas-pendentes" ? mocks.limpezasPendentes : mocks.entrevistas, isLoading: false, error: mocks.consultaErro };
+  },
   useQueryClient: () => ({ invalidateQueries: mocks.invalidarConsultas }),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (serverFn: unknown) => serverFn === "cancelarRascunhoOuvir" ? mocks.cancelarRascunho : serverFn === "listarLimpezasPendentesOuvir" ? vi.fn(async () => mocks.limpezasPendentes) : vi.fn() }));
-vi.mock("@/lib/ouvir.functions", () => ({ listarEntrevistasOuvir: vi.fn(), cancelarRascunhoOuvir: "cancelarRascunhoOuvir", listarLimpezasPendentesOuvir: "listarLimpezasPendentesOuvir" }));
+vi.mock("@/lib/ouvir.functions", () => ({ listarEntrevistasOuvir: vi.fn() }));
+vi.mock("@/lib/ouvir.cancelamento.legacy", () => ({ cancelarRascunhoOuvir: "cancelarRascunhoOuvir", listarLimpezasPendentesOuvir: "listarLimpezasPendentesOuvir" }));
 vi.mock("@/components/jornada/FormularioGestoresPublicos", () => ({ FormularioGestoresPublicos: (props: any) => createElement("div", { "data-testid": "formulario-gestores", "data-entrevista-id": props.entrevista?.id ?? "", "data-identificacao": JSON.stringify(props.entrevista?.resposta.identificacao ?? {}), "data-respostas": JSON.stringify(props.entrevista?.resposta.respostas ?? {}), "data-caderno": props.entrevista?.resposta.caderno_campo ?? "" }, createElement("button", { onClick: props.onCancel }, "Voltar ao instrumento")) }));
 vi.mock("@/components/jornada/FormularioSetorProdutivo", () => ({ FormularioSetorProdutivo: (props: any) => createElement("div", { "data-testid": "formulario-setor", "data-entrevista-id": props.entrevista?.id ?? "" }, createElement("button", { onClick: props.onCancel }, "Voltar ao instrumento")) }));
 vi.mock("@/components/jornada/FormularioInstituicoesPesquisa", () => ({ FormularioInstituicoesPesquisa: (props: any) => createElement("div", { "data-testid": "formulario-instituicoes", "data-entrevista-id": props.entrevista?.id ?? "" }, createElement("button", { onClick: props.onCancel }, "Voltar ao instrumento")) }));
@@ -50,6 +58,7 @@ afterEach(() => {
     mocks.limpezasPendentes = mocks.limpezasPendentes.filter(({ entrevista_id }) => entrevista_id !== data.entrevistaId);
     return { ok: true, anexoRemovido: true, limpezaConfirmada: true };
   });
+  mocks.consultaLimpezaHabilitada = false;
 });
 
 function entrevista(id: string, instrumento: string, status = "rascunho", conectorId = "conector-teste") {
@@ -115,6 +124,17 @@ describe("cartões dos instrumentos OUVIR", () => {
     expect(grade?.className).toContain("grid-cols-1");
     expect(grade?.className).toContain("gap-2.5");
     expect(grade?.className).toContain("md:grid-cols-2");
+  });
+
+  it("mantém o XP exibido no OUVIR igual ao valor concedido pela função SQL de avaliação", () => {
+    const migration = readFileSync(join(process.cwd(), "supabase/migrations/20261207000000_instrumentos_ouvir.sql"), "utf8");
+    const correspondencia = migration.match(/'exp-escuta',\s*'entrevista_ouvir',\s*p_entrevista_id,\s*(\d+)/);
+    expect(correspondencia).not.toBeNull();
+    const xpSql = Number(correspondencia?.[1]);
+    expect(missaoTerritorialMap["exp-escuta"]?.pontuacao).toBe(xpSql);
+
+    render(<EtapaOuvir />);
+    expect(screen.getAllByText(`+${xpSql} XP`)).toHaveLength(4);
   });
 
   it("abre o formulário Inovadores mesmo quando a consulta de situação falha", () => {
@@ -256,19 +276,16 @@ describe("cartões dos instrumentos OUVIR", () => {
     expect(screen.getByTestId("formulario-gestores").getAttribute("data-entrevista-id")).toBe("gestores-2");
   });
 
-  it("solicita confirmação antes de cancelar e permite voltar sem excluir", async () => {
+  it("mantém o cancelamento OUVIR oculto até a migration existir", () => {
     mocks.entrevistas = [entrevista("rascunho-proprio", "gestores_publicos")];
     render(<EtapaOuvir />);
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar rascunho" }));
-
-    expect(screen.getByText("Tem certeza de que deseja cancelar esta entrevista? Essa ação excluirá o rascunho e suas respostas salvas. Não será possível recuperá-lo.")).toBeTruthy();
-    expect(mocks.cancelarRascunho).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    expect(screen.queryByRole("button", { name: "Cancelar rascunho" })).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(mocks.cancelarRascunho).not.toHaveBeenCalled();
     expect(document.getElementById("entrevista-rascunho-proprio")).toBeTruthy();
   });
 
-  it("cancela somente o rascunho confirmado e atualiza a contagem sem afetar outros registros", async () => {
+  it("preserva a contagem e os registros enquanto o cancelamento está indisponível", () => {
     mocks.entrevistas = [
       entrevista("rascunho-alvo", "gestores_publicos"),
       entrevista("rascunho-preservado", "gestores_publicos"),
@@ -279,18 +296,14 @@ describe("cartões dos instrumentos OUVIR", () => {
     render(<EtapaOuvir />);
     expect(screen.getByText("Rascunhos: 2")).toBeTruthy();
 
-    const artigoAlvo = document.getElementById("entrevista-rascunho-alvo")!;
-    fireEvent.click(within(artigoAlvo).getByRole("button", { name: "Cancelar rascunho" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar cancelamento" }));
-
-    await waitFor(() => expect(mocks.cancelarRascunho).toHaveBeenCalledWith({ data: { entrevistaId: "rascunho-alvo" } }));
-    await waitFor(() => expect(document.getElementById("entrevista-rascunho-alvo")).toBeNull());
-    expect(screen.getAllByText("Rascunhos: 1")).toHaveLength(2);
+    expect(screen.queryAllByRole("button", { name: "Cancelar rascunho" })).toHaveLength(0);
+    expect(screen.getByText("Rascunhos: 2")).toBeTruthy();
+    expect(document.getElementById("entrevista-rascunho-alvo")).toBeTruthy();
     expect(document.getElementById("entrevista-rascunho-preservado")).toBeTruthy();
     expect(document.getElementById("entrevista-outro-instrumento")).toBeTruthy();
     expect(document.getElementById("entrevista-entrevista-enviada")).toBeTruthy();
     expect(document.getElementById("entrevista-rascunho-alheio")).toBeTruthy();
-    expect(mocks.invalidarConsultas).toHaveBeenCalledWith({ queryKey: ["entrevistas-ouvir"] });
+    expect(mocks.cancelarRascunho).not.toHaveBeenCalled();
   });
 
   it("não oferece cancelar rascunho para outro usuário, ajustes solicitados ou entrevista enviada/aprovada", () => {
@@ -310,34 +323,24 @@ describe("cartões dos instrumentos OUVIR", () => {
     expect(screen.queryAllByRole("button", { name: "Cancelar rascunho" })).toHaveLength(0);
   });
 
-  it("retorna o card a Iniciar questionário quando o último rascunho é cancelado", async () => {
+  it("não cancela o último rascunho enquanto a função remota não existe", () => {
     mocks.entrevistas = [entrevista("ultimo-rascunho", "gestores_publicos")];
     render(<EtapaOuvir />);
-    fireEvent.click(within(document.getElementById("entrevista-ultimo-rascunho")!).getByRole("button", { name: "Cancelar rascunho" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar cancelamento" }));
-
-    await waitFor(() => expect(document.getElementById("entrevista-ultimo-rascunho")).toBeNull());
+    expect(screen.queryByRole("button", { name: "Cancelar rascunho" })).toBeNull();
+    expect(document.getElementById("entrevista-ultimo-rascunho")).toBeTruthy();
     const card = screen.getByRole("heading", { name: "Gestores Públicos" }).closest("article")!;
-    expect(within(card).getByText("Nenhuma entrevista iniciada")).toBeTruthy();
-    expect(within(card).getByRole("button", { name: "Iniciar questionário" })).toBeTruthy();
+    expect(within(card).getByText("Rascunhos: 1")).toBeTruthy();
+    expect(within(card).getByRole("button", { name: "Continuar rascunho" })).toBeTruthy();
   });
 
-  it("mantém a limpeza do termo pendente visível e permite repetir após cancelar o rascunho", async () => {
+  it("não consulta nem exibe limpezas pendentes antes da migration", () => {
     mocks.entrevistas = [entrevista("termo-pendente", "gestores_publicos")];
-    mocks.cancelarRascunho.mockImplementationOnce(async ({ data }: { data: { entrevistaId: string } }) => {
-      mocks.entrevistas = mocks.entrevistas.filter((registro) => registro["id"] !== data.entrevistaId);
-      mocks.limpezasPendentes = [{ entrevista_id: data.entrevistaId }];
-      return { ok: true, anexoRemovido: false, limpezaConfirmada: false };
-    });
+    mocks.limpezasPendentes = [{ entrevista_id: "termo-pendente" }];
     render(<EtapaOuvir />);
-    fireEvent.click(within(document.getElementById("entrevista-termo-pendente")!).getByRole("button", { name: "Cancelar rascunho" }));
-    fireEvent.click(screen.getByRole("button", { name: "Confirmar cancelamento" }));
-
-    const retry = await screen.findByRole("button", { name: "Tentar remover termo novamente" });
-    expect(screen.getByRole("status").textContent).toContain("Rascunho cancelado");
-    fireEvent.click(retry);
-    await waitFor(() => expect(mocks.cancelarRascunho).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Tentar remover termo novamente" })).toBeNull());
+    expect(mocks.consultaLimpezaHabilitada).toBe(false);
+    expect(screen.queryByRole("button", { name: "Tentar remover termo novamente" })).toBeNull();
+    expect(screen.queryByText(/termos de entrevistas canceladas aguardando/)).toBeNull();
+    expect(mocks.cancelarRascunho).not.toHaveBeenCalled();
   });
 
   it("rola e destaca o instrumento indicado na navegação para /ouvir", async () => {

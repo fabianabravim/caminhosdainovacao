@@ -11,8 +11,12 @@ import { FormularioInstituicoesPesquisa } from "@/components/jornada/FormularioI
 import { FormularioInovadores } from "@/components/jornada/FormularioInovadores";
 import { RelatorioEntrevistaOuvir } from "@/components/jornada/RelatorioEntrevistaOuvir";
 import { instrumentosOuvir, type InstrumentoOuvirId } from "@/data/instrumentosOuvir";
+import { missoesExibidasConector } from "@/data/missoes.apresentacao";
 import { useMeuNucleo } from "@/context/meuNucleoBase";
-import { cancelarRascunhoOuvir, listarEntrevistasOuvir, listarLimpezasPendentesOuvir } from "@/lib/ouvir.functions";
+import { listarEntrevistasOuvir } from "@/lib/ouvir.functions";
+import { cancelarRascunhoOuvir, listarLimpezasPendentesOuvir } from "@/lib/ouvir.cancelamento.legacy";
+
+const cancelamentoOuvirDisponivel = false;
 
 const statusLabel = {
   rascunho: "Rascunho",
@@ -71,7 +75,7 @@ export function EtapaOuvir({ compacta = false, aoAbrirFormulario, focoInstrument
   const carregarLimpezasPendentes = useServerFn(listarLimpezasPendentesOuvir);
   const cancelarRascunho = useServerFn(cancelarRascunhoOuvir);
   const consulta = useQuery({ queryKey: ["entrevistas-ouvir"], queryFn: () => carregar() });
-  const limpezasPendentes = useQuery({ queryKey: ["ouvir-limpezas-pendentes", perfil.userId], queryFn: () => carregarLimpezasPendentes() });
+  const limpezasPendentes = useQuery({ queryKey: ["ouvir-limpezas-pendentes", perfil.userId], queryFn: () => carregarLimpezasPendentes(), enabled: cancelamentoOuvirDisponivel });
   const entrevistas = consulta.data ?? [];
   const diagnostico = consulta.error ? mensagemDiagnostica(consulta.error) : null;
   const editando = entrevistas.find((item) => item.id === entrevistaId);
@@ -203,7 +207,9 @@ export function EtapaOuvir({ compacta = false, aoAbrirFormulario, focoInstrument
       ) : null}
       <section>
         <div className="grid min-w-0 auto-rows-fr grid-cols-1 gap-2.5 md:grid-cols-2">
-          {instrumentosOuvir.map((item) => (
+          {instrumentosOuvir.map((item) => {
+            const xpPorRegistro = missoesExibidasConector.find((missao) => missao.instrumento === item.id)?.xpPorRegistro;
+            return (
             <article key={item.id} className="panel flex h-full min-w-0 flex-col rounded-2xl border border-[#7F6AAF]/20 bg-card p-5 shadow-sm transition-shadow hover:shadow-md">
               <div className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 md:grid-cols-[auto_minmax(0,1fr)_minmax(10rem,14rem)]">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#7F6AAF]/10 text-[#6B4FA0]" aria-hidden="true">
@@ -214,8 +220,8 @@ export function EtapaOuvir({ compacta = false, aoAbrirFormulario, focoInstrument
                   <p className="mt-1.5 break-words text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{item.descricao}</p>
                 </div>
                 <div className="col-start-2 row-start-1 min-w-0 text-right md:col-start-3">
-                  <p className="whitespace-nowrap text-lg font-bold leading-tight text-[#6B4FA0]">{abrangenciaGlobalTeste ? "Teste" : "+100 XP"}</p>
-                  <p className="mt-1 break-words text-xs font-medium leading-snug text-right text-muted-foreground">{abrangenciaGlobalTeste ? "Dados de teste isolados. Sem XP oficial." : "Cada entrevista realizada gera 100 XP após validação da Coordenação."}</p>
+                  <p className="whitespace-nowrap text-lg font-bold leading-tight text-[#6B4FA0]">{abrangenciaGlobalTeste ? "Teste" : xpPorRegistro === undefined ? "XP indisponível" : `+${xpPorRegistro} XP`}</p>
+                  <p className="mt-1 break-words text-xs font-medium leading-snug text-right text-muted-foreground">{abrangenciaGlobalTeste ? "Dados de teste isolados. Sem XP oficial." : xpPorRegistro === undefined ? "dados indisponíveis nesta versão" : `Cada entrevista realizada gera ${xpPorRegistro} XP após validação da Coordenação.`}</p>
                 </div>
               </div>
               <div className="mt-4 min-h-7" aria-live="polite">
@@ -247,13 +253,14 @@ export function EtapaOuvir({ compacta = false, aoAbrirFormulario, focoInstrument
                 })()}
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       </section>
 
       {!compacta ? (
         <section id="entrevistas-registradas" className="scroll-mt-28 space-y-3">
-        <div><h3 className="text-lg font-semibold">Entrevistas registradas</h3><p className="mt-1 text-sm text-muted-foreground">{perfil.perfil === "CONECTOR" ? abrangenciaGlobalTeste ? "Conta de teste Conector sem vínculo com Núcleo. Seus registros permanecem isolados e a lista segue as permissões da sessão." : "A lista segue as permissões da sua conta; você pode retomar entrevistas próprias em rascunho ou com ajustes solicitados." : "A Coordenação acessa os registros conforme as permissões do Núcleo."}</p>{instrumentoDestacado ? <p role="status" className="mt-2 rounded-md border border-amber-400/50 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">Rascunhos de {instrumentosOuvir.find(({ id }) => id === instrumentoDestacado)?.titulo} destacados temporariamente.</p> : null}{limpezasPendentes.error ? <p role="alert" className="mt-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">Não foi possível consultar termos OUVIR cuja remoção está pendente.</p> : null}{mensagemCancelamento || limpezasPendentes.data?.length ? <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/30 bg-amber-50 px-3 py-2 text-sm text-amber-900"><p role="status">{mensagemCancelamento ?? "Há termos de entrevistas canceladas aguardando remoção do armazenamento."}</p>{limpezasPendentes.data?.map(({ entrevista_id: id }) => <Button key={id} type="button" size="sm" variant="outline" disabled={cancelandoId !== null} onClick={() => void tentarLimparTermoPendente(id)}>{cancelandoId === id ? "Tentando…" : "Tentar remover termo novamente"}</Button>)}</div> : null}</div>
+        <div><h3 className="text-lg font-semibold">Entrevistas registradas</h3><p className="mt-1 text-sm text-muted-foreground">{perfil.perfil === "CONECTOR" ? abrangenciaGlobalTeste ? "Conta de teste Conector sem vínculo com Núcleo. Seus registros permanecem isolados e a lista segue as permissões da sessão." : "A lista segue as permissões da sua conta; você pode retomar entrevistas próprias em rascunho ou com ajustes solicitados." : "A Coordenação acessa os registros conforme as permissões do Núcleo."}</p>{instrumentoDestacado ? <p role="status" className="mt-2 rounded-md border border-amber-400/50 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">Rascunhos de {instrumentosOuvir.find(({ id }) => id === instrumentoDestacado)?.titulo} destacados temporariamente.</p> : null}{cancelamentoOuvirDisponivel && limpezasPendentes.error ? <p role="alert" className="mt-2 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">Não foi possível consultar termos OUVIR cuja remoção está pendente.</p> : null}{cancelamentoOuvirDisponivel && (mensagemCancelamento || limpezasPendentes.data?.length) ? <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-amber-500/30 bg-amber-50 px-3 py-2 text-sm text-amber-900"><p role="status">{mensagemCancelamento ?? "Há termos de entrevistas canceladas aguardando remoção do armazenamento."}</p>{limpezasPendentes.data?.map(({ entrevista_id: id }) => <Button key={id} type="button" size="sm" variant="outline" disabled={cancelandoId !== null} onClick={() => void tentarLimparTermoPendente(id)}>{cancelandoId === id ? "Tentando…" : "Tentar remover termo novamente"}</Button>)}</div> : null}</div>
         {consulta.isLoading ? <p className="panel rounded-lg p-5 text-sm text-muted-foreground">Carregando entrevistas…</p> : consulta.error ? <div role="alert" className="panel rounded-lg p-5 text-sm"><p className="font-semibold text-destructive">Não foi possível carregar as entrevistas.</p><p className="mt-1 break-words text-muted-foreground">Diagnóstico técnico: {diagnostico}</p></div> : entrevistas.length ? entrevistas.map((item) => (
           <article key={item.id} id={`entrevista-${item.id}`} tabIndex={-1} data-rascunho-destacado={instrumentoDestacado === item.instrumento && (item.status === "rascunho" || item.status === "ajustes_solicitados") ? "true" : undefined} className={`panel scroll-mt-28 space-y-3 rounded-lg p-4 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${instrumentoDestacado === item.instrumento && (item.status === "rascunho" || item.status === "ajustes_solicitados") ? "border-amber-500 bg-amber-50 ring-2 ring-amber-400/70 shadow-md" : ""}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
@@ -263,7 +270,7 @@ export function EtapaOuvir({ compacta = false, aoAbrirFormulario, focoInstrument
               {item.status === "ajustes_solicitados" ? <p className="rounded-md border border-amber-400/40 bg-amber-50 p-3 text-sm text-amber-900">{item.avaliacoes[0]?.justificativa}</p> : null}
             <div className="flex flex-wrap items-center gap-2">
               {perfil.userId === item.conector_id && (item.status === "rascunho" || item.status === "ajustes_solicitados") ? <Button type="button" variant="outline" onClick={() => continuarRascunho(item)}>Continuar preenchimento</Button> : null}
-              {perfil.perfil === "CONECTOR" && perfil.userId === item.conector_id && item.status === "rascunho" ? <div className="border-l border-border pl-2"><Button type="button" variant="outline" className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => { setErroCancelamento(null); setRascunhoParaCancelar(item.id); }}>Cancelar rascunho</Button></div> : null}
+              {cancelamentoOuvirDisponivel && perfil.perfil === "CONECTOR" && perfil.userId === item.conector_id && item.status === "rascunho" ? <div className="border-l border-border pl-2"><Button type="button" variant="outline" className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => { setErroCancelamento(null); setRascunhoParaCancelar(item.id); }}>Cancelar rascunho</Button></div> : null}
               <details className="w-full"><summary className="cursor-pointer text-sm font-semibold text-primary">Visualizar detalhes e histórico</summary><div className="mt-3"><RelatorioEntrevistaOuvir entrevista={item} /></div></details>
             </div>
           </article>

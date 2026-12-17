@@ -249,8 +249,12 @@ export interface MissaoTerritorialConfig {
   /** Rótulo da ação real do Conector, ex.: "Cadastrar ativo". */
   cta: string;
   exigeValidacao: boolean;
-  /** Pontuação PROVISÓRIA — camada de gamificação, não o objetivo. */
+  /** Valor configurado da missão; somente pontuacaoOficial entra no total de XP. */
   pontuacao: number;
+  /** Participa da regra oficial de XP fixo por registro aprovado. */
+  pontuacaoOficial?: boolean;
+  /** Missao historica preservada para compatibilidade, sem XP oficial. */
+  legado?: boolean;
   /** Quando true, cada contribuição aprovada concede pontos, sem bônus de conclusão. */
   pontuacaoPorRegistro?: boolean;
   /** Conquista apresentada quando a missão é concluída. */
@@ -288,6 +292,7 @@ export type DadosRegistro = Pick<
 /** Visão calculada de uma missão territorial. */
 export interface MissaoTerritorialCalculada extends MissaoTerritorialConfig {
   progressoAtual: number;
+  registrosPontuaveis: number;
   percentualProgresso: number;
   restante: number;
   registrosEmValidacao: number;
@@ -307,6 +312,8 @@ export interface TipoAtividadeConfig {
   fontes: FonteProgressoTerritorio[];
   /** Tipo interno escolhido somente pelo formulário da missão correspondente. */
   somenteMissao?: boolean;
+  /** Tipo preservado para leitura histórica, sem opção para novos registros. */
+  legado?: boolean;
 }
 
 /** Ciclo de vida de uma atividade registrada pelo Conector. */

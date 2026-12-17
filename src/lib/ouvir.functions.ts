@@ -178,8 +178,10 @@ export const salvarRascunhoOuvir = createServerFn({ method: "POST" })
       }
       if (!municipioLegadoPreservado) throw new Error("O município selecionado não pertence ao Núcleo Territorial informado.");
     }
-    const rpc = data.nucleoId ? "salvar_rascunho_entrevista_ouvir" : "salvar_rascunho_entrevista_ouvir_teste";
-    const { data: resultado, error } = await context.supabase.rpc(rpc as never, {
+    if (!data.nucleoId) {
+      throw new Error("O salvamento de entrevistas OUVIR sem Núcleo ainda não está disponível neste ambiente. Nenhuma alteração foi enviada.");
+    }
+    const { data: resultado, error } = await context.supabase.rpc("salvar_rascunho_entrevista_ouvir" as never, {
       p_entrevista_id: data.entrevistaId,
       p_instrumento: data.instrumento,
       p_nucleo_id: data.nucleoId,
@@ -281,56 +283,6 @@ export const avaliarEntrevistaOuvir = createServerFn({ method: "POST" })
     } as never);
     if (error) throw new Error(error.message || "Não foi possível registrar a avaliação.");
     return { ok: true };
-  });
-
-export const cancelarRascunhoOuvir = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((input) => z.object({ entrevistaId: z.string().uuid() }).parse(input))
-  .handler(async ({ data, context }) => {
-    const client = context.supabase as Client;
-    const cancelarNoBanco = () => client.rpc(
-      "cancelar_rascunho_entrevista_ouvir" as never,
-      { p_entrevista_id: data.entrevistaId } as never,
-    );
-    let resultadoCancelamento = await cancelarNoBanco();
-    // The transaction may commit even if its response is lost. The RPC is idempotent
-    // for the owner's pending cleanup entry, so one retry safely resolves that case.
-    if (resultadoCancelamento.error) resultadoCancelamento = await cancelarNoBanco();
-    const { data: caminhoTermo, error } = resultadoCancelamento;
-    if (error) throw new Error(error.message || "Não foi possível cancelar o rascunho.");
-
-    if (typeof caminhoTermo !== "string" || !caminhoTermo) {
-      return { ok: true, anexoRemovido: true, limpezaConfirmada: true };
-    }
-
-    const { error: erroStorage } = await client.storage.from("ouvir-documentos").remove([caminhoTermo]);
-    const arquivoJaAusente = erroStorage && (
-      String(erroStorage.statusCode) === "404"
-      || erroStorage.message.toLowerCase().includes("not found")
-    );
-    if (erroStorage && !arquivoJaAusente) {
-      return { ok: true, anexoRemovido: false, limpezaConfirmada: false };
-    }
-
-    const { error: erroConfirmacao } = await client.rpc(
-      "confirmar_remocao_termo_cancelado_ouvir" as never,
-      { p_entrevista_id: data.entrevistaId } as never,
-    );
-    if (!erroConfirmacao) return { ok: true, anexoRemovido: true, limpezaConfirmada: true };
-
-    // Acknowledge may have committed even if its response was lost; the cancellation
-    // RPC reports NULL once the durable cleanup record is already complete.
-    const { data: caminhoRetentativa, error: erroRetentativa } = await cancelarNoBanco();
-    const limpezaJaConfirmada = !erroRetentativa && (typeof caminhoRetentativa !== "string" || !caminhoRetentativa);
-    return { ok: true, anexoRemovido: true, limpezaConfirmada: limpezaJaConfirmada };
-  });
-
-export const listarLimpezasPendentesOuvir = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data, error } = await context.supabase.rpc("listar_termos_cancelados_pendentes_ouvir" as never);
-    if (error) throw new Error("Não foi possível consultar a limpeza pendente dos termos OUVIR.");
-    return z.array(z.object({ entrevista_id: z.string().uuid() })).parse(data);
   });
 
 export const obterUrlTermoConsentimentoOuvir = createServerFn({ method: "POST" })

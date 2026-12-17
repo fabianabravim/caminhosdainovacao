@@ -6,9 +6,41 @@ import type { Database } from "@/integrations/supabase/types";
 import { autorizacaoCorrespondeIdentidadeTeste, correspondeEmailConectorTeste, podeAdministrarUsuarios, validarNucleoUsuario } from "@/data/usuarioAutorizacao";
 import { contarConectoresPorNucleo } from "@/data/conectoresPorNucleo";
 import { consolidarPainelCoordenacao } from "@/data/painelCoordenacao";
+import { ehPendenteAprovacao } from "@/data/centralAprovacoes.jornadas";
 
 const papelSchema = z.enum(["CONECTOR", "COORDENACAO", "ADMINISTRADOR"]);
 type Ctx = { supabase: SupabaseClient<Database>; userId: string };
+
+function sanitizarDiagnosticoSupabase(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  return value
+    .replace(/\bBearer\s+\S+/gi, "Bearer [redigido]")
+    .replace(/\b(?:eyJ[A-Za-z0-9_-]+\.){2}[A-Za-z0-9_-]+\b/g, "[token redigido]")
+    .replace(/\b(?:sb_secret_|sb_publishable_)[A-Za-z0-9_-]+\b/g, "[chave redigida]")
+    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[email redigido]")
+    .replace(/\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b/gi, "[id redigido]")
+    .replace(/https?:\/\/[^\s"']+/gi, "[url redigida]")
+    .replace(/\b(password|secret|token|api[_-]?key)\s*[:=]\s*\S+/gi, "$1=[redigido]")
+    .replace(/[\r\n\t]/g, " ")
+    .slice(0, 400);
+}
+
+function registrarFalhaListaAmbientes(etapa: string, error: { code?: unknown; message?: unknown; hint?: unknown }) {
+  const code = typeof error.code === "string" && /^[A-Z0-9]{3,12}$/.test(error.code) ? error.code : null;
+  console.error("[Central de aprovações] Falha na fila de Ambientes", {
+    etapa,
+    code,
+    message: sanitizarDiagnosticoSupabase(error.message),
+    hint: sanitizarDiagnosticoSupabase(error.hint),
+  });
+}
+
+function motivoAmigavelLeituraAmbientes(code: unknown) {
+  if (code === "42703" || code === "PGRST204") return "Uma coluna necessária para a fila de Ambientes não está disponível nesta versão do banco.";
+  if (code === "42P01" || code === "PGRST205") return "A tabela necessária para a fila de Ambientes não está disponível nesta versão do banco.";
+  if (code === "42501") return "A sessão de revisão não tem leitura autorizada para essa fonte.";
+  return "A consulta ao banco não foi concluída. Tente novamente em instantes.";
+}
 
 /** Confirma no servidor que quem chama é Administrador (lido da tabela de papéis, com RLS). */
 async function exigirAdministrador(context: Ctx) {
@@ -81,12 +113,7 @@ export const obterPainelCoordenacao = createServerFn({ method: "GET" })
           if (!data || data.length < tamanhoPagina) return { itens, error: null };
         }
       }
-      let resultado = await consultar(colunas);
-      // A identidade da conta de teste e o marcador demonstrativo continuam filtrados
-      // em código mesmo em ambientes cuja migration do marcador ainda não foi aplicada.
-      if (resultado.error && colunas.includes("is_test") && ["42703", "PGRST204"].includes(resultado.error.code ?? "")) {
-        resultado = await consultar(colunas.split(",").filter((coluna) => coluna !== "is_test").join(","));
-      }
+      const resultado = await consultar(colunas);
       if (resultado.error) {
         disponibilidadeFontes[opcional ?? tabela] = { disponivel: false, codigo: resultado.error.code };
         // Falha de fonte complementar não deve impedir a leitura das demais áreas.
@@ -97,29 +124,28 @@ export const obterPainelCoordenacao = createServerFn({ method: "GET" })
       return resultado.itens;
     }
 
-    const [nucleos, autorizacoes, perfis, atividades, ambientes, suportes, entrevistas, pontos, revisoesAmbiente, revisoesSuporte, avaliacoesOuvir] = await Promise.all([
+    const [nucleos, autorizacoes, perfis, atividades, ambientes, suportes, entrevistas, revisoesAmbiente, revisoesSuporte, avaliacoesOuvir] = await Promise.all([
       listarTodos("nucleos_territoriais", "id,nome"),
       listarTodos("conectores_autorizados", "claimed_by,nome,nucleo_id,role,ativo,demonstrativo,global_test_scope,email"),
-      listarTodos("perfis", "user_id,nome,nucleo_id,ativo,demonstrativo"),
-      listarTodos("atividades_conectores", "id,conector_id,conector_participante_id,nucleo_id,titulo,status,created_at,is_test,demonstrativo"),
-      listarTodos("mapeamentos_ambientes", "id,conector_id,nucleo_id,nome,status,created_at,is_test"),
+      listarTodos("perfis", "user_id,nome,nucleo_id,ativo"),
+      listarTodos("atividades_conectores", "id,conector_id,conector_participante_id,nucleo_id,missao_id,titulo,status,created_at,demonstrativo"),
+      listarTodos("mapeamentos_ambientes", "id,conector_id,nucleo_id,nome,status,created_at"),
       // A migration da tabela de Suporte revoga SELECT de service_role. A leitura
       // autenticada da Coordenação segue a política RLS existente, sem ampliar grants.
-      listarTodos("mapeamentos_suportes", "id,conector_id,nucleo_id,tipo,status,criado_em,is_test", context.supabase, "suportes"),
-      listarTodos("entrevistas_ouvir", "id,conector_id,nucleo_id,instrumento,status,criado_em,is_test"),
-      listarTodos("pontuacoes_missoes", "user_id,nucleo_id,pontos,created_at"),
-      listarTodos("revisoes_mapeamento_ambiente", "id,mapeamento_id,revisor_id,decisao,comentario,created_at,is_test"),
-      listarTodos("revisoes_mapeamento_suporte", "suporte_id,versao,revisor_id,decisao,comentario,criada_em,is_test", context.supabase, "revisoesSuporte"),
-      listarTodos("avaliacoes_entrevista_ouvir", "entrevista_id,avaliador_id,decisao,justificativa,avaliado_em,is_test"),
+      listarTodos("mapeamentos_suportes", "id,conector_id,nucleo_id,tipo,status,criado_em", context.supabase, "suportes"),
+      listarTodos("entrevistas_ouvir", "id,conector_id,nucleo_id,instrumento,status,criado_em"),
+      listarTodos("revisoes_mapeamento_ambiente", "id,mapeamento_id,revisor_id,decisao,comentario,created_at"),
+      listarTodos("revisoes_mapeamento_suporte", "suporte_id,versao,revisor_id,decisao,comentario,criada_em", context.supabase, "revisoesSuporte"),
+      listarTodos("avaliacoes_entrevista_ouvir", "entrevista_id,avaliador_id,decisao,justificativa,avaliado_em"),
     ]);
 
     const idsTeste = new Set<string>(autorizacoes
       .filter((a: any) => a.global_test_scope || correspondeEmailConectorTeste(a.email))
       .map((a: any) => a.claimed_by).filter((id: unknown): id is string => typeof id === "string"));
-    const idsDemonstrativos = new Set<string>([
-      ...autorizacoes.filter((a: any) => a.demonstrativo).map((a: any) => a.claimed_by),
-      ...perfis.filter((p: any) => p.demonstrativo).map((p: any) => p.user_id),
-    ].filter((id): id is string => typeof id === "string"));
+    const idsDemonstrativos = new Set<string>(autorizacoes
+      .filter((a: any) => a.demonstrativo === true)
+      .map((a: any) => a.claimed_by)
+      .filter((id: unknown): id is string => typeof id === "string"));
     const porPerfil = new Map<string, any>(perfis.map((p: any) => [p.user_id, p]));
     const conectores = autorizacoes
       .filter((a: any) => a.role === "CONECTOR" && a.claimed_by && !a.global_test_scope && !correspondeEmailConectorTeste(a.email) && !a.demonstrativo)
@@ -140,24 +166,93 @@ export const obterPainelCoordenacao = createServerFn({ method: "GET" })
       ambientes,
       suportes,
       ouvir: entrevistas,
-      pontuacoes: pontos,
       idsTeste,
       idsDemonstrativos,
     });
+    const idsConectoresOficiais = new Set(conectores.map((conector) => conector.id));
+    const atividadesPendentes = atividades
+      .filter((atividade: any) => idsConectoresOficiais.has(atividade.conector_id)
+        && atividade.demonstrativo !== true
+        && ["em_validacao", "pendente_validacao", "enviada", "enviado", "em_analise", "em_avaliacao"].includes(atividade.status))
+      .map((atividade: any) => ({
+        id: atividade.id,
+        conector_id: atividade.conector_id,
+        nucleo_id: atividade.nucleo_id,
+        missao_id: atividade.missao_id,
+        titulo: atividade.titulo,
+        status: atividade.status,
+        created_at: atividade.created_at,
+      }));
     const registrosOficiais = new Map(resumo.registrosRecentes.map((r) => [`${r.tipo}:${r.id}`, r]));
     const nomes = new Map<string, string>(perfis.map((p: any) => [p.user_id, p.nome]));
     const auditoria = [
-      ...revisoesAmbiente.filter((r: any) => !r.is_test && registrosOficiais.has(`ambiente:${r.mapeamento_id}`)).map((r: any) => ({ tipo: "Ambiente", registro: registrosOficiais.get(`ambiente:${r.mapeamento_id}`)!.titulo, nucleoId: registrosOficiais.get(`ambiente:${r.mapeamento_id}`)!.nucleoId, responsavel: nomes.get(r.revisor_id) ?? "Coordenação", decisao: r.decisao, justificativa: r.comentario, data: r.created_at })),
-      ...revisoesSuporte.filter((r: any) => !r.is_test && registrosOficiais.has(`suporte:${r.suporte_id}`)).map((r: any) => ({ tipo: "Suporte", registro: registrosOficiais.get(`suporte:${r.suporte_id}`)!.titulo, nucleoId: registrosOficiais.get(`suporte:${r.suporte_id}`)!.nucleoId, responsavel: nomes.get(r.revisor_id) ?? "Coordenação", decisao: r.decisao, justificativa: r.comentario, data: r.criada_em })),
-      ...avaliacoesOuvir.filter((r: any) => !r.is_test && registrosOficiais.has(`ouvir:${r.entrevista_id}`)).map((r: any) => ({ tipo: "OUVIR", registro: registrosOficiais.get(`ouvir:${r.entrevista_id}`)!.titulo, nucleoId: registrosOficiais.get(`ouvir:${r.entrevista_id}`)!.nucleoId, responsavel: nomes.get(r.avaliador_id) ?? "Coordenação", decisao: r.decisao, justificativa: r.justificativa, data: r.avaliado_em })),
+      ...revisoesAmbiente.filter((r: any) => registrosOficiais.has(`ambiente:${r.mapeamento_id}`)).map((r: any) => ({ tipo: "Ambiente", registro: registrosOficiais.get(`ambiente:${r.mapeamento_id}`)!.titulo, nucleoId: registrosOficiais.get(`ambiente:${r.mapeamento_id}`)!.nucleoId, responsavel: nomes.get(r.revisor_id) ?? "Coordenação", decisao: r.decisao, justificativa: r.comentario, data: r.created_at })),
+      ...revisoesSuporte.filter((r: any) => registrosOficiais.has(`suporte:${r.suporte_id}`)).map((r: any) => ({ tipo: "Suporte", registro: registrosOficiais.get(`suporte:${r.suporte_id}`)!.titulo, nucleoId: registrosOficiais.get(`suporte:${r.suporte_id}`)!.nucleoId, responsavel: nomes.get(r.revisor_id) ?? "Coordenação", decisao: r.decisao, justificativa: r.comentario, data: r.criada_em })),
+      ...avaliacoesOuvir.filter((r: any) => registrosOficiais.has(`ouvir:${r.entrevista_id}`)).map((r: any) => ({ tipo: "OUVIR", registro: registrosOficiais.get(`ouvir:${r.entrevista_id}`)!.titulo, nucleoId: registrosOficiais.get(`ouvir:${r.entrevista_id}`)!.nucleoId, responsavel: nomes.get(r.avaliador_id) ?? "Coordenação", decisao: r.decisao, justificativa: r.justificativa, data: r.avaliado_em })),
     ].sort((a, b) => b.data.localeCompare(a.data)).slice(0, 100);
     return {
       ...resumo,
+      atividadesPendentes,
       auditoria,
       disponibilidadeFontes: {
         suportes: disponibilidadeFontes["suportes"] ?? { disponivel: true },
         revisoesSuporte: disponibilidadeFontes["revisoesSuporte"] ?? { disponivel: true },
       },
+      progressoDisponibilidade: {
+        atividades: { disponivel: disponibilidadeFontes["atividades"]?.disponivel ?? true },
+        ambientes: { disponivel: disponibilidadeFontes["ambientes"]?.disponivel ?? true },
+        suportes: disponibilidadeFontes["suportes"] ?? { disponivel: true },
+        ouvir: { disponivel: disponibilidadeFontes["entrevistas_ouvir"]?.disponivel ?? true },
+      },
+    };
+  });
+
+/** Fila independente de Atividades, reutilizando as mesmas tabelas e colunas do painel da Coordenação. */
+export const listarAtividadesPendentesCentral = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = await exigirCoordenacao(context);
+    const [autorizacoes, atividades, nucleos, perfis] = await Promise.all([
+      admin.from("conectores_autorizados").select("claimed_by,nome,nucleo_id,role,ativo,demonstrativo,global_test_scope,email"),
+      admin.from("atividades_conectores").select("id,conector_id,conector_participante_id,nucleo_id,missao_id,titulo,status,created_at,demonstrativo"),
+      admin.from("nucleos_territoriais").select("id,nome"),
+      admin.from("perfis").select("user_id,nome,nucleo_id,ativo"),
+    ]);
+    if (autorizacoes.error || atividades.error) {
+      throw new Error("Não foi possível carregar a fila de atividades. Tente novamente.");
+    }
+
+    const idsExcluidos = new Set((autorizacoes.data ?? [])
+      .filter((autorizacao) => autorizacao.demonstrativo === true || autorizacao.global_test_scope === true || correspondeEmailConectorTeste(autorizacao.email))
+      .map((autorizacao) => autorizacao.claimed_by)
+      .filter((id): id is string => typeof id === "string"));
+    const idsConectoresOficiais = new Set((autorizacoes.data ?? [])
+      .filter((autorizacao) => autorizacao.role === "CONECTOR" && autorizacao.claimed_by && !idsExcluidos.has(autorizacao.claimed_by))
+      .map((autorizacao) => autorizacao.claimed_by as string));
+    const atividadesPendentes = (atividades.data ?? [])
+      .filter((atividade) => idsConectoresOficiais.has(atividade.conector_id) && atividade.demonstrativo !== true && ehPendenteAprovacao(atividade.status))
+      .map((atividade) => ({
+        id: atividade.id,
+        conector_id: atividade.conector_id,
+        nucleo_id: atividade.nucleo_id,
+        missao_id: atividade.missao_id,
+        titulo: atividade.titulo,
+        status: atividade.status,
+        created_at: atividade.created_at,
+      }));
+    const conectores = (autorizacoes.data ?? []).filter((autorizacao) => idsConectoresOficiais.has(autorizacao.claimed_by ?? ""));
+    return {
+      atividadesPendentes,
+      porNucleo: (nucleos.data ?? []).map((nucleo) => ({ id: nucleo.id, nome: nucleo.nome })),
+      porConector: conectores.map((autorizacao) => {
+        const perfil = (perfis.data ?? []).find((item) => item.user_id === autorizacao.claimed_by);
+        return {
+          id: autorizacao.claimed_by as string,
+          nome: perfil?.nome ?? autorizacao.nome ?? "Conector",
+          nucleoId: perfil?.nucleo_id ?? autorizacao.nucleo_id ?? null,
+          ativo: autorizacao.ativo === true && perfil?.ativo === true,
+        };
+      }),
     };
   });
 
@@ -165,20 +260,30 @@ export const listarMapeamentosPendentes = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const admin = await exigirCoordenacao(context);
-    const { data: contaTeste } = await admin.from("conectores_autorizados")
-      .select("claimed_by").eq("global_test_scope", true).maybeSingle();
+    const { data: autorizacoesParaExclusao, error: erroContaTeste } = await admin.from("conectores_autorizados")
+      .select("claimed_by,email,demonstrativo,global_test_scope");
+    if (erroContaTeste) {
+      registrarFalhaListaAmbientes("conectores_autorizados_global_test_scope", erroContaTeste);
+      throw new Error("AMBIENTES_INDISPONIVEIS:Não foi possível confirmar quais Conectores devem ser excluídos da fila. Tente novamente.");
+    }
+    const idsExcluidos = new Set((autorizacoesParaExclusao ?? [])
+      .filter((autorizacao) => autorizacao.demonstrativo === true || autorizacao.global_test_scope === true || correspondeEmailConectorTeste(autorizacao.email))
+      .map((autorizacao) => autorizacao.claimed_by)
+      .filter((id): id is string => typeof id === "string"));
     const { data: mapeamentos, error } = await admin
       .from("mapeamentos_ambientes")
       .select("id,conector_id,nucleo_id,nome,municipio,tipo,status,versao_atual,possivel_duplicado,possivel_duplicado_de,created_at,submitted_at,evidencias_ids,forma_realizacao,participantes_identificacao")
       .eq("status", "em_validacao")
-      .eq("is_test", false)
-      .neq("conector_id", contaTeste?.claimed_by ?? "00000000-0000-0000-0000-000000000000")
       .order("submitted_at", { ascending: true });
 
-    if (error) throw new Error("Não foi possível carregar os mapeamentos para revisão.");
-    if (!mapeamentos?.length) return { mapeamentos: [] };
+    if (error) {
+      registrarFalhaListaAmbientes("mapeamentos_ambientes", error);
+      throw new Error(`AMBIENTES_INDISPONIVEIS:${motivoAmigavelLeituraAmbientes(error.code)}`);
+    }
+    const mapeamentosVisiveis = (mapeamentos ?? []).filter((registro) => !idsExcluidos.has(registro.conector_id));
+    if (!mapeamentosVisiveis.length) return { mapeamentos: [] };
 
-    const ids = mapeamentos.map((item) => item.id);
+    const ids = mapeamentosVisiveis.map((item) => item.id);
     const [respostas, revisoes] = await Promise.all([
       admin
         .from("respostas_mapeamento_ambiente")
@@ -191,10 +296,14 @@ export const listarMapeamentosPendentes = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false }),
     ]);
 
-    if (respostas.error || revisoes.error) throw new Error("Não foi possível carregar as respostas e revisões dos mapeamentos.");
+    if (respostas.error || revisoes.error) {
+      if (respostas.error) registrarFalhaListaAmbientes("respostas_mapeamento_ambiente", respostas.error);
+      if (revisoes.error) registrarFalhaListaAmbientes("revisoes_mapeamento_ambiente", revisoes.error);
+      throw new Error("AMBIENTES_INDISPONIVEIS:Não foi possível carregar os detalhes dos ambientes para revisão. Tente novamente.");
+    }
 
     return {
-      mapeamentos: mapeamentos.map((item) => ({
+      mapeamentos: mapeamentosVisiveis.map((item) => ({
         ...item,
         resposta: respostas.data?.find((r) => r.mapeamento_id === item.id && r.versao === item.versao_atual)?.respostas ?? {},
         revisoes: revisoes.data?.filter((r) => r.mapeamento_id === item.id) ?? [],
