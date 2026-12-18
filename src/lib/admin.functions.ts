@@ -408,14 +408,11 @@ export const salvarUsuario = createServerFn({ method: "POST" })
     papel: papelSchema,
     nucleoId: z.string().max(60).nullable(),
     abrangenciaGlobalTeste: z.boolean().optional().default(false),
-    senhaInicial: z.string().min(10).max(72).optional(),
-  }).parse(d))
+  }).strict().parse(d))
   .handler(async ({ data, context }) => {
     const admin = await exigirAdministrador(context);
     const erroNucleo = validarNucleoUsuario(data.papel, data.nucleoId, data.abrangenciaGlobalTeste);
     if (erroNucleo) throw new Error(erroNucleo);
-    if (data.id && data.senhaInicial) throw new Error("A senha inicial só pode ser definida ao criar uma conta nova. Use o fluxo de redefinição para acessos existentes.");
-    if (!data.id && !data.senhaInicial) throw new Error("Informe uma senha inicial para criar a conta.");
     if (!data.id && data.abrangenciaGlobalTeste && !correspondeEmailConectorTeste(data.email)) {
       throw new Error("A abrangência global está reservada à conta Conector Teste autorizada.");
     }
@@ -424,70 +421,27 @@ export const salvarUsuario = createServerFn({ method: "POST" })
       throw new Error("A conta Conector Teste exige papel CONECTOR, abrangência global e ausência de Núcleo.");
     }
     if (data.nucleoId) {
-      const { data: n } = await admin.from("nucleos_territoriais").select("id").eq("id", data.nucleoId).maybeSingle();
-      if (!n) throw new Error("Núcleo Territorial inválido.");
+      const { data: nucleo, error } = await admin.from("nucleos_territoriais").select("id").eq("id", data.nucleoId).maybeSingle();
+      if (error) throw new Error("Não foi possível validar o Núcleo Territorial.");
+      if (!nucleo) throw new Error("Núcleo Territorial inválido.");
     }
+
     if (!data.id) {
-      const { data: existe, error: erroBusca } = await admin.from("conectores_autorizados")
+      const { data: existente, error } = await admin.from("conectores_autorizados")
         .select("id").eq("email", data.email).maybeSingle();
-      if (erroBusca) throw new Error("Não foi possível verificar se o e-mail já está autorizado.");
-      if (existe) throw new Error("Este e-mail já está cadastrado.");
-
-      // createUser executa somente no servidor. Se o e-mail já existe no Auth,
-      // a operação falha sem atualizar nem reutilizar a conta existente.
-      const { data: criado, error: erroAuth } = await admin.auth.admin.createUser({
-        email: data.email,
-        password: data.senhaInicial!,
-        email_confirm: true,
-      });
-      if (erroAuth || !criado.user) {
-        const codigo = (erroAuth as { code?: string } | null)?.code;
-        if (codigo === "email_exists" || codigo === "user_already_exists") {
-          throw new Error("Este e-mail já possui uma conta no Authentication. Nenhuma conta existente foi alterada.");
-        }
-        if (erroAuth?.message.toLowerCase().includes("weak")) throw new Error("Senha fraca. Use uma senha mais longa e difícil de adivinhar.");
-        throw new Error("Não foi possível criar a conta no Authentication.");
-      }
-
-      const usuarioAuthId = criado.user.id;
-      const { error: erroPersistencia } = await (admin as any).rpc("admin_criar_usuario_completo", {
-        p_admin_id: context.userId,
-        p_auth_user_id: usuarioAuthId,
-        p_nome: data.nome,
-        p_email: data.email,
-        p_role: data.papel,
-        p_nucleo_id: data.nucleoId,
-        p_global_test_scope: data.abrangenciaGlobalTeste,
-      });
-      if (erroPersistencia) {
-        // RPC é transacional. Confirmamos se houve commit antes de compensar,
-        // para não remover uma conta já vinculada em caso de resposta de rede perdida.
-        const { data: vinculo, error: erroVerificacao } = await admin.from("conectores_autorizados")
-          .select("claimed_by").eq("email", data.email).maybeSingle();
-        if (!erroVerificacao && vinculo?.claimed_by === usuarioAuthId) return { ok: true };
-        if (!erroVerificacao && vinculo?.claimed_by !== usuarioAuthId) {
-          const { error: erroCompensacao } = await admin.auth.admin.deleteUser(usuarioAuthId, false);
-          if (erroCompensacao) throw new Error("A conta Auth foi criada, mas a autorização não foi persistida e a compensação automática falhou. A equipe Admin precisa reconciliar esse novo UID.");
-          if (["PGRST202", "42883"].includes(erroPersistencia.code ?? "")) {
-            throw new Error("A migration local de criação segura ainda precisa ser aplicada ao banco. A conta Auth criada nesta tentativa foi removida; nenhuma autorização foi salva.");
-          }
-          if (["23505", "PT409"].includes(erroPersistencia.code ?? "")) throw new Error("O e-mail ou a autorização já foi utilizado por outra conta. Nenhum usuário existente foi alterado.");
-          if (["PT400", "PT403", "PT404"].includes(erroPersistencia.code ?? "")) throw new Error(erroPersistencia.message || "A criação foi recusada pela validação segura. Nenhuma autorização foi salva.");
-          throw new Error("Não foi possível persistir o perfil, o papel e a autorização. A conta criada nesta tentativa foi removida.");
-        }
-        throw new Error("Não foi possível confirmar o resultado da persistência. A conta pode ter sido criada; consulte a lista Admin antes de tentar novamente.");
-      }
-      return { ok: true };
+      if (error) throw new Error("Não foi possível verificar se o e-mail já está autorizado.");
+      if (existente) throw new Error("Este e-mail já está cadastrado.");
     } else {
-      const { data: atual, error: erroAtual } = await admin.from("conectores_autorizados")
+      const { data: atual, error } = await admin.from("conectores_autorizados")
         .select("id,email,role,ativo,claimed_by").eq("id", data.id).maybeSingle();
-      if (erroAtual) throw new Error("Não foi possível carregar o acesso selecionado.");
+      if (error) throw new Error("Não foi possível carregar o acesso selecionado.");
       if (!atual) throw new Error("Usuário não encontrado.");
       if (atual.claimed_by === context.userId && data.papel !== "ADMINISTRADOR") {
         throw new Error("Você não pode alterar o seu próprio papel de Administrador.");
       }
       if (atual.claimed_by && data.email !== atual.email) throw new Error("O e-mail de um acesso já criado não pode ser alterado.");
     }
+
     const { error } = await (admin as any).rpc("admin_salvar_usuario_autorizado", {
       p_admin_id: context.userId,
       p_autorizacao_id: data.id ?? null,
@@ -508,7 +462,7 @@ export const salvarUsuario = createServerFn({ method: "POST" })
     if (["PT400", "PT403", "PT404"].includes(error?.code ?? "")) {
       throw new Error(error.message || "A configuração do usuário foi recusada. Nenhuma alteração foi aplicada.");
     }
-    if (error) throw new Error("Não foi possível salvar as alterações. Nenhuma alteração foi aplicada.");
+    if (error) throw new Error("Não foi possível salvar a autorização. Nenhuma alteração foi aplicada.");
     return { ok: true };
   });
 

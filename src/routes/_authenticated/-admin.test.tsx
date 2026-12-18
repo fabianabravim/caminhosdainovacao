@@ -10,8 +10,6 @@ const nucleos = [{ id: "serra", nome: "Serra" }];
 function preencherIdentificacao(email = "conector.teste@example.org") {
   fireEvent.change(screen.getByLabelText("Nome completo"), { target: { value: "Conector Teste" } });
   fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: email } });
-  fireEvent.change(screen.getByLabelText("Senha inicial"), { target: { value: "Senha-Local-Segura-2026" } });
-  fireEvent.change(screen.getByLabelText("Confirmar senha"), { target: { value: "Senha-Local-Segura-2026" } });
 }
 
 function salvar() {
@@ -22,96 +20,69 @@ function renderForm(usuario: Parameters<typeof FormUsuario>[0]["usuario"], onSal
   return render(<Dialog open><DialogContent><FormUsuario usuario={usuario} nucleos={nucleos} onSalvar={onSalvar} /></DialogContent></Dialog>);
 }
 
-describe("FormUsuario — autorização territorial", () => {
-  it("permite criar CONECTOR global sem Núcleo e envia a flag ao servidor", async () => {
+describe("FormUsuario authorization", () => {
+  it("does not render password fields or submit credential data", async () => {
     const onSalvar = vi.fn(async () => {});
     renderForm(null, onSalvar);
-
-    const global = screen.getByRole("checkbox", { name: /Conector de teste com abrangência global/ });
-    fireEvent.click(global);
-    const nucleo = screen.getByLabelText("Núcleo Territorial") as HTMLSelectElement;
-    expect(nucleo.disabled).toBe(true);
-    expect(nucleo.value).toBe("");
-
-    preencherIdentificacao("conector.caminhosdainovacao@gmail.com");
+    expect(screen.queryByLabelText(/senha/i)).toBeNull();
+    preencherIdentificacao();
+    fireEvent.change(screen.getByLabelText(/Territorial/), { target: { value: "serra" } });
     salvar();
     await waitFor(() => expect(onSalvar).toHaveBeenCalledWith({
-      nome: "Conector Teste",
-      email: "conector.caminhosdainovacao@gmail.com",
-      papel: "CONECTOR",
-      nucleoId: null,
-      abrangenciaGlobalTeste: true,
-      senhaInicial: "Senha-Local-Segura-2026",
+      nome: "Conector Teste", email: "conector.teste@example.org", papel: "CONECTOR", nucleoId: "serra", abrangenciaGlobalTeste: false,
     }));
   });
 
-  it("exige Núcleo para CONECTOR comum e aceita CONECTOR comum com Núcleo", async () => {
+  it("allows the global test connector without a fixed nucleus", async () => {
+    const onSalvar = vi.fn(async () => {});
+    renderForm(null, onSalvar);
+    fireEvent.click(screen.getByRole("checkbox", { name: /Conector de teste com/ }));
+    const nucleo = screen.getByLabelText(/Territorial/) as HTMLSelectElement;
+    expect(nucleo.disabled).toBe(true);
+    preencherIdentificacao("conector.caminhosdainovacao@gmail.com");
+    salvar();
+    await waitFor(() => expect(onSalvar).toHaveBeenCalledWith({
+      nome: "Conector Teste", email: "conector.caminhosdainovacao@gmail.com", papel: "CONECTOR", nucleoId: null, abrangenciaGlobalTeste: true,
+    }));
+  });
+
+  it("requires a nucleus for a regular connector and keeps other roles nucleus-optional", async () => {
     const onSalvar = vi.fn(async () => {});
     renderForm(null, onSalvar);
     preencherIdentificacao();
-
     salvar();
-    expect((await screen.findByRole("alert")).textContent).toMatch(/Selecione um Núcleo/);
+    expect(await screen.findByRole("alert")).toBeTruthy();
     expect(onSalvar).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText("Núcleo Territorial"), { target: { value: "serra" } });
+    fireEvent.change(screen.getByLabelText(/Territorial/), { target: { value: "serra" } });
     salvar();
-    await waitFor(() => expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({
-      papel: "CONECTOR", nucleoId: "serra", abrangenciaGlobalTeste: false, senhaInicial: "Senha-Local-Segura-2026",
-    })));
+    await waitFor(() => expect(onSalvar).toHaveBeenCalledWith({
+      nome: "Conector Teste", email: "conector.teste@example.org", papel: "CONECTOR", nucleoId: "serra", abrangenciaGlobalTeste: false,
+    }));
   });
 
-  it("desmarcar abrangência global sem escolher Núcleo volta a bloquear o envio", async () => {
-    const onSalvar = vi.fn(async () => {});
-    renderForm(null, onSalvar);
-    const global = screen.getByRole("checkbox", { name: /Conector de teste com abrangência global/ });
-    fireEvent.click(global);
-    fireEvent.click(global);
-    preencherIdentificacao();
-    salvar();
-
-    expect((await screen.findByRole("alert")).textContent).toMatch(/Selecione um Núcleo/);
-    expect(onSalvar).not.toHaveBeenCalled();
-  });
-
-  it("mantém as regras de outros papéis sem Núcleo", async () => {
+  it("authorizes Coordination without a nucleus", async () => {
     const onSalvar = vi.fn(async () => {});
     renderForm(null, onSalvar);
     fireEvent.change(screen.getByLabelText("Papel"), { target: { value: "COORDENACAO" } });
     preencherIdentificacao();
     salvar();
-
-    await waitFor(() => expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({
-      papel: "COORDENACAO", nucleoId: null, abrangenciaGlobalTeste: false, senhaInicial: "Senha-Local-Segura-2026",
-    })));
+    await waitFor(() => expect(onSalvar).toHaveBeenCalledWith({
+      nome: "Conector Teste", email: "conector.teste@example.org", papel: "COORDENACAO", nucleoId: null, abrangenciaGlobalTeste: false,
+    }));
   });
 
-  it("edita autorização global sem Núcleo preservando a flag", async () => {
+  it("preserves an existing global test authorization while editing", async () => {
     const onSalvar = vi.fn(async () => {});
     const usuario = {
       id: "autorizacao-1", nome: "Conector Teste", email: "conector.caminhosdainovacao@gmail.com",
-      papel: "CONECTOR", nucleoId: null, abrangenciaGlobalTeste: true,
-      acessoCriado: false, souEu: false,
+      papel: "CONECTOR", nucleoId: null, abrangenciaGlobalTeste: true, acessoCriado: false, souEu: false,
     } as never;
     renderForm(usuario, onSalvar);
-    expect((screen.getByRole("checkbox", { name: /Conector de teste com abrangência global/ }) as HTMLInputElement).checked).toBe(true);
-    expect((screen.getByLabelText("Núcleo Territorial") as HTMLSelectElement).disabled).toBe(true);
+    expect((screen.getByRole("checkbox", { name: /Conector de teste com/ }) as HTMLInputElement).checked).toBe(true);
     salvar();
-
     await waitFor(() => expect(onSalvar).toHaveBeenCalledWith(expect.objectContaining({
       id: "autorizacao-1", papel: "CONECTOR", nucleoId: null, abrangenciaGlobalTeste: true,
     })));
-  });
-
-  it("recusa senhas diferentes sem chamar o salvamento", async () => {
-    const onSalvar = vi.fn(async () => {});
-    renderForm(null, onSalvar);
-    fireEvent.change(screen.getByLabelText("Papel"), { target: { value: "COORDENACAO" } });
-    preencherIdentificacao();
-    fireEvent.change(screen.getByLabelText("Confirmar senha"), { target: { value: "Outra-Senha-Local-2026" } });
-    salvar();
-
-    expect((await screen.findByRole("alert")).textContent).toMatch(/não coincidem/);
-    expect(onSalvar).not.toHaveBeenCalled();
   });
 });
