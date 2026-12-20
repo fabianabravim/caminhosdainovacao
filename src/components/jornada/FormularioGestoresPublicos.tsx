@@ -4,10 +4,13 @@ import { QuestionarioFluxo } from "@/components/jornada/QuestionarioFluxo";
 import { MunicipioNucleoSelect } from "@/components/jornada/MunicipioNucleoSelect";
 import { supabase } from "@/integrations/supabase/client";
 import { blocosGestoresPublicos, camposIdentificacaoComunsOuvir, camposIdentificacaoGestores, fechamentoInstrumentoGestores, formasRealizacaoEntrevista, orientacoesInstrumentoGestores, versaoInstrumentoGestores } from "@/data/instrumentosOuvir";
-import { validarResponsaveisOuvir } from "@/data/participantesOuvir";
+import { idsParticipantesOuvir, identificacaoParaSalvarOuvir, normalizarIdentificacaoOuvir, validarResponsaveisOuvir } from "@/data/participantesOuvir";
 import { ResponsaveisOuvir } from "@/components/jornada/ResponsaveisOuvir";
 import type { EntrevistaOuvir } from "@/lib/ouvir.functions";
 import { enviarEntrevistaOuvir, salvarRascunhoOuvir } from "@/lib/ouvir.functions";
+import { missaoTerritorialMap } from "@/data/missoes.config";
+import { EvidenciasFotograficas } from "@/components/jornada/EvidenciasFotograficas";
+import { useEvidenciasEntrevistaOuvir } from "@/hooks/use-evidencias-entrevista-ouvir";
 
 const inputClass = "min-h-11 w-full rounded-md border border-border/80 bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10";
 const emptyMeta: Record<string, string> = {
@@ -31,13 +34,15 @@ export function FormularioGestoresPublicos({
   onCancel: () => void;
   onComplete: () => void;
 }) {
-  const [identificacao, setIdentificacao] = useState<Record<string, string>>(() => ({ ...emptyMeta, ...entrevista?.resposta.identificacao, nucleo_id: entrevista?.nucleo_id ?? nucleoId ?? "" }));
+  const [identificacao, setIdentificacao] = useState<Record<string, string>>(() => ({ ...emptyMeta, ...normalizarIdentificacaoOuvir(entrevista?.resposta.identificacao), nucleo_id: entrevista?.nucleo_id ?? nucleoId ?? "" }));
+  const [participantesIds, setParticipantesIds] = useState<string[]>(() => idsParticipantesOuvir(entrevista?.resposta.identificacao, userId));
   const [respostas, setRespostas] = useState<Record<string, string>>(() => entrevista?.resposta.respostas ?? {});
   const [caderno, setCaderno] = useState(entrevista?.resposta.caderno_campo ?? "");
   const [termo, setTermo] = useState<File | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [etapa, setEtapa] = useState(entrevista ? 0 : -1);
+  const evidencias = useEvidenciasEntrevistaOuvir(entrevista?.id);
   const etapas = ["Identificação", "Orientações para aplicação", ...blocosGestoresPublicos.map(({ titulo }) => titulo), "Consentimento e termo", "Caderno de Campo"];
 
   function setMeta(campo: string, valor: string) {
@@ -45,7 +50,9 @@ export function FormularioGestoresPublicos({
   }
 
   async function salvar(enviar: boolean) {
-    const erroResponsaveis = validarResponsaveisOuvir(identificacao);
+    if (entrevista && evidencias.carregando) { setAviso("Aguarde o carregamento das evidências da entrevista."); return; }
+    if (entrevista && evidencias.erro) { setAviso("Não foi possível carregar as evidências da entrevista. Tente novamente."); return; }
+    const erroResponsaveis = validarResponsaveisOuvir(identificacao, userId, participantesIds);
     if (erroResponsaveis) {
       setAviso(erroResponsaveis);
       return;
@@ -62,7 +69,7 @@ export function FormularioGestoresPublicos({
         entrevistaId: entrevista?.id ?? null,
         instrumento: "gestores_publicos",
         nucleoId: identificacao["nucleo_id"] || nucleoId,
-        identificacao: dadosAtuais,
+        identificacao: identificacaoParaSalvarOuvir(dadosAtuais, participantesIds),
         respostas,
         cadernoCampo: caderno,
         versaoInstrumento: versaoInstrumentoGestores,
@@ -81,12 +88,13 @@ export function FormularioGestoresPublicos({
           entrevistaId: rascunho.entrevista_id,
           instrumento: "gestores_publicos",
           nucleoId: dadosAtuais["nucleo_id"] || nucleoId,
-          identificacao: dadosAtuais,
+          identificacao: identificacaoParaSalvarOuvir(dadosAtuais, participantesIds),
           respostas,
           cadernoCampo: caderno,
           versaoInstrumento: versaoInstrumentoGestores,
         } });
       }
+      await evidencias.salvarVinculos(rascunho.entrevista_id);
       if (enviar) {
         if (identificacao["consentimento_verbal"] !== "sim") throw new Error("Registre o consentimento verbal da pessoa entrevistada antes de enviar.");
         if (identificacao["complementacao_posterior"] === "sim" && (!identificacao["detalhes_complementacao"]?.trim() || !identificacao["data_complementacao"]?.trim() || !identificacao["meio_complementacao"]?.trim())) {
@@ -108,7 +116,7 @@ export function FormularioGestoresPublicos({
 
   return (
     <form className="space-y-5" noValidate onSubmit={(event) => { event.preventDefault(); void salvar(true); }}>
-      <QuestionarioFluxo titulo="Entrevista com gestores públicos" descricao="Roteiro semiestruturado de Ouvir para registrar as percepções de gestores públicos no território." instrucoes={<ul className="list-disc space-y-1 pl-5">{orientacoesInstrumentoGestores.map((item) => <li key={item}>{item}</li>)}</ul>} etapas={etapas} etapa={Math.max(0, etapa)} iniciado={etapa >= 0} aoIniciar={() => setEtapa(0)} aoSelecionarEtapa={setEtapa} aoVoltar={onCancel} acaoRascunho={<Button type="button" variant="outline" disabled={ocupado} onClick={() => void salvar(false)}>{ocupado ? "Salvando…" : "Salvar rascunho"}</Button>} textoFinalizar={entrevista?.status === "ajustes_solicitados" ? "Reenviar para validação" : "Enviar para validação"} ocupado={ocupado}>
+      <QuestionarioFluxo titulo="Entrevista com gestores públicos" descricao="Roteiro semiestruturado de Ouvir para registrar as percepções de gestores públicos no território." instrucoes={<ul className="list-disc space-y-1 pl-5">{orientacoesInstrumentoGestores.map((item) => <li key={item}>{item}</li>)}</ul>} pontosXp={missaoTerritorialMap["exp-escuta"]?.pontuacao ?? 0} mostrarInstrucoes={false} etapas={etapas} etapa={Math.max(0, etapa)} iniciado={etapa >= 0} aoIniciar={() => setEtapa(0)} aoSelecionarEtapa={setEtapa} aoVoltar={onCancel} acaoRascunho={<Button type="button" variant="outline" disabled={ocupado} onClick={() => void salvar(false)}>{ocupado ? "Salvando…" : "Salvar rascunho"}</Button>} textoFinalizar={entrevista?.status === "ajustes_solicitados" ? "Reenviar para validação" : "Enviar para validação"} ocupado={ocupado}>
       {etapa === 0 ? <>
       <section className="panel space-y-4 rounded-lg p-4 sm:p-5">
         <div>
@@ -165,7 +173,7 @@ export function FormularioGestoresPublicos({
             </label>
           </> : null}
         </div>
-        <ResponsaveisOuvir identificacao={identificacao} aoAlterar={setMeta} userId={userId} ocupado={ocupado} />
+        <ResponsaveisOuvir identificacao={identificacao} aoAlterar={setMeta} userId={userId} participantesIds={participantesIds} aoAlterarParticipantes={setParticipantesIds} ocupado={ocupado} />
         <p className="text-xs leading-relaxed text-muted-foreground">O documento orienta obter consentimento verbal para participação e, quando aplicável, para gravação e registro fotográfico.</p>
       </section>
       </> : null}
@@ -219,6 +227,10 @@ export function FormularioGestoresPublicos({
       </section>
       </> : null}
 
+      {etapa === etapas.length - 1 ? <>
+        {evidencias.erro ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar as evidências da entrevista. <button type="button" className="min-h-11 underline" onClick={() => void evidencias.recarregar()}>Tentar novamente</button></p> : null}
+        <EvidenciasFotograficas fotos={evidencias.fotos.fotos} aoAlterar={evidencias.fotos.alterar} progresso={evidencias.fotos.progresso} erro={evidencias.fotos.erro} titulo="Evidências fotográficas (opcionais)" descricao="Se desejar, anexe fotos de apoio à entrevista. Você pode incluir até dez. Capturas de sites institucionais e imagens documentais são aceitas. Informe a instituição e o link ou a referência do documento, se houver." aviso="Não fotografe o entrevistado sem a autorização dele." exigirFoto={false} exigirFonte={false} mostrarFonteOpcional ocupado={ocupado || evidencias.carregando} />
+      </> : null}
       {aviso ? <p role="status" className="rounded-md border border-border bg-surface p-3 text-sm">{aviso}</p> : null}
       </QuestionarioFluxo>
     </form>

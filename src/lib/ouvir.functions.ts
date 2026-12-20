@@ -7,16 +7,34 @@ import { blocosInstituicoesPesquisa, camposIdentificacaoInstituicoes } from "@/d
 import { blocosInovadores, camposIdentificacaoInovadores } from "@/data/instrumentoInovadores";
 import { municipioPertenceAoNucleo } from "@/data/municipiosNucleo";
 import { municipiosES } from "@/lib/municipiosES";
-import { validarDisponibilidadeResponsaveisOuvir, validarResponsaveisOuvir, responsaveisOuvirKeys, type ConectorResponsavelOuvir } from "@/data/participantesOuvir";
+import { idsParticipantesOuvir, validarDisponibilidadeResponsaveisOuvir, validarResponsaveisOuvir, type ConectorResponsavelOuvir } from "@/data/participantesOuvir";
 import { diagnosticoSeguroConsultaConectores } from "@/data/erroConsultaConectores";
 
 const instrumentoSchema = z.enum(["gestores_publicos", "setor_produtivo", "instituicoes_pesquisa_inovacao", "inovadores"]);
-const identificacaoSchema = z.record(z.string().max(4000));
+const participacaoOuvirSchema = z.object({
+  entrevista_id: z.string().uuid(),
+  instrumento: instrumentoSchema,
+  autor_nome: z.string(),
+  situacao: z.enum(["pendente_validacao", "aprovada"]),
+  pontos: z.union([z.literal(0), z.literal(100)]),
+  data: z.string().datetime({ offset: true }),
+});
+const identificacaoSchema = z.record(z.any()).superRefine((identificacao, contexto) => {
+  for (const [campo, valor] of Object.entries(identificacao)) {
+    if (campo === "participantes_ids") {
+      if (!Array.isArray(valor) || valor.some((id) => typeof id !== "string")) {
+        contexto.addIssue({ code: z.ZodIssueCode.custom, path: [campo], message: "Um dos Conectores selecionados não está ativo e autorizado." });
+      }
+    } else if (typeof valor !== "string" || valor.length > 4000) {
+      contexto.addIssue({ code: z.ZodIssueCode.custom, path: [campo], message: "Os dados de identificação da entrevista são inválidos." });
+    }
+  }
+});
 const respostasSchema = z.record(z.string().max(12000));
 const cadernoSchema = z.string().max(20000);
 const conectorResponsavelSchema = z.object({
   id: z.string().uuid(), nome: z.string(), nucleo: z.string(),
-  tipo: z.enum(["perfil", "autorizacao"]).optional().default("perfil"),
+  tipo: z.enum(["perfil", "autorizacao"]),
 });
 
 type Client = SupabaseClient;
@@ -60,36 +78,22 @@ async function carregarDiretorioResponsaveis(client: Client): Promise<ConectorRe
 
 async function validarResponsaveisEntrevista(
   client: Client,
-  identificacao: Record<string, string>,
-  entrevistaId: string | null,
+  identificacao: Record<string, unknown>,
   userId: string,
 ) {
-  const erroForma = validarResponsaveisOuvir(identificacao);
+  const idsRaw = Object.prototype.hasOwnProperty.call(identificacao, "participantes_ids")
+    ? identificacao["participantes_ids"]
+    : idsParticipantesOuvir(identificacao, userId);
+  const idsParse = z.array(z.string()).safeParse(idsRaw);
+  const ids = idsParse.success ? idsParse.data : [];
+  const erroForma = validarResponsaveisOuvir(identificacao as Record<string, string>, userId, ids);
   if (erroForma) throw new Error(erroForma);
   if (identificacao["forma_realizacao"] === "individual") return;
-  if (identificacao[responsaveisOuvirKeys[0].id] !== userId) {
-    throw new Error("O primeiro integrante deve ser o Conector autenticado.");
-  }
-
+  const idsUuid = z.array(z.string().uuid()).max(4).safeParse(idsRaw);
+  if (!idsUuid.success) throw new Error("Um dos Conectores selecionados não está ativo e autorizado.");
   const diretorio = await carregarDiretorioResponsaveis(client);
-  const idsAtivos = new Set(diretorio.filter(({ tipo }) => tipo === "perfil").map(({ id }) => id));
-  let anterior: Record<string, string> | undefined;
-  if (entrevistaId) {
-    const { data: entrevistaAtual } = await client.from("entrevistas_ouvir")
-      .select("versao_atual,status")
-      .eq("id", entrevistaId)
-      .eq("conector_id", userId)
-      .maybeSingle();
-    if (entrevistaAtual && ["rascunho", "ajustes_solicitados"].includes(entrevistaAtual.status)) {
-      const { data: respostaAtual } = await client.from("respostas_entrevista_ouvir")
-        .select("identificacao")
-        .eq("entrevista_id", entrevistaId)
-        .eq("versao", entrevistaAtual.versao_atual)
-        .maybeSingle();
-      anterior = respostaAtual?.identificacao as Record<string, string> | undefined;
-    }
-  }
-  const erroDisponibilidade = validarDisponibilidadeResponsaveisOuvir(identificacao, idsAtivos, anterior);
+  const idsAtivos = new Set(diretorio.filter(({ tipo, id }) => tipo === "perfil" && id !== userId).map(({ id }) => id));
+  const erroDisponibilidade = validarDisponibilidadeResponsaveisOuvir(identificacao as Record<string, string>, idsAtivos, userId, ids);
   if (erroDisponibilidade) throw new Error(erroDisponibilidade);
 }
 
@@ -98,6 +102,55 @@ export type EntrevistaOuvir = EntrevistaRow & {
   historicoRespostas: RespostaRow[];
   avaliacoes: AvaliacaoRow[];
 };
+
+export type ParticipacaoOuvir = z.infer<typeof participacaoOuvirSchema>;
+
+const evidenciaEntrevistaOuvirSchema = z.object({
+  id: z.string().uuid(),
+  caminho: z.string().min(1),
+  fonte: z.string(),
+});
+export type EvidenciaEntrevistaOuvir = z.infer<typeof evidenciaEntrevistaOuvirSchema> & { url: string };
+
+export const listarEvidenciasEntrevistaOuvir = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((input) => z.object({ entrevistaId: z.string().uuid() }).parse(input))
+  .handler(async ({ data, context }): Promise<EvidenciaEntrevistaOuvir[]> => {
+    const client = context.supabase as Client;
+    const { data: linhas, error } = await client.rpc("listar_evidencias_entrevista_ouvir" as never, {
+      p_entrevista_id: data.entrevistaId,
+    } as never);
+    if (error) throw new Error(error.message || "Não foi possível carregar as evidências fotográficas da entrevista.");
+    const parse = z.array(evidenciaEntrevistaOuvirSchema).safeParse(linhas);
+    if (!parse.success) throw new Error("A lista de evidências da entrevista retornou dados inválidos.");
+    if (!parse.data.length) return [];
+    const { data: assinadas, error: erroUrl } = await client.storage.from("evidencias-fotograficas")
+      .createSignedUrls(parse.data.map(({ caminho }) => caminho), 300);
+    if (erroUrl) throw new Error("Não foi possível abrir as evidências fotográficas da entrevista.");
+    return parse.data.map((evidencia) => {
+      const url = assinadas.find((item) => item.path === evidencia.caminho)?.signedUrl;
+      if (!url) throw new Error("Uma ou mais evidências fotográficas não puderam ser abertas.");
+      return { ...evidencia, url };
+    });
+  });
+
+export const vincularEvidenciasEntrevistaOuvir = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((input) => z.object({
+    entrevistaId: z.string().uuid(),
+    evidencias: z.array(z.string().uuid()).max(10),
+  }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { data: quantidade, error } = await (context.supabase as Client).rpc("vincular_evidencias_entrevista_ouvir" as never, {
+      p_entrevista_id: data.entrevistaId,
+      p_evidencias: data.evidencias,
+    } as never);
+    if (error) throw new Error(error.message || "Não foi possível salvar as evidências fotográficas da entrevista.");
+    if (typeof quantidade !== "number" || !Number.isInteger(quantidade)) {
+      throw new Error("O vínculo das evidências da entrevista retornou uma quantidade inválida.");
+    }
+    return quantidade;
+  });
 
 export const listarResponsaveisEntrevistaOuvir = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -132,6 +185,16 @@ export const listarEntrevistasOuvir = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => carregarEntrevistas(context.supabase as Client, undefined, Boolean(context.userId)));
 
+export const listarMinhasParticipacoesOuvir = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<ParticipacaoOuvir[]> => {
+    const { data, error } = await (context.supabase as Client).rpc("listar_minhas_participacoes_ouvir" as never);
+    if (error) throw new Error("Não foi possível carregar suas participações do OUVIR.");
+    const resultado = z.array(participacaoOuvirSchema).safeParse(data);
+    if (!resultado.success) throw new Error("Não foi possível carregar suas participações do OUVIR.");
+    return resultado.data;
+  });
+
 export const listarPendentesOuvir = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => carregarEntrevistas(context.supabase as Client, "pendente_validacao", Boolean(context.userId)));
@@ -152,7 +215,7 @@ export const salvarRascunhoOuvir = createServerFn({ method: "POST" })
     if (!data.nucleoId && data.identificacao["forma_realizacao"] !== "individual") {
       throw new Error("A conta de teste deve preencher entrevistas individualmente.");
     }
-    await validarResponsaveisEntrevista(context.supabase as Client, data.identificacao, data.entrevistaId, context.userId);
+    await validarResponsaveisEntrevista(context.supabase as Client, data.identificacao, context.userId);
     const campoMunicipio = data.instrumento === "setor_produtivo" ? "municipio_sede" : "municipio";
     const municipio = data.identificacao[campoMunicipio]?.trim() ?? "";
     const municipioValido = !data.nucleoId || data.instrumento === "instituicoes_pesquisa_inovacao"
@@ -217,7 +280,7 @@ export const enviarEntrevistaOuvir = createServerFn({ method: "POST" })
     if (!(["gestores_publicos", "setor_produtivo", "instituicoes_pesquisa_inovacao", "inovadores"] as string[]).includes(instrumento)) throw new Error("Este instrumento ainda não está disponível para preenchimento.");
     const metadata = respostas.data.identificacao as Record<string, string>;
     const answers = respostas.data.respostas as Record<string, string>;
-    await validarResponsaveisEntrevista(client, metadata, data.entrevistaId, context.userId);
+    await validarResponsaveisEntrevista(client, respostas.data.identificacao as Record<string, unknown>, context.userId);
     const campoMunicipio = instrumento === "setor_produtivo" ? "municipio_sede" : "municipio";
     const municipio = metadata[campoMunicipio] ?? "";
     const municipioValido = entrevista.data.nucleo_id === null || instrumento === "instituicoes_pesquisa_inovacao"
@@ -241,8 +304,8 @@ export const enviarEntrevistaOuvir = createServerFn({ method: "POST" })
     if (metadata["forma_aplicacao"] && !["presencial", "telefone", "videochamada"].includes(metadata["forma_aplicacao"])) {
       throw new Error("Selecione uma forma de aplicação válida.");
     }
-    if (instrumento !== "setor_produtivo" && !["individual", "dupla"].includes(metadata["forma_realizacao"] ?? "")) {
-      throw new Error("Selecione a forma de realização da entrevista: Individual ou Em dupla.");
+    if (!["individual", "dupla"].includes(metadata["forma_realizacao"] ?? "")) {
+      throw new Error("Selecione a forma de realização da entrevista: Individual ou Com outros Conectores.");
     }
     if (faltantes.length || faltamPerguntas.length || !String(metadata["forma_aplicacao"] ?? "").trim()) {
       throw new Error("Preencha todos os campos obrigatórios antes de enviar.");

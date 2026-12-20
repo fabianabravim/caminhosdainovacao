@@ -10,7 +10,7 @@ const coordenadasNucleos: Record<string, [number, number]> = {
   "vila-velha": [-40.2925, -20.3417],
   serra: [-40.3074, -20.1288],
   cariacica: [-40.42, -20.2639],
-  // Ponto de referência no município de Viana (posição central do núcleo Viana, Fundão e Guarapari)
+  // Ponto de referência em Viana, posição central do Núcleo Guarapari e Viana.
   "viana-fundao-guarapari": [-40.4958, -20.3903],
   "central-serrana": [-40.7419, -20.0272],
   "sudoeste-serrana": [-40.6589, -20.3631],
@@ -60,7 +60,7 @@ const nucleosBase: Nucleo[] = [
   },
   {
     id: "serra",
-    nome: "Serra",
+    nome: "Serra e Fundão",
     regiao: "Metropolitana",
     x: 269,
     y: 379.8,
@@ -96,7 +96,7 @@ const nucleosBase: Nucleo[] = [
     labelDx: -14,
     labelDy: 16,
     labelAnchor: "end",
-    nome: "Viana, Fundão e Guarapari",
+    nome: "Guarapari e Viana",
     regiao: "Metropolitana",
     x: 251,
     y: 433.6,
@@ -269,6 +269,10 @@ export const nucleoMap = nucleos.reduce<Record<string, Nucleo>>(
   (acc, n) => ({ ...acc, [n.id]: n }),
   {},
 );
+
+export function nomeNucleoExibicao(nucleoId: string, nomeBanco?: string | null): string {
+  return nomeBanco?.trim() || nucleoMap[nucleoId]?.nome || "Núcleo não identificado";
+}
 
 export const conexoes: Conexao[] = [
   { de: "serra", para: "vitoria", intensidade: 0.9 },

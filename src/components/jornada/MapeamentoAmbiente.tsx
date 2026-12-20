@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import { QuestionarioFluxo } from "@/components/jornada/QuestionarioFluxo";
 import { CancelarRascunho } from "@/components/jornada/CancelarRascunho";
 import { ConsultarEvidenciasFotograficas, EvidenciasFotograficas } from "./EvidenciasFotograficas";
 import { DetalhesParticipantesAtividade, ParticipantesAtividade } from "./ParticipantesAtividade";
+import { conhecidosParticipantesDeRegistro, idsDaSelecao, selecaoParticipantesDeRegistro } from "@/lib/participantesAtividade";
 import { ConteudoRespostas } from "./ConteudoRespostasMapeamento";
 import { erroParticipantes, selecaoInicial, type SelecaoParticipantes } from "@/lib/participantesAtividade";
 import { useEvidenciasFotograficas } from "@/hooks/use-evidencias-fotograficas";
@@ -21,7 +21,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { municipiosES } from "@/lib/municipiosES";
 import { useMeuNucleo } from "@/context/meuNucleoBase";
 import { missaoTerritorialMap } from "@/data/missoes.config";
-import { listarResponsaveisEntrevistaOuvir } from "@/lib/ouvir.functions";
 import {
   conferirRespostasEspecificas,
   instrucoesPreenchimento,
@@ -541,7 +540,6 @@ function SemInformacao({
 
 export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastro?: boolean }) {
   const { perfil, abrangenciaGlobalTeste } = useMeuNucleo();
-  const carregarDiretorioConectores = useServerFn(listarResponsaveisEntrevistaOuvir);
   const [mapeamentos, setMapeamentos] = useState<MapeamentoResumo[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erroLista, setErroLista] = useState<string | null>(null);
@@ -561,6 +559,7 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
   const [revisao, setRevisao] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [participantes, setParticipantes] = useState<SelecaoParticipantes>(selecaoInicial);
+  const [participantesConhecidos, setParticipantesConhecidos] = useState<ReturnType<typeof conhecidosParticipantesDeRegistro>>([]);
   const [erroParticipacao, setErroParticipacao] = useState<string>();
   const [consulta, setConsulta] = useState<MapeamentoConsulta | null>(null);
   const processando = useRef(false);
@@ -581,7 +580,9 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
     setMapeamentos([]);
     try {
       const dados = await listarMeusMapeamentos();
-      setMapeamentos(dados.mapeamentos.filter((item) => item.conector_id === perfil.userId));
+      setMapeamentos(dados.mapeamentos.filter((item) => item.conector_id === perfil.userId
+        || item.conector_participante_id === perfil.userId
+        || (item.participantes_adicionais_ids ?? []).includes(perfil.userId)));
     } catch (error) {
       setErroLista(
         error instanceof Error ? error.message : "Não foi possível carregar os cadastros.",
@@ -602,7 +603,9 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
     try {
       const dados = await obterMeuMapeamento({ data: { id: item.id } });
       if (dados.mapeamento.conector_id !== perfil.userId) throw new Error("Somente o responsável pode editar este cadastro.");
-      setParticipantes({ forma: dados.mapeamento.forma_realizacao ?? "", participanteId: dados.mapeamento.conector_participante_id ?? "" });
+      const adicionais = (dados.mapeamento as typeof dados.mapeamento & { participantes_adicionais_ids?: string[] }).participantes_adicionais_ids ?? [];
+      setParticipantes(selecaoParticipantesDeRegistro(dados.mapeamento.forma_realizacao, dados.mapeamento.participantes_identificacao, dados.mapeamento.conector_participante_id, adicionais, perfil.userId));
+      setParticipantesConhecidos(conhecidosParticipantesDeRegistro(dados.mapeamento.participantes_identificacao));
       setErroParticipacao(undefined);
       await evidencias.restaurar(dados.mapeamento.evidencias_ids ?? []);
       chaveCadastro.current = null;
@@ -747,7 +750,7 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
 
   function avancar() {
     if (etapa === 1) {
-      const problema = erroParticipantes(participantes);
+      const problema = erroParticipantes(participantes, perfil.userId);
       setErroParticipacao(problema);
       if (!validarIdentificacao() || problema) return;
     }
@@ -767,7 +770,7 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
   async function salvar(enviar: boolean) {
     if (processando.current) return;
     setAviso(null);
-    const problemaParticipacao = erroParticipantes(participantes);
+    const problemaParticipacao = erroParticipantes(participantes, perfil.userId);
     setErroParticipacao(problemaParticipacao);
     if (problemaParticipacao || !participantes.forma) {
       setEtapa(1);
@@ -816,7 +819,7 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
         respostas: respostasCompletas(),
         evidenciasIds: await evidencias.enviar(),
         formaRealizacao: participantes.forma,
-        conectorParticipanteId: participantes.forma === "dupla" ? participantes.participanteId : null,
+        participantesIds: participantes.forma === "dupla" ? idsDaSelecao(participantes) : [],
         enviar,
         chaveCadastro: chaveCadastro.current,
         nucleoId: abrangenciaGlobalTeste ? null : perfil.nucleoId,
@@ -875,7 +878,7 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
   if (formAberto) {
     return (
       <div className="space-y-5">
-        <QuestionarioFluxo titulo="Mapeamento de Ambientes" descricao="Identifique ambientes de inovação, suas características e evidências no território." instrucoes={<ul className="list-disc space-y-1 pl-5">{instrucoesPreenchimento.map((instrucao) => <li key={instrucao}>{instrucao}</li>)}</ul>} etapas={etapas.map(({ nome }) => nome)} etapa={etapa - 1} iniciado={questionarioIniciado} aoIniciar={() => setQuestionarioIniciado(true)} aoSelecionarEtapa={(id) => setEtapa((id + 1) as Etapa)} aoAvancar={avancar} desabilitadaEtapa={(id) => id === 1 && !tipo} aoVoltar={() => { setFormAberto(false); setAviso(null); }} acaoRascunho={<Button type="button" variant="outline" disabled={ocupado} onClick={() => void salvar(false)}>Salvar rascunho</Button>} acaoFinal={<Button type="button" onClick={() => void salvar(true)} disabled={ocupado}>Enviar para aprovação</Button>} textoFinalizar="Enviar para aprovação" ocupado={ocupado}>
+        <QuestionarioFluxo titulo="Mapeamento de Ambientes" descricao="Identifique ambientes de inovação, suas características e evidências no território." instrucoes={<ul className="list-disc space-y-1 pl-5">{instrucoesPreenchimento.map((instrucao) => <li key={instrucao}>{instrucao}</li>)}</ul>} pontosXp={abrangenciaGlobalTeste ? null : missaoTerritorialMap["exp-ambiente"]?.pontuacao ?? 0} etapas={etapas.map(({ nome }) => nome)} etapa={etapa - 1} iniciado={questionarioIniciado} aoIniciar={() => setQuestionarioIniciado(true)} aoSelecionarEtapa={(id) => setEtapa((id + 1) as Etapa)} aoAvancar={avancar} desabilitadaEtapa={(id) => id === 1 && !tipo} aoVoltar={() => { setFormAberto(false); setAviso(null); }} acaoRascunho={<Button type="button" variant="outline" disabled={ocupado} onClick={() => void salvar(false)}>Salvar rascunho</Button>} acaoFinal={<Button type="button" onClick={() => void salvar(true)} disabled={ocupado}>Enviar para aprovação</Button>} textoFinalizar="Enviar para aprovação" ocupado={ocupado}>
 
         {questionarioIniciado && revisao ? (
           <p
@@ -895,7 +898,7 @@ export function MapeamentoAmbiente({ iniciarCadastro = false }: { iniciarCadastr
           {etapa === 1 ? (
             <>
               <h3 className="font-semibold">Identificação geral</h3>
-              <ParticipantesAtividade valor={participantes} responsavelId={perfil.userId} carregarDiretorio={carregarDiretorioConectores} aoAlterar={(valor) => {
+              <ParticipantesAtividade valor={participantes} participantesConhecidos={participantesConhecidos} responsavelId={perfil.userId} aoAlterar={(valor) => {
                 setParticipantes(valor);
                 setErroParticipacao(undefined);
               }} ocupado={ocupado} erro={erroParticipacao} />

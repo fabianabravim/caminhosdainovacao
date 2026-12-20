@@ -344,6 +344,7 @@ export interface DadosAtividade {
   origemDadosSecundarios?: boolean;
   formaRealizacao?: "individual" | "dupla" | null;
   conectorParticipanteId?: string | null;
+  participantesAdicionaisIds?: string[];
   /** Missão de origem quando o registro nasce do CTA de uma missão. */
   missaoId?: string | undefined;
   /** Respostas estruturadas de formulários oficiais associados à atividade. */
@@ -354,6 +355,7 @@ export interface DadosAtividade {
 export interface AtividadeRegistrada extends DadosAtividade {
   id: string;
   participantesIdentificacao?: unknown;
+  participantesAdicionaisIds?: string[];
   demonstrativo?: boolean;
   conectorId?: string;
   nucleoId?: string;

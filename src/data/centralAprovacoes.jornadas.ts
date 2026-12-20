@@ -13,6 +13,8 @@ export type RegistroAprovacao = {
   nucleoId: string | null;
   conectorId: string;
   enviadoEm: string;
+  formaRealizacao?: "individual" | "dupla" | null;
+  participantesIdentificacao?: unknown;
   jornada: JornadaAprovacao;
 };
 

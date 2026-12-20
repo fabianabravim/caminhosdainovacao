@@ -10,7 +10,7 @@ import { missaoTerritorialMap } from "@/data/missoes.config";
 import { supabase } from "@/integrations/supabase/client";
 import { municipiosES } from "@/lib/municipiosES";
 import { consultarSuporte, listarSuportes, situacaoSuporte, type SuporteRegistro } from "@/lib/mapeamentoSuporte.browser";
-import { erroParticipantes, selecaoInicial, type SelecaoParticipantes } from "@/lib/participantesAtividade";
+import { conhecidosParticipantesDeRegistro, erroParticipantes, idsDaSelecao, selecaoInicial, selecaoParticipantesDeRegistro, type SelecaoParticipantes } from "@/lib/participantesAtividade";
 import { useEvidenciasFotograficas } from "@/hooks/use-evidencias-fotograficas";
 import { criarUuid } from "@/lib/uuid";
 import {
@@ -202,9 +202,13 @@ function FormularioSuporte({ editor, userId, voltar }: { editor: Editor; userId:
   const [identificacao, setIdentificacao] = useState<RespostasSuporte>(anterior?.detalhe.respostas.identificacao ?? {});
   const [especificas, setEspecificas] = useState<RespostasSuporte>(anterior?.detalhe.respostas.especificas ?? {});
   const [cadernoCampo, setCadernoCampo] = useState(anterior?.detalhe.respostas.cadernoCampo ?? "");
-  const [participantes, setParticipantes] = useState<SelecaoParticipantes>(anterior ? {
-    forma: anterior.registro.forma_realizacao, participanteId: anterior.registro.conector_participante_id ?? "",
-  } : selecaoInicial);
+  const [participantes, setParticipantes] = useState<SelecaoParticipantes>(anterior ? selecaoParticipantesDeRegistro(
+    anterior.registro.forma_realizacao, anterior.registro.participantes_identificacao,
+    anterior.registro.conector_participante_id,
+    (anterior.registro as typeof anterior.registro & { participantes_adicionais_ids?: string[] }).participantes_adicionais_ids,
+    userId,
+  ) : selecaoInicial);
+  const [participantesConhecidos] = useState(() => conhecidosParticipantesDeRegistro(anterior?.registro.participantes_identificacao));
   const [aviso, setAviso] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [erroParticipacao, setErroParticipacao] = useState<string>();
@@ -247,7 +251,7 @@ function FormularioSuporte({ editor, userId, voltar }: { editor: Editor; userId:
       setEtapa(0);
       return;
     }
-    const problema = erroParticipantes(participantes);
+    const problema = erroParticipantes(participantes, userId);
     setErroParticipacao(problema);
     if (problema || !participantes.forma) { setEtapa(0); return; }
     if ((ano && !/^[1-9][0-9]{3}$/.test(ano)) || (enviar && (!municipio || !ano || !tipo
@@ -271,7 +275,7 @@ function FormularioSuporte({ editor, userId, voltar }: { editor: Editor; userId:
       chaveCadastro.current ??= criarUuid();
       const dados = {
         p_id: id, p_chave_cadastro: chaveCadastro.current, p_forma: participantes.forma,
-        p_participante: participantes.forma === "dupla" ? participantes.participanteId : null,
+        p_participantes: participantes.forma === "dupla" ? idsDaSelecao(participantes) : [],
         p_tipo: tipo || null, p_municipio: municipio || null, p_ano: ano ? Number(ano) : null,
         p_respostas: { identificacao, especificas, cadernoCampo }, p_versao_catalogo: versaoCatalogoSuporte,
         p_evidencias: await evidencias.enviar(), p_enviar: enviar, p_versao_esperada: versao,
@@ -302,17 +306,10 @@ function FormularioSuporte({ editor, userId, voltar }: { editor: Editor; userId:
     <QuestionarioFluxo
       titulo="Mapeamento de Suporte"
       descricao="Identificação geral, questionário específico e evidências fotográficas."
+      pontosXp={abrangenciaGlobalTeste ? null : xpSuporte}
       instrucoes={(
-        <ul className="list-disc space-y-1 pl-5 min-h-[10.5rem] sm:min-h-[4.5rem]">
+        <ul className="list-disc space-y-1 pl-5">
           <li>{identificacaoSuporte.instrucao}</li>
-          {abrangenciaGlobalTeste ? (
-            <li className="text-muted-foreground">Dados de teste isolados. Sem XP oficial.</li>
-          ) : (
-            <>
-              <li className="font-medium text-primary">+{xpSuporte} XP</li>
-              <li>Após validação da Coordenação.</li>
-            </>
-          )}
         </ul>
       )}
       etapas={etapas}
@@ -331,7 +328,7 @@ function FormularioSuporte({ editor, userId, voltar }: { editor: Editor; userId:
       <h3 className="font-semibold">{etapas[etapa]}</h3>
       <fieldset disabled={ocupado} className="min-w-0 space-y-4">
         {etapa === 0 ? <>
-          <ParticipantesAtividade valor={participantes} aoAlterar={(valor) => { setParticipantes(valor); setErroParticipacao(undefined); }}
+          <ParticipantesAtividade valor={participantes} participantesConhecidos={participantesConhecidos} aoAlterar={(valor) => { setParticipantes(valor); setErroParticipacao(undefined); }}
             ocupado={ocupado} responsavelId={userId} erro={erroParticipacao} />
           <div className="grid min-w-0 gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm font-medium"><span>{identificacaoSuporte.municipio}</span><select className={campo} value={municipio} onChange={(e) => setMunicipio(e.target.value)}>

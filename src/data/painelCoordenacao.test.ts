@@ -29,7 +29,7 @@ describe("consolidação do painel da Coordenação", () => {
     expect(resultado.porNucleo[0]?.registros).toBe(2);
     expect(resultado.porNucleo[0]?.pontuacaoOficial).toBe(0);
     expect(resultado.porConector[0]?.registrosRealizados).toBe(2);
-    expect(resultado.porConector[0]?.participacoesEmDupla).toBe(1);
+    expect(resultado.porConector[0]?.participacoesEmDupla).toBe(0);
     expect(resultado.pontuacaoOficial).toBe(0);
     expect(resultado.registrosRecentes.some((r) => r.conectorId === "teste")).toBe(false);
   });
@@ -172,10 +172,83 @@ describe("consolidação do painel da Coordenação", () => {
 
     expect(resultado.progressoPorConector.find(({ id }) => id === "c1")?.pontuacao).toBe(50);
     expect(resultado.progressoPorConector.find(({ id }) => id === "c2")?.pontuacao).toBe(50);
-    expect(resultado.progressoPorNucleo[0]?.pontuacao).toBe(50);
+    expect(resultado.progressoPorNucleo[0]?.pontuacao).toBe(100);
     expect(resultado.porConector[0]?.pontuacaoOficial).toBe(50);
     expect(resultado.porConector[1]?.pontuacaoOficial).toBe(50);
-    expect(resultado.porNucleo[0]?.pontuacaoOficial).toBe(50);
+    expect(resultado.porNucleo[0]?.pontuacaoOficial).toBe(100);
+  });
+
+  it("atribui XP integral dos cinco formulários a cada participante sem duplicar produção", () => {
+    const participantes = ["c2", "c3", "c4", "c5"];
+    const membros = ["c1", ...participantes].map((id) => ({ id, nome: id, nucleoId: id === "c1" ? "n1" : "n2", ativo: true }));
+    const extras = { conector_participante_id: "c2", participantes_adicionais_ids: ["c3", "c4", "c5"] };
+    const resultado = consolidarPainelCoordenacao({
+      ...base,
+      nucleos: [{ id: "n1", nome: "Núcleo autor" }, { id: "n2", nome: "Núcleo participantes" }],
+      conectores: membros,
+      atividades: [
+        { id: "oportunidade", conector_id: "c1", nucleo_id: "n1", missao_id: "des-mapeamento-oportunidades", titulo: "Oportunidade", status: "aprovada", created_at: "2026-12-06", ...extras },
+        { id: "lacuna", conector_id: "c1", nucleo_id: "n1", missao_id: "des-mapeamento-lacunas", titulo: "Lacuna", status: "aprovada", created_at: "2026-12-06", ...extras },
+        { id: "articulacao", conector_id: "c1", nucleo_id: "n1", missao_id: "tra-articulacoes-realizadas", titulo: "Articulação", status: "aprovada", created_at: "2026-12-06", ...extras },
+      ],
+      ambientes: [{ id: "ambiente", conector_id: "c1", nucleo_id: "n1", ...extras, nome: "Ambiente", status: "aprovado", created_at: "2026-12-06" }],
+      suportes: [{ id: "suporte", conector_id: "c1", nucleo_id: "n1", ...extras, tipo: "Programa", status: "aprovado", criado_em: "2026-12-06" }],
+    });
+    const porConector = new Map(resultado.progressoPorConector.map(({ id, pontuacao }) => [id, pontuacao]));
+    expect(porConector.get("c1")).toBe(230);
+    for (const id of participantes) expect(porConector.get(id)).toBe(230);
+    expect(resultado.registros).toBe(5);
+    expect(resultado.porNucleo.find(({ id }) => id === "n1")?.registros).toBe(5);
+    expect(resultado.porNucleo.find(({ id }) => id === "n1")?.pontuacaoOficial).toBe(230);
+    expect(resultado.porNucleo.find(({ id }) => id === "n2")?.pontuacaoOficial).toBe(920);
+  });
+
+  it("atribui 100 XP de uma entrevista a cada participante no Núcleo atual, contando o registro oficial uma vez", () => {
+    const resultado = consolidarPainelCoordenacao({
+      ...base,
+      atividades: [], ambientes: [], suportes: [],
+      nucleos: [{ id: "n1", nome: "Núcleo Um" }, { id: "n2", nome: "Núcleo Dois" }],
+      conectores: [
+        { id: "c1", nome: "Autora", nucleoId: "n1", ativo: true },
+        { id: "c2", nome: "Participante", nucleoId: "n2", ativo: true },
+        { id: "teste", nome: "Conta de teste", nucleoId: null, ativo: true },
+      ],
+      ouvir: [{
+        id: "ouvir-1", conector_id: "c1", nucleo_id: "n1", instrumento: "gestores_publicos", status: "aprovada", criado_em: "2026-12-06",
+        identificacao: { participantes: [
+          { id: "c1", nome: "Autora", nucleo: "Núcleo Um" },
+          { id: "c2", nome: "Participante", nucleo: "Núcleo antigo" },
+        ] },
+      }],
+    });
+    expect(resultado.registros).toBe(1);
+    expect(resultado.ouvir).toBe(1);
+    expect(resultado.porNucleo.find(({ id }) => id === "n1")?.registros).toBe(1);
+    expect(resultado.progressoPorConector.find(({ id }) => id === "c1")?.pontuacao).toBe(100);
+    expect(resultado.progressoPorConector.find(({ id }) => id === "c2")?.pontuacao).toBe(100);
+    expect(resultado.progressoPorNucleo.find(({ id }) => id === "n1")?.pontuacao).toBe(100);
+    expect(resultado.progressoPorNucleo.find(({ id }) => id === "n2")?.pontuacao).toBe(100);
+    expect(resultado.pontuacaoOficial).toBe(200);
+  });
+
+  it("atribui registros legados de dupla pelos responsaveis_1/2 sem duplicar a entrevista", () => {
+    const resultado = consolidarPainelCoordenacao({
+      ...base,
+      atividades: [], ambientes: [], suportes: [],
+      conectores: [
+        { id: "c1", nome: "Autora", nucleoId: "n1", ativo: true },
+        { id: "c2", nome: "Participante", nucleoId: "n1", ativo: true },
+      ],
+      ouvir: [{
+        id: "ouvir-legado", conector_id: "c1", nucleo_id: "n1", instrumento: "inovadores", status: "aprovada", criado_em: "2026-12-06",
+        identificacao: { forma_realizacao: "dupla", responsavel_1_id: "c1", responsavel_2_id: "c2" },
+      }],
+    });
+    expect(resultado.registros).toBe(1);
+    expect(resultado.progressoPorConector.find(({ id }) => id === "c1")?.pontuacao).toBe(100);
+    expect(resultado.progressoPorConector.find(({ id }) => id === "c2")?.pontuacao).toBe(100);
+    expect(resultado.porNucleo[0]?.registros).toBe(1);
+    expect(resultado.progressoPorNucleo[0]?.pontuacao).toBe(200);
   });
 
   it("soma seis entrevistas aprovadas por XP oficial e nao concede bonus legado", () => {
@@ -192,4 +265,46 @@ describe("consolidação do painel da Coordenação", () => {
     expect(resultado.porConector.find(({ id }) => id === "c1")?.pontuacaoOficial).toBe(600);
     expect(resultado.pontuacaoOficial).toBe(600);
   });
+
+  it.each([
+    ["Ambientes", "ambiente", "exp-ambiente", 50],
+    ["Suporte", "suporte", "rec-mapeamento-suporte", 40],
+  ] as const)("atribui uma vez o XP de %s aprovado ao autor e participante", (nome, tipo, missaoId, xp) => {
+    const registro = tipo === "ambiente"
+      ? { id: `aprovado-${tipo}`, conector_id: "c1", conector_participante_id: "c2", nucleo_id: "n1", nome, status: "aprovado", created_at: "2026-12-06" }
+      : { id: `aprovado-${tipo}`, conector_id: "c1", conector_participante_id: "c2", nucleo_id: "n1", tipo: nome, status: "aprovado", criado_em: "2026-12-06" };
+    const resultado = consolidarPainelCoordenacao({
+      ...base,
+      conectores: [
+        { id: "c1", nome: "Autor", nucleoId: "n1", ativo: true },
+        { id: "c2", nome: "Participante", nucleoId: "n1", ativo: true },
+      ],
+      atividades: [],
+      ambientes: tipo === "ambiente" ? [registro as typeof base.ambientes[number], registro as typeof base.ambientes[number]] : [],
+      suportes: tipo === "suporte" ? [registro as typeof base.suportes[number], registro as typeof base.suportes[number]] : [],
+      ouvir: [],
+    });
+
+    expect(resultado.progressoPorConector.find(({ id }) => id === "c1")?.pontuacao).toBe(xp);
+    expect(resultado.progressoPorConector.find(({ id }) => id === "c2")?.pontuacao).toBe(xp);
+    expect(resultado.progressoPorConector.find(({ id }) => id === "c1")?.missoes.find(({ id }) => id === missaoId)?.registrosPontuaveis).toBe(1);
+    expect(resultado.progressoPorConector.find(({ id }) => id === "c2")?.missoes.find(({ id }) => id === missaoId)?.registrosPontuaveis).toBe(1);
+  });
+
+  it.each(["rascunho", "em_validacao", "ajustes_solicitados"] as const)(
+    "nao concede XP por Ambientes/Suporte em status %s", (status) => {
+      const ambiente = { id: "ambiente", conector_id: "c1", conector_participante_id: "c2", nucleo_id: "n1", nome: "Ambiente", status, created_at: "2026-12-06" };
+      const suporte = { id: "suporte", conector_id: "c1", conector_participante_id: "c2", nucleo_id: "n1", tipo: "Suporte", status, criado_em: "2026-12-06" };
+      const resultado = consolidarPainelCoordenacao({
+        ...base,
+        conectores: [
+          { id: "c1", nome: "Autor", nucleoId: "n1", ativo: true },
+          { id: "c2", nome: "Participante", nucleoId: "n1", ativo: true },
+        ],
+        atividades: [], ambientes: [ambiente], suportes: [suporte], ouvir: [],
+      });
+
+      for (const id of ["c1", "c2"]) expect(resultado.progressoPorConector.find(({ id: conectorId }) => conectorId === id)?.pontuacao).toBe(0);
+    },
+  );
 });

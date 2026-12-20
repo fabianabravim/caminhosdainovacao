@@ -5,7 +5,7 @@ export const missoes: Missao[] = [
     id: "m-mapa-ativos",
     titulo: "Mapear 10 ativos de inovação",
     descricao:
-      "Registre laboratórios, coletivos, escolas técnicas e espaços maker do Núcleo Serra.",
+      "Registre laboratórios, coletivos, escolas técnicas e espaços maker do Núcleo Serra e Fundão.",
     dimensao: "explorar",
     pontos: 180,
     meta_total: 10,

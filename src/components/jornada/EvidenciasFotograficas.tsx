@@ -24,7 +24,7 @@ function Miniatura({ arquivo, url, rotulo }: { arquivo?: File | undefined; url?:
   ) : null;
 }
 
-export function EvidenciasFotograficas({ fotos, aoAlterar, exigirFonte = false, exigirFoto = true, ocupado = false, progresso, erro }: {
+export function EvidenciasFotograficas({ fotos, aoAlterar, exigirFonte = false, exigirFoto = true, ocupado = false, progresso, erro, titulo, descricao, aviso, mostrarFonteOpcional = false }: {
   fotos: FotoFormulario[];
   aoAlterar: (fotos: FotoFormulario[]) => void;
   exigirFonte?: boolean;
@@ -32,6 +32,10 @@ export function EvidenciasFotograficas({ fotos, aoAlterar, exigirFonte = false, 
   ocupado?: boolean;
   progresso: ProgressoFoto;
   erro?: string | undefined;
+  titulo?: string;
+  descricao?: string;
+  aviso?: string;
+  mostrarFonteOpcional?: boolean;
 }) {
   const id = useId();
   const [erroSelecao, setErroSelecao] = useState("");
@@ -58,11 +62,14 @@ export function EvidenciasFotograficas({ fotos, aoAlterar, exigirFonte = false, 
 
   return (
     <fieldset disabled={ocupado} className="min-w-0 space-y-3 rounded-lg border border-border bg-surface/60 p-3 sm:p-4">
-      <legend className="px-1 text-sm font-semibold text-primary">Evidências fotográficas (obrigatórias)</legend>
-      <p className="text-xs leading-relaxed text-muted-foreground">
+      {titulo ? <legend className="px-1 text-sm font-semibold text-primary">{titulo}</legend> : null}
+      <legend aria-hidden={Boolean(titulo)} className={titulo ? "sr-only" : "px-1 text-sm font-semibold text-primary"}>Evidências fotográficas (obrigatórias)</legend>
+      {descricao ? <p className="text-xs leading-relaxed text-muted-foreground">{descricao}</p> : null}
+      <p aria-hidden={Boolean(descricao)} className={descricao ? "hidden" : "text-xs leading-relaxed text-muted-foreground"}>
         {exigirFoto ? "Anexe pelo menos uma foto para salvar ou enviar o registro. Você pode incluir até dez." : "Anexe imagens quando disponíveis. Você pode adicionar até dez."}
         {exigirFonte ? " Capturas de sites institucionais e imagens documentais são aceitas. Informe a instituição e o link ou a referência do documento." : ""}
       </p>
+      {aviso ? <p className="rounded-md border border-amber-500/30 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">{aviso}</p> : null}
       <div className="flex flex-wrap gap-2">
         <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border px-3 text-sm font-medium focus-within:ring-2 focus-within:ring-primary">
           <Camera aria-hidden="true" className="size-4" /> Tirar foto
@@ -79,7 +86,7 @@ export function EvidenciasFotograficas({ fotos, aoAlterar, exigirFonte = false, 
           {fotos.map((foto, indice) => (
             <li key={foto.chave} className="min-w-0 space-y-2 rounded-md border border-border bg-background p-2.5">
               <Miniatura arquivo={foto.arquivo} url={foto.evidencia?.url} rotulo={`Foto ${indice + 1}`} />
-              {exigirFonte || foto.fonte ? (
+              {exigirFonte || mostrarFonteOpcional || foto.fonte ? (
                 <label htmlFor={`${id}-${indice}`} className="block text-xs font-medium">
                   Fonte da foto {indice + 1}
                   <input

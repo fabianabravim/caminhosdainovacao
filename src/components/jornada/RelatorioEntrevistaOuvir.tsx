@@ -6,6 +6,8 @@ import { blocosInstituicoesPesquisa, fechamentoInstrumentoInstituicoes } from "@
 import { blocosInovadores, fechamentoInstrumentoInovadores } from "@/data/instrumentoInovadores";
 import type { EntrevistaOuvir } from "@/lib/ouvir.functions";
 import { obterUrlTermoConsentimentoOuvir } from "@/lib/ouvir.functions";
+import { listaParticipantesOuvir } from "@/data/participantesOuvir";
+import { EvidenciasEntrevistaOuvirSomenteLeitura } from "@/components/jornada/EvidenciasEntrevistaOuvirSomenteLeitura";
 
 const statusLabel: Record<EntrevistaOuvir["status"], string> = {
   rascunho: "Rascunho",
@@ -14,15 +16,10 @@ const statusLabel: Record<EntrevistaOuvir["status"], string> = {
   aprovada: "Aprovada · entrevista concluída",
 };
 
-function resumoResponsaveisOuvir(identificacao: Record<string, string>) {
+function resumoResponsaveisOuvir(identificacao: Record<string, string>, autorId?: string) {
   const forma = formasRealizacaoEntrevista.find(({ valor }) => valor === identificacao["forma_realizacao"])?.rotulo ?? "Não informada";
-  const responsaveis = [1, 2].flatMap((indice) => {
-    const nome = identificacao[`responsavel_${indice}_nome`];
-    const nucleo = identificacao[`responsavel_${indice}_nucleo`];
-    if (!nome || !nucleo || (indice === 2 && identificacao["forma_realizacao"] !== "dupla")) return [];
-    return [`${nome} — Núcleo ${nucleo}`];
-  });
-  return { forma, responsaveis };
+  const responsaveis = listaParticipantesOuvir(identificacao, autorId).map(({ nome, nucleo }) => `${nome} — Núcleo ${nucleo}`);
+  return { forma, responsaveis: responsaveis.length ? responsaveis : [] };
 }
 
 export function RelatorioEntrevistaOuvir({ entrevista }: { entrevista: EntrevistaOuvir }) {
@@ -139,8 +136,9 @@ export function RelatorioEntrevistaOuvir({ entrevista }: { entrevista: Entrevist
         </dl>
         <div className="mt-3 rounded-md border border-border/70 p-3">
           <h5 className="text-sm font-semibold">Forma de realização</h5>
-          <p className="mt-1 text-sm">{resumoResponsaveisOuvir(meta).forma}</p>
-          {resumoResponsaveisOuvir(meta).responsaveis.map((responsavel) => (
+          <p className="mt-1 text-sm">{resumoResponsaveisOuvir(meta, entrevista.conector_id).forma}</p>
+          <h5 className="mt-3 text-sm font-semibold">Participantes</h5>
+          {resumoResponsaveisOuvir(meta, entrevista.conector_id).responsaveis.map((responsavel) => (
             <p key={responsavel} className="mt-1 text-sm text-muted-foreground">{responsavel}</p>
           ))}
         </div>
@@ -172,8 +170,9 @@ export function RelatorioEntrevistaOuvir({ entrevista }: { entrevista: Entrevist
                 <summary className="cursor-pointer text-sm font-semibold">Versão {versao.versao} · {statusLabel[versao.status]} · {new Date(versao.criado_em).toLocaleString("pt-BR")}</summary>
                 <p className="mt-2 text-xs text-muted-foreground">Entrevistado(a): {versao.identificacao["entrevistado"] || "—"} · Município: {versao.identificacao[entrevista.instrumento === "setor_produtivo" ? "municipio_sede" : "municipio"] || "—"} · Data: {versao.identificacao["data_entrevista"] || "—"}</p>
                 <div className="mt-2 text-xs text-muted-foreground">
-                  <p>Forma de realização: {resumoResponsaveisOuvir(versao.identificacao).forma}</p>
-                  {resumoResponsaveisOuvir(versao.identificacao).responsaveis.map((responsavel) => <p key={responsavel}>{responsavel}</p>)}
+                  <p>Forma de realização: {resumoResponsaveisOuvir(versao.identificacao, entrevista.conector_id).forma}</p>
+                  <p className="mt-1 font-medium">Participantes</p>
+                  {resumoResponsaveisOuvir(versao.identificacao, entrevista.conector_id).responsaveis.map((responsavel) => <p key={responsavel}>{responsavel}</p>)}
                 </div>
                 {(entrevista.instrumento === "setor_produtivo" ? blocosSetorProdutivo : entrevista.instrumento === "instituicoes_pesquisa_inovacao" ? blocosInstituicoesPesquisa : entrevista.instrumento === "inovadores" ? blocosInovadores : blocosGestoresPublicos).map((bloco) => <section key={bloco.titulo} className="mt-3">
                   <h5 className="text-sm font-semibold">{bloco.titulo}</h5>
@@ -215,6 +214,7 @@ export function RelatorioEntrevistaOuvir({ entrevista }: { entrevista: Entrevist
         <h4 className="text-base font-semibold">Caderno de Campo</h4>
         <p className="mt-2 min-h-8 whitespace-pre-wrap break-words text-sm text-muted-foreground">{entrevista.resposta.caderno_campo || "—"}</p>
       </section>
+      <EvidenciasEntrevistaOuvirSomenteLeitura entrevistaId={entrevista.id} />
     </article>
   );
 }

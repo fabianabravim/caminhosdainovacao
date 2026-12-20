@@ -33,7 +33,7 @@ describe("formulário do Instrumento 4 — Inovadores", () => {
     expect(screen.getByText("Roteiro semiestruturado · Instrumento 4")).toBeTruthy();
     expect(screen.queryByLabelText(/GPS/i)).toBeNull();
 
-    fireEvent.change(document.getElementById("in-forma-realizacao") as HTMLSelectElement, { target: { value: "individual" } });
+    fireEvent.change(screen.getByLabelText(/Forma de realização/) as HTMLSelectElement, { target: { value: "individual" } });
     fireEvent.click(screen.getByRole("button", { name: /Bloco 1/ }));
     expect(document.querySelector("textarea[id='in-in_q1_historia']")).toBeTruthy();
     fireEvent.change(document.getElementById("in-in_q1_historia") as HTMLTextAreaElement, { target: { value: "História preenchida para recuperação" } });
@@ -80,6 +80,6 @@ describe("formulário do Instrumento 4 — Inovadores", () => {
     fireEvent.click(screen.getByRole("button", { name: /Caderno de Campo/ }));
     expect((screen.getByLabelText("Caderno de Campo") as HTMLTextAreaElement).value).toBe("Nota de campo salva");
     fireEvent.click(screen.getByRole("button", { name: /Identificação/ }));
-    expect((document.getElementById("in-forma-realizacao") as HTMLSelectElement).value).toBe("individual");
+    expect((screen.getByLabelText(/Forma de realização/) as HTMLSelectElement).value).toBe("individual");
   });
 });

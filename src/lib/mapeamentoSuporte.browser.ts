@@ -11,7 +11,7 @@ export const respostasSuporteSchema = z.object({
 
 export async function listarSuportes(userId: string) {
   const { data, error } = await supabase.from("mapeamentos_suportes").select("*")
-    .or(`conector_id.eq.${userId},and(conector_participante_id.eq.${userId},status.neq.rascunho)`)
+    .or(`conector_id.eq.${userId},and(conector_participante_id.eq.${userId},status.neq.rascunho),and(participantes_adicionais_ids.cs.{${userId}},status.neq.rascunho)`)
     .order("atualizado_em", { ascending: false });
   if (error) throw Error("Não foi possível consultar os cadastros de suporte neste ambiente.");
   return data;

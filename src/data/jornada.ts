@@ -162,7 +162,7 @@ export const atividades: Atividade[] = [
   },
   {
     id: "a4",
-    texto: "Núcleo Serra subiu para o 4º lugar do Movimento dos Territórios",
+    texto: "Núcleo Serra e Fundão subiu para o 4º lugar do Movimento dos Territórios",
     quando: "há 2 dias",
     dimensao: "transformar",
   },

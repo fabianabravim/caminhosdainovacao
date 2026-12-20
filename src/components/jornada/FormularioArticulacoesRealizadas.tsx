@@ -6,15 +6,15 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { EvidenciasFotograficas, ConsultarEvidenciasFotograficas } from "@/components/jornada/EvidenciasFotograficas";
+import { SeletorConectoresParticipantes } from "@/components/jornada/SeletorConectoresParticipantes";
 import { useEvidenciasFotograficas } from "@/hooks/use-evidencias-fotograficas";
 import { useMeuNucleo, type ResultadoRegistro } from "@/context/meuNucleoBase";
 import { municipiosES } from "@/lib/municipiosES";
 import { supabase } from "@/integrations/supabase/client";
 import { criarUuid } from "@/lib/uuid";
 import type { AtividadeRegistrada } from "@/types";
-import { camposArticulacao, categoriasArticulacao, lerPesquisadores, missaoArticulacoesRealizadasId, obterTituloArticulacao, rotuloPesquisador, titulosArticulacao, tituloExigeEspecificacao, validarArticulacao, type CategoriaArticulacao, type CampoArticulacao, type PesquisadorArticulacao } from "@/data/articulacoesRealizadas";
+import { camposArticulacao, categoriasArticulacao, lerPesquisadores, missaoArticulacoesRealizadasId, obterTituloArticulacao, rotuloPesquisador, titulosArticulacao, tituloExigeEspecificacao, validarArticulacao, type CategoriaArticulacao, type CampoArticulacao } from "@/data/articulacoesRealizadas";
 import { listarResponsaveisEntrevistaOuvir } from "@/lib/ouvir.functions";
-import type { ConectorResponsavelOuvir } from "@/data/participantesOuvir";
 
 const BUCKET_DOCUMENTOS = "ouvir-documentos";
 const MAX_BYTES_DOCUMENTO = 10 * 1024 * 1024;
@@ -43,50 +43,6 @@ function Campo({ config, respostas, alterar }: { config: CampoArticulacao; respo
   return <label className="block text-sm font-medium" htmlFor={`art-${config.id}`}>{config.label}<input id={`art-${config.id}`} className={campo} maxLength={5000} value={texto(respostas, config.id)} onChange={(evento) => alterar(config.id, evento.target.value)} /></label>;
 }
 
-function PesquisadoresSelecionados({
-  selecionados,
-  conectores,
-  carregando,
-  erro,
-  aoAlterar,
-  aoTentarNovamente,
-}: {
-  selecionados: PesquisadorArticulacao[];
-  conectores: ConectorResponsavelOuvir[];
-  carregando: boolean;
-  erro: boolean;
-  aoAlterar: (proximos: string[]) => void;
-  aoTentarNovamente: () => void;
-}) {
-  const opcoes: PesquisadorArticulacao[] = conectores.map((conector) => ({ ...conector, tipo: conector.tipo ?? "perfil" }));
-  for (const anterior of selecionados) {
-    if (!opcoes.some(({ id }) => id === anterior.id)) opcoes.push(anterior);
-  }
-
-  return <fieldset aria-required="true" className="space-y-2" aria-describedby="art-pesquisadores-ajuda">
-    <legend className="text-sm font-medium">Quais pesquisadores do projeto participaram da atividade? <span className="text-destructive" aria-hidden="true">*</span></legend>
-    <p id="art-pesquisadores-ajuda" className="text-xs text-muted-foreground">Selecione um ou mais Conectores cadastrados. A lista inclui autorizações ativas que ainda aguardam o primeiro acesso.</p>
-    {carregando ? <p role="status" className="text-sm text-muted-foreground">Carregando Conectores autorizados…</p> : null}
-    {erro ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar os Conectores autorizados. <button type="button" className="underline" onClick={aoTentarNovamente}>Tentar novamente</button></p> : null}
-    {!carregando && !erro && !opcoes.length ? <p role="status" className="text-sm text-muted-foreground">Nenhum Conector autorizado disponível.</p> : null}
-    <div className="grid gap-2 sm:grid-cols-2">
-      {opcoes.map((conector) => {
-        const marcado = selecionados.some(({ id }) => id === conector.id);
-        const nome = rotuloPesquisador(conector);
-        return <label key={`${conector.tipo ?? "perfil"}-${conector.id}`} className="flex min-h-11 items-start gap-2 rounded-md border border-border px-3 py-2 text-sm">
-          <input type="checkbox" className="mt-1" checked={marcado} value={conector.id} onChange={(evento) => {
-            const proximos = evento.target.checked
-              ? [...selecionados, conector]
-              : selecionados.filter(({ id }) => id !== conector.id);
-            aoAlterar(proximos.map((item) => JSON.stringify(item)));
-          }} />
-          <span>{nome}</span>
-        </label>;
-      })}
-    </div>
-  </fieldset>;
-}
-
 export function FormularioArticulacoesRealizadas({ rascunho, origem, onClose }: { rascunho?: AtividadeRegistrada; origem: HTMLElement | null; onClose: () => void }) {
   const { perfil, registrarAtividade } = useMeuNucleo();
   const carregarConectores = useServerFn(listarResponsaveisEntrevistaOuvir);
@@ -111,6 +67,12 @@ export function FormularioArticulacoesRealizadas({ rascunho, origem, onClose }: 
   const [falhaFotos, setFalhaFotos] = useState(false);
   const categoria = texto(respostas, "categoria") as CategoriaArticulacao | "";
   const pesquisadores = lerPesquisadores(respostas["pesquisadores"]);
+  const conhecidos = pesquisadores.map(({ id, nome, nucleo, tipo }) => ({
+    id, nome, nucleo, tipo: tipo === "autorizacao" ? "autorizacao" as const : "perfil" as const,
+  }));
+  const opcoesPesquisadores = (consultaConectores.data ?? [])
+    .filter(({ id, tipo }) => tipo === "perfil" && id !== perfil.userId)
+    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { sensitivity: "base" }));
   const titulo = useMemo(() => "Articulações Realizadas", []);
 
   useEffect(() => {
@@ -231,13 +193,23 @@ export function FormularioArticulacoesRealizadas({ rascunho, origem, onClose }: 
                 </label>
               ) : null}
               {categoriaCampos.map((config) => <Campo key={config.id} config={config} respostas={respostas} alterar={alterar} />)}
-              <PesquisadoresSelecionados
-                selecionados={pesquisadores}
-                conectores={consultaConectores.data ?? []}
+              <SeletorConectoresParticipantes
+                ids={pesquisadores.map(({ id }) => id)}
+                opcoes={opcoesPesquisadores}
+                conhecidos={conhecidos}
                 carregando={consultaConectores.isPending}
                 erro={consultaConectores.isError}
-                aoAlterar={(proximos) => setRespostas((atual) => ({ ...atual, pesquisadores: proximos }))}
-                aoTentarNovamente={() => void consultaConectores.refetch()}
+                tentarNovamente={() => void consultaConectores.refetch()}
+                desabilitado={ocupado}
+                aoAlterar={(ids) => {
+                  const payload = ids.flatMap((id) => {
+                    const existente = pesquisadores.find((pesquisador) => pesquisador.id === id);
+                    const conector = opcoesPesquisadores.find((opcao) => opcao.id === id);
+                    const selecionado = existente ?? conector;
+                    return selecionado ? [JSON.stringify(selecionado)] : [];
+                  });
+                  setRespostas((atual) => ({ ...atual, pesquisadores: payload }));
+                }}
               />
               <label className="block text-sm font-medium" htmlFor="art-caderno-campo">Observações Finais (Caderno de Campo) (obrigatório)<textarea id="art-caderno-campo" className={campo} rows={4} maxLength={10000} value={texto(respostas, "cadernoCampo")} onChange={(evento) => alterar("cadernoCampo", evento.target.value)} /></label>
               <section className="space-y-3 rounded-lg border border-border p-3"><h3 className="text-sm font-semibold">Anexos e evidências</h3><label className="block text-sm font-medium" htmlFor="art-documentos">Anexar documentos em PDF (até 10 MB cada, opcional)<input id="art-documentos" className="mt-2 block min-h-11 w-full text-sm" type="file" accept="application/pdf,.pdf" multiple disabled={ocupado} onChange={(evento) => { const novos = Array.from(evento.target.files ?? []); evento.target.value = ""; setArquivos((atuais) => [...atuais, ...novos]); }} /></label>

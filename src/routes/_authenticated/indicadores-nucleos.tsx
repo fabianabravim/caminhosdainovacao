@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AppShell } from "@/components/AppShell";
-import { nucleos } from "@/data/nucleos";
+import { ListaNucleosIndicadores } from "@/components/territorio/ListaNucleosIndicadores";
 import { MeuNucleoProvider } from "@/context/MeuNucleoContext";
 
 export const Route = createFileRoute("/_authenticated/indicadores-nucleos")({
@@ -57,13 +57,7 @@ function RankingConteudo() {
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground" role="status">
               Os indicadores territoriais serão apresentados após a consolidação e validação dos dados oficiais da plataforma.
             </p>
-            <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {nucleos.map(({ id, nome }) => (
-                <li key={id} className="rounded-xl border border-border/70 bg-surface/60 px-3 py-3 text-sm font-medium">
-                  {nome}
-                </li>
-              ))}
-            </ul>
+            <ListaNucleosIndicadores />
           </div>
         </section>
       </div>

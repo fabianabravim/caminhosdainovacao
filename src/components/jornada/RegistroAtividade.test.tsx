@@ -20,7 +20,7 @@ const { registrar, navegar, diretorio, perfilMock, atividadesMock } = vi.hoisted
   perfilMock: { current: "ADMINISTRADOR" },
   atividadesMock: [] as Array<Record<string, unknown>>,
   diretorio: vi.fn(async (): Promise<{ data: unknown; error?: { code: string } }> => ({ data: {
-    responsavel: { id: "responsavel", nome: "Ana Martins", nucleo: "Serra" },
+    responsavel: { id: "responsavel", nome: "Ana Martins", nucleo: "Serra e Fundão" },
     opcoes: [{ id: "colaborador", nome: "Bruno Almeida", nucleo: "Núcleo Caparaó" }],
   } })),
 }));
@@ -31,7 +31,10 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/rascunhos.functions", () => ({ cancelarRascunhoFormulario: vi.fn(), limparRascunhosComArquivosPendentes: vi.fn(async () => ({ limpezaCompleta: true })) }));
-vi.mock("@/lib/ouvir.functions", () => ({ listarResponsaveisEntrevistaOuvir: vi.fn(async () => []) }));
+vi.mock("@/lib/ouvir.functions", () => ({
+  listarResponsaveisEntrevistaOuvir: vi.fn(async () => []),
+  listarMinhasParticipacoesOuvir: vi.fn(async () => []),
+}));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   rpc: diretorio,
 } }));
@@ -512,14 +515,14 @@ describe("Etapa 3A sem persistência", () => {
   it("exige o parceiro de outro Núcleo e envia um único registro com as evidências", async () => {
     const { user } = await abrir();
     await preencher();
-    expect(await screen.findByText("Ana Martins — Núcleo Serra")).toBeDefined();
+    expect(await screen.findByText("Ana Martins — Núcleo Serra e Fundão")).toBeDefined();
     await user.selectOptions(screen.getByLabelText("Forma de realização (obrigatório)"), "dupla");
     await user.click(screen.getByRole("button", { name: "ENVIAR REGISTRO" }));
-    expect(screen.getByText("Selecione o segundo Conector.")).toBeDefined();
+    expect(screen.getByText("Adicione ao menos um outro Conector à atividade.")).toBeDefined();
     expect(registrar).not.toHaveBeenCalled();
     expect(screen.queryByLabelText("Buscar por nome ou Núcleo")).toBeNull();
-    await user.selectOptions(screen.getByLabelText("Conector participante (obrigatório)"), "colaborador");
-    expect(screen.getByText("Selecionado: Bruno Almeida — Núcleo Caparaó")).toBeDefined();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Conectores que participaram com você" }), "colaborador");
+    expect(screen.getByRole("button", { name: "Remover Bruno Almeida" })).toBeDefined();
     registrar.mockResolvedValue(retorno());
     await user.click(screen.getByRole("button", { name: "ENVIAR REGISTRO" }));
     await waitFor(() => expect(registrar).toHaveBeenCalledTimes(1));

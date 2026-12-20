@@ -80,7 +80,7 @@ export const blocosGestoresPublicos: BlocoOuvir[] = [
 /** Identificação compartilhada pelos quatro instrumentos de escuta. */
 export const formasRealizacaoEntrevista = [
   { valor: "individual", rotulo: "Individual" },
-  { valor: "dupla", rotulo: "Em dupla" },
+  { valor: "dupla", rotulo: "Com outros Conectores" },
 ] as const;
 
 export const camposIdentificacaoComunsOuvir = [

@@ -20,6 +20,7 @@ export interface ResultadoRegistro {
 export interface MeuNucleoState {
   perfil: PerfilConector;
   abrangenciaGlobalTeste: boolean;
+  nomeNucleoBanco?: string | null;
   participante: { nome: string; papel: string; iniciais: string };
   nucleoId: string;
   conectoresNucleo: Conector[];

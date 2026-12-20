@@ -18,6 +18,7 @@ export type Database = {
         Row: {
           forma_realizacao: Database["public"]["Enums"]["forma_realizacao_atividade"] | null
           conector_participante_id: string | null
+          participantes_adicionais_ids: string[]
           participantes_identificacao: Json | null
           atores: string
           conector_id: string
@@ -50,6 +51,7 @@ export type Database = {
         Insert: {
           forma_realizacao?: Database["public"]["Enums"]["forma_realizacao_atividade"] | null
           conector_participante_id?: string | null
+          participantes_adicionais_ids?: string[]
           participantes_identificacao?: Json | null
           atores?: string
           conector_id: string
@@ -82,6 +84,7 @@ export type Database = {
         Update: {
           forma_realizacao?: Database["public"]["Enums"]["forma_realizacao_atividade"] | null
           conector_participante_id?: string | null
+          participantes_adicionais_ids?: string[]
           participantes_identificacao?: Json | null
           atores?: string
           conector_id?: string
@@ -290,7 +293,7 @@ export type Database = {
       }
       mapeamentos_suportes: {
         Row: {
-          id: string; conector_id: string; nucleo_id: string | null; conector_participante_id: string | null
+          id: string; conector_id: string; nucleo_id: string | null; conector_participante_id: string | null; participantes_adicionais_ids: string[]
           forma_realizacao: Database["public"]["Enums"]["forma_realizacao_atividade"]
           participantes_identificacao: Json; municipio: string | null; ano_referencia: number | null
           tipo: Database["public"]["Enums"]["tipo_suporte_mapeado"] | null
@@ -318,6 +321,7 @@ export type Database = {
         Row: {
           forma_realizacao: Database["public"]["Enums"]["forma_realizacao_atividade"] | null
           conector_participante_id: string | null
+          participantes_adicionais_ids: string[]
           participantes_identificacao: Json | null
           approved_at: string | null
           evidencias_ids: string[] | null
@@ -339,6 +343,7 @@ export type Database = {
         Insert: {
           forma_realizacao?: Database["public"]["Enums"]["forma_realizacao_atividade"] | null
           conector_participante_id?: string | null
+          participantes_adicionais_ids?: string[]
           participantes_identificacao?: Json | null
           approved_at?: string | null
           evidencias_ids?: string[] | null
@@ -360,6 +365,7 @@ export type Database = {
         Update: {
           forma_realizacao?: Database["public"]["Enums"]["forma_realizacao_atividade"] | null
           conector_participante_id?: string | null
+          participantes_adicionais_ids?: string[]
           participantes_identificacao?: Json | null
           approved_at?: string | null
           evidencias_ids?: string[] | null
@@ -506,7 +512,7 @@ export type Database = {
       salvar_mapeamento_suporte: {
         Args: {
           p_id: string | null; p_chave_cadastro: string; p_chave_operacao: string
-          p_forma: Database["public"]["Enums"]["forma_realizacao_atividade"]; p_participante: string | null
+          p_forma: Database["public"]["Enums"]["forma_realizacao_atividade"]; p_participantes: string[]
           p_tipo: Database["public"]["Enums"]["tipo_suporte_mapeado"] | null
           p_municipio: string | null; p_ano: number | null; p_respostas: Json
           p_versao_catalogo: number; p_evidencias: string[]; p_enviar: boolean; p_versao_esperada: number
@@ -552,7 +558,7 @@ export type Database = {
           p_enviar?: boolean
           p_evidencias?: string[]
           p_forma: Database["public"]["Enums"]["forma_realizacao_atividade"]
-          p_participante?: string | null
+          p_participantes: string[]
           p_chave_cadastro: string
           p_chave_operacao: string
         }

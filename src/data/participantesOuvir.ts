@@ -4,63 +4,107 @@ export interface ConectorResponsavelOuvir {
   id: string;
   nome: string;
   nucleo: string;
-  /** Autorização sem primeiro acesso não tem perfil Auth e só serve como snapshot informativo. */
   tipo?: "perfil" | "autorizacao";
 }
 
 export type IdentificacaoOuvir = Record<string, string>;
+export type ParticipanteOuvir = { id: string; nome: string; nucleo: string };
 
-export const responsaveisOuvirKeys = [
-  { id: "responsavel_1_id", nome: "responsavel_1_nome", nucleo: "responsavel_1_nucleo" },
-  { id: "responsavel_2_id", nome: "responsavel_2_nome", nucleo: "responsavel_2_nucleo" },
-] as const;
+const mensagens = {
+  forma: "Selecione a forma de realização da entrevista: Individual ou Com outros Conectores.",
+  peloMenosUm: "Adicione ao menos um outro Conector à entrevista.",
+  maximo: "Uma entrevista pode ter no máximo 5 Conectores participantes, incluindo quem cadastra.",
+  repetido: "Selecione cada Conector uma única vez.",
+  autor: "Quem cadastra a entrevista já participa dela. Selecione apenas os outros Conectores.",
+  ativo: "Um dos Conectores selecionados não está ativo e autorizado.",
+} as const;
 
-export function validarResponsaveisOuvir(identificacao: IdentificacaoOuvir) {
+export function idsParticipantesOuvir(identificacao: unknown, autorId?: string): string[] {
+  if (!identificacao || typeof identificacao !== "object" || Array.isArray(identificacao)) return [];
+  const dados = identificacao as Record<string, unknown>;
+  const participantes = dados["participantes"];
+  if (Array.isArray(participantes)) {
+    return participantes.flatMap((item) => {
+      if (!item || typeof item !== "object" || typeof (item as { id?: unknown }).id !== "string") return [];
+      const id = (item as { id: string }).id;
+      return id && id !== autorId ? [id] : [];
+    });
+  }
+  return [dados["responsavel_1_id"], dados["responsavel_2_id"]]
+    .filter((id): id is string => typeof id === "string" && Boolean(id) && id !== autorId);
+}
+
+export function listaParticipantesOuvir(identificacao: unknown, autorId?: string): ParticipanteOuvir[] {
+  if (!identificacao || typeof identificacao !== "object" || Array.isArray(identificacao)) return [];
+  const dados = identificacao as Record<string, unknown>;
+  if (Array.isArray(dados["participantes"])) {
+    const participantes = dados["participantes"].flatMap((item) => {
+      if (!item || typeof item !== "object") return [];
+      const participante = item as Record<string, unknown>;
+      if (typeof participante["id"] !== "string" || typeof participante["nome"] !== "string" || typeof participante["nucleo"] !== "string") return [];
+      return [{ id: participante["id"], nome: participante["nome"], nucleo: participante["nucleo"] }];
+    });
+    if (!autorId) return participantes;
+    return [...participantes.filter(({ id }) => id === autorId), ...participantes.filter(({ id }) => id !== autorId)];
+  }
+  return [1, 2].flatMap((indice) => {
+    const id = dados[`responsavel_${indice}_id`];
+    const nome = dados[`responsavel_${indice}_nome`];
+    const nucleo = dados[`responsavel_${indice}_nucleo`];
+    if (typeof id !== "string" || typeof nome !== "string" || typeof nucleo !== "string") return [];
+    if (indice === 2 && dados["forma_realizacao"] !== "dupla") return [];
+    return [{ id, nome, nucleo }];
+  });
+}
+
+/** Resposta anterior convertida em estado de formulário; snapshots nunca são reenviados. */
+export function normalizarIdentificacaoOuvir(identificacao: unknown): IdentificacaoOuvir {
+  if (!identificacao || typeof identificacao !== "object" || Array.isArray(identificacao)) return {};
+  return Object.fromEntries(Object.entries(identificacao as Record<string, unknown>).filter(([chave, valor]) =>
+    typeof valor === "string" && chave !== "responsavel_1_id" && chave !== "responsavel_1_nome" && chave !== "responsavel_1_nucleo"
+      && chave !== "responsavel_2_id" && chave !== "responsavel_2_nome" && chave !== "responsavel_2_nucleo"
+      && chave !== "participantes" && chave !== "participantes_ids",
+  )) as IdentificacaoOuvir;
+}
+
+/** Gera o payload novo sem os campos legados; a trigger grava os snapshots compatíveis. */
+export function identificacaoParaSalvarOuvir(
+  identificacao: Record<string, unknown>,
+  participantesIds: readonly string[],
+): Record<string, unknown> {
+  const resultado: Record<string, unknown> = { ...normalizarIdentificacaoOuvir(identificacao) };
+  if (resultado["forma_realizacao"] === "dupla") resultado["participantes_ids"] = [...participantesIds];
+  else delete resultado["participantes_ids"];
+  return resultado;
+}
+
+export function validarResponsaveisOuvir(
+  identificacao: Record<string, unknown>,
+  autorId?: string,
+  participantesIds = idsParticipantesOuvir(identificacao, autorId),
+) {
   const forma = identificacao["forma_realizacao"];
-  if (forma !== "individual" && forma !== "dupla") {
-    return "Selecione a forma de realização da entrevista.";
-  }
-  if (forma === "dupla") {
-    const [primeiro, segundo] = responsaveisOuvirKeys.map(({ id }) => identificacao[id]?.trim() ?? "");
-    if (!primeiro || !segundo) return "Selecione os dois Conectores responsáveis pela entrevista.";
-    if (primeiro === segundo) return "Selecione dois Conectores diferentes para a entrevista em dupla.";
-  }
+  if (forma !== "individual" && forma !== "dupla") return mensagens.forma;
+  if (forma === "individual") return participantesIds.length ? mensagens.forma : undefined;
+  if (!participantesIds.length) return mensagens.peloMenosUm;
+  if (participantesIds.length > 4) return mensagens.maximo;
+  if (new Set(participantesIds).size !== participantesIds.length) return mensagens.repetido;
+  if (autorId && participantesIds.includes(autorId)) return mensagens.autor;
   return undefined;
 }
 
 export function validarDisponibilidadeResponsaveisOuvir(
-  identificacao: IdentificacaoOuvir,
+  identificacao: Record<string, unknown>,
   idsAtivosAutorizados: ReadonlySet<string>,
-  identificacaoAnterior?: IdentificacaoOuvir,
+  autorId?: string,
+  participantesIds = idsParticipantesOuvir(identificacao, autorId),
 ) {
-  const erroForma = validarResponsaveisOuvir(identificacao);
-  if (erroForma || identificacao["forma_realizacao"] === "individual") return erroForma;
-  const selecionados = responsaveisOuvirKeys.map(({ id }) => identificacao[id] ?? "");
-  if (selecionados.every((id) => idsAtivosAutorizados.has(id))) return undefined;
-  const historicoPreservado = identificacaoAnterior?.["forma_realizacao"] === "dupla" &&
-    responsaveisOuvirKeys.every(({ id, nome, nucleo }) =>
-      identificacao[id] === identificacaoAnterior[id] && Boolean(identificacaoAnterior[id]) &&
-      Boolean(identificacaoAnterior[nome]?.trim()) && Boolean(identificacaoAnterior[nucleo]?.trim()),
-    );
-  return historicoPreservado ? undefined : "Selecione dois Conectores ativos e autorizados.";
-}
-
-export function alterarFormaRealizacaoOuvir(
-  identificacao: IdentificacaoOuvir,
-  forma: FormaRealizacaoOuvir | "",
-): IdentificacaoOuvir {
-  const atualizada: IdentificacaoOuvir = { ...identificacao, ["forma_realizacao"]: forma };
-  if (forma !== "dupla") {
-    for (const chave of responsaveisOuvirKeys) {
-      atualizada[chave.id] = "";
-      atualizada[chave.nome] = "";
-      atualizada[chave.nucleo] = "";
-    }
-  }
-  return atualizada;
+  const erro = validarResponsaveisOuvir(identificacao, autorId, participantesIds);
+  if (erro) return erro;
+  if (identificacao["forma_realizacao"] === "individual") return undefined;
+  return participantesIds.every((id) => idsAtivosAutorizados.has(id)) ? undefined : mensagens.ativo;
 }
 
 export function rotuloConectorOuvir(conector: Pick<ConectorResponsavelOuvir, "nome" | "nucleo">) {
   return `${conector.nome} — Núcleo ${conector.nucleo}`;
 }
-

@@ -1,5 +1,6 @@
 import { calcularMissoes, somarPontuacao } from "@/data/pontuacao";
 import { calcularProgressoPorMovimento, movimentoDaMissao, nomeMovimento, ordemMovimentos, type MovimentoId } from "@/data/movimentos";
+import { idsParticipantesOuvir } from "@/data/participantesOuvir";
 
 export type RegistroCoordenacao = {
   id: string;
@@ -24,10 +25,10 @@ type EntradaBase = { id: string; conector_id: string; nucleo_id: string | null; 
 type Entradas = {
   nucleos: NucleoCoordenacao[];
   conectores: ConectorCoordenacao[];
-  atividades: (EntradaBase & { titulo: string; created_at: string; missao_id?: string | null; conector_participante_id?: string | null })[];
-  ambientes: (EntradaBase & { nome: string | null; created_at: string })[];
-  suportes: (EntradaBase & { tipo: string | null; criado_em: string })[];
-  ouvir: (EntradaBase & { instrumento: string; criado_em: string })[];
+  atividades: (EntradaBase & { titulo: string; created_at: string; missao_id?: string | null; conector_participante_id?: string | null; participantes_adicionais_ids?: string[] | null; forma_realizacao?: "individual" | "dupla" | null; participantes_identificacao?: unknown })[];
+  ambientes: (EntradaBase & { nome: string | null; created_at: string; conector_participante_id?: string | null; participantes_adicionais_ids?: string[] | null })[];
+  suportes: (EntradaBase & { tipo: string | null; criado_em: string; conector_participante_id?: string | null; participantes_adicionais_ids?: string[] | null })[];
+  ouvir: (EntradaBase & { instrumento: string; criado_em: string; identificacao?: unknown })[];
   idsTeste: Set<string>;
   idsDemonstrativos: Set<string>;
   agora?: Date;
@@ -50,16 +51,31 @@ function statusDeProgresso(status: string): RegistroProgresso["statusValidacao"]
   return "desconhecido";
 }
 
-function progressoMissoes(registros: readonly RegistroProgresso[]) {
+function progressoMissoes(registros: readonly RegistroProgresso[], creditosOuvir: readonly RegistroProgresso[] = []) {
   const porId = new Map<string, RegistroProgresso>();
   for (const registro of registros) {
     const anterior = porId.get(registro.id);
     if (!anterior || (registro.statusValidacao === "aprovado" && anterior.statusValidacao !== "aprovado")) porId.set(registro.id, registro);
   }
   const unicos = [...porId.values()];
-  const missoes = calcularMissoes(unicos.flatMap((registro) => registro.missaoId && registro.statusValidacao !== "desconhecido"
+  const contribuicoesOficiais = unicos.flatMap((registro) => registro.missaoId && registro.statusValidacao !== "desconhecido"
     ? [{ id: registro.id, missaoId: registro.missaoId, statusValidacao: registro.statusValidacao, pontuavel: registro.fonte === "ouvir" || registro.missaoId !== "exp-escuta" }]
-    : []));
+    : []);
+  const missoesExibicao = calcularMissoes(contribuicoesOficiais);
+  // Entrevistas permanecem como um registro oficial do autor; esta lista separada
+  // distribui apenas os pontos de XP aos participantes informados pelo snapshot.
+  const contribuicoesPontuacao = [
+    ...unicos.filter((registro) => registro.fonte !== "ouvir").flatMap((registro) => registro.missaoId && registro.statusValidacao !== "desconhecido"
+      ? [{ id: registro.id, missaoId: registro.missaoId, statusValidacao: registro.statusValidacao, pontuavel: registro.missaoId !== "exp-escuta" }]
+      : []),
+    ...creditosOuvir.filter((registro) => registro.missaoId && registro.statusValidacao === "aprovado")
+      .map((registro) => ({ id: registro.id, missaoId: registro.missaoId!, statusValidacao: "aprovado" as const, pontuavel: true })),
+  ];
+  const missaoComPontos = new Map(calcularMissoes(contribuicoesPontuacao).map((missao) => [missao.id, missao]));
+  const missoes = missoesExibicao.map((missao) => ({
+    ...missao,
+    registrosPontuaveis: missaoComPontos.get(missao.id)?.registrosPontuaveis ?? 0,
+  }));
   return {
     missoes,
     movimentos: calcularProgressoPorMovimento(missoes),
@@ -74,6 +90,21 @@ export function consolidarPainelCoordenacao(dados: Entradas) {
     .filter(({ id }) => !dados.idsTeste.has(id) && !dados.idsDemonstrativos.has(id))
     .map((conector) => [conector.id, conector] as const)).values()];
   const idsOficiais = new Set(conectores.map(({ id }) => id));
+  const nucleoAtualPorConector = new Map(conectores.map(({ id, nucleoId }) => [id, nucleoId] as const));
+  const participantesUnicos = (entrevista: Entradas["ouvir"][number]) => {
+    const ids = idsParticipantesOuvir(entrevista.identificacao);
+    return [...new Set(ids.length ? ids : [entrevista.conector_id])].filter((id) => idsOficiais.has(id));
+  };
+  const participantesAtividade = (registro: { conector_id: string; conector_participante_id?: string | null; participantes_adicionais_ids?: string[] | null }) =>
+    [...new Set([registro.conector_id, registro.conector_participante_id, ...(registro.participantes_adicionais_ids ?? [])].filter((id): id is string => typeof id === "string" && idsOficiais.has(id)))];
+  const creditosOuvirPorConector = (conectorId: string) => dados.ouvir
+    .filter((entrevista) => oficial(entrevista, idsOficiais) && ["aprovada", "aprovado"].includes(entrevista.status) && participantesUnicos(entrevista).includes(conectorId))
+    .map((entrevista) => ({ id: `ouvir:${entrevista.id}:${conectorId}`, missaoId: "exp-escuta", fonte: "ouvir" as const, instrumento: entrevista.instrumento, statusValidacao: "aprovado" as const }));
+  const creditosOuvirPorNucleo = (nucleoId: string) => dados.ouvir
+    .filter((entrevista) => oficial(entrevista, idsOficiais) && ["aprovada", "aprovado"].includes(entrevista.status) && participantesUnicos(entrevista).some((id) => nucleoAtualPorConector.get(id) === nucleoId))
+    .flatMap((entrevista) => participantesUnicos(entrevista)
+      .filter((id) => nucleoAtualPorConector.get(id) === nucleoId)
+      .map((id) => ({ id: `ouvir:${entrevista.id}:${id}`, missaoId: "exp-escuta", fonte: "ouvir" as const, instrumento: entrevista.instrumento, statusValidacao: "aprovado" as const })));
   const registrosBrutos: RegistroCoordenacao[] = [
     ...dados.atividades.filter((r) => oficial(r, idsOficiais)).map((r) => ({ id: r.id, nucleoId: r.nucleo_id, conectorId: r.conector_id, tipo: "atividade" as const, missaoId: r.missao_id ?? null, titulo: r.titulo, status: r.status, criadoEm: r.created_at })),
     ...dados.ambientes.filter((r) => oficial(r, idsOficiais)).map((r) => ({ id: r.id, nucleoId: r.nucleo_id, conectorId: r.conector_id, tipo: "ambiente" as const, titulo: r.nome ?? "Ambiente sem título", status: r.status, criadoEm: r.created_at })),
@@ -128,7 +159,7 @@ export function consolidarPainelCoordenacao(dados: Entradas) {
   });
   const porConector = conectores.map((conector) => {
     const itens = registros.filter((r) => r.conectorId === conector.id);
-    const participacoesDupla = new Set(dados.atividades.filter((a) => oficial(a, idsOficiais) && a.conector_participante_id === conector.id).map((a) => a.id)).size;
+    const participacoesDupla = new Set(dados.atividades.filter((a) => oficial(a, idsOficiais) && participantesAtividade(a).includes(conector.id) && a.conector_id !== conector.id).map((a) => a.id)).size;
     return {
       ...conector,
       registrosRealizados: itens.length,
@@ -146,15 +177,14 @@ export function consolidarPainelCoordenacao(dados: Entradas) {
       if (normalizado) contribuicoes.push({ id, missaoId: missaoId ?? null, fonte, ...(instrumento ? { instrumento } : {}), statusValidacao: normalizado });
     };
     for (const atividade of dados.atividades) {
-      if (oficial(atividade, idsOficiais)
-        && (atividade.conector_id === conector.id || atividade.conector_participante_id === conector.id)) {
-        adicionar(`atividade:${atividade.id}`, atividade.missao_id, atividade.status, "atividades");
+      if (oficial(atividade, idsOficiais) && participantesAtividade(atividade).includes(conector.id)) {
+        adicionar(`atividade:${atividade.id}:${conector.id}`, atividade.missao_id, atividade.status, "atividades");
       }
     }
-    for (const registro of dados.ambientes) if (oficial(registro, idsOficiais) && registro.conector_id === conector.id) adicionar(`ambiente:${registro.id}`, "exp-ambiente", registro.status, "ambientes");
-    for (const registro of dados.suportes) if (oficial(registro, idsOficiais) && registro.conector_id === conector.id) adicionar(`suporte:${registro.id}`, "rec-mapeamento-suporte", registro.status, "suportes");
+    for (const registro of dados.ambientes) if (oficial(registro, idsOficiais) && participantesAtividade(registro).includes(conector.id)) adicionar(`ambiente:${registro.id}:${conector.id}`, "exp-ambiente", registro.status, "ambientes");
+    for (const registro of dados.suportes) if (oficial(registro, idsOficiais) && participantesAtividade(registro).includes(conector.id)) adicionar(`suporte:${registro.id}:${conector.id}`, "rec-mapeamento-suporte", registro.status, "suportes");
     for (const registro of dados.ouvir) if (oficial(registro, idsOficiais) && registro.conector_id === conector.id) adicionar(`ouvir:${registro.id}`, "exp-escuta", registro.status, "ouvir", registro.instrumento);
-    return { id: conector.id, ...progressoMissoes(contribuicoes) };
+    return { id: conector.id, ...progressoMissoes(contribuicoes, creditosOuvirPorConector(conector.id)) };
   });
   const progressoPorNucleo = dados.nucleos.map((nucleo) => {
     const contribuicoes: RegistroProgresso[] = [];
@@ -162,11 +192,11 @@ export function consolidarPainelCoordenacao(dados: Entradas) {
       const normalizado = statusDeProgresso(status);
       if (normalizado) contribuicoes.push({ id, missaoId: missaoId ?? null, fonte, ...(instrumento ? { instrumento } : {}), statusValidacao: normalizado });
     };
-    for (const atividade of dados.atividades) if (oficial(atividade, idsOficiais) && atividade.nucleo_id === nucleo.id) adicionar(`atividade:${atividade.id}`, atividade.missao_id, atividade.status, "atividades");
-    for (const registro of dados.ambientes) if (oficial(registro, idsOficiais) && registro.nucleo_id === nucleo.id) adicionar(`ambiente:${registro.id}`, "exp-ambiente", registro.status, "ambientes");
-    for (const registro of dados.suportes) if (oficial(registro, idsOficiais) && registro.nucleo_id === nucleo.id) adicionar(`suporte:${registro.id}`, "rec-mapeamento-suporte", registro.status, "suportes");
+    for (const atividade of dados.atividades) if (oficial(atividade, idsOficiais)) for (const participanteId of participantesAtividade(atividade).filter((id) => nucleoAtualPorConector.get(id) === nucleo.id)) adicionar(`atividade:${atividade.id}:${participanteId}`, atividade.missao_id, atividade.status, "atividades");
+    for (const registro of dados.ambientes) if (oficial(registro, idsOficiais)) for (const participanteId of participantesAtividade(registro).filter((id) => nucleoAtualPorConector.get(id) === nucleo.id)) adicionar(`ambiente:${registro.id}:${participanteId}`, "exp-ambiente", registro.status, "ambientes");
+    for (const registro of dados.suportes) if (oficial(registro, idsOficiais)) for (const participanteId of participantesAtividade(registro).filter((id) => nucleoAtualPorConector.get(id) === nucleo.id)) adicionar(`suporte:${registro.id}:${participanteId}`, "rec-mapeamento-suporte", registro.status, "suportes");
     for (const registro of dados.ouvir) if (oficial(registro, idsOficiais) && registro.nucleo_id === nucleo.id) adicionar(`ouvir:${registro.id}`, "exp-escuta", registro.status, "ouvir", registro.instrumento);
-    return { id: nucleo.id, ...progressoMissoes(contribuicoes) };
+    return { id: nucleo.id, ...progressoMissoes(contribuicoes, creditosOuvirPorNucleo(nucleo.id)) };
   });
 
   const pontosCalculadosPorConector = new Map(progressoPorConector.map(({ id, pontuacao }) => [id, pontuacao]));
@@ -183,6 +213,8 @@ export function consolidarPainelCoordenacao(dados: Entradas) {
       titulo: atividade.titulo,
       status: atividade.status,
       created_at: atividade.created_at,
+      ...(atividade.forma_realizacao !== undefined ? { forma_realizacao: atividade.forma_realizacao } : {}),
+      ...(atividade.participantes_identificacao !== undefined ? { participantes_identificacao: atividade.participantes_identificacao } : {}),
     }));
   return {
     totalNucleos: dados.nucleos.length,
