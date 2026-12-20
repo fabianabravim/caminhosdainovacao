@@ -20,7 +20,7 @@ const { registrar, navegar, diretorio, perfilMock, atividadesMock } = vi.hoisted
   perfilMock: { current: "ADMINISTRADOR" },
   atividadesMock: [] as Array<Record<string, unknown>>,
   diretorio: vi.fn(async (): Promise<{ data: unknown; error?: { code: string } }> => ({ data: {
-    responsavel: { id: "responsavel", nome: "Ana Martins", nucleo: "Serra" },
+    responsavel: { id: "responsavel", nome: "Ana Martins", nucleo: "Serra e Fundão" },
     opcoes: [{ id: "colaborador", nome: "Bruno Almeida", nucleo: "Núcleo Caparaó" }],
   } })),
 }));
@@ -31,7 +31,10 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/rascunhos.functions", () => ({ cancelarRascunhoFormulario: vi.fn(), limparRascunhosComArquivosPendentes: vi.fn(async () => ({ limpezaCompleta: true })) }));
-vi.mock("@/lib/ouvir.functions", () => ({ listarResponsaveisEntrevistaOuvir: vi.fn(async () => []) }));
+vi.mock("@/lib/ouvir.functions", () => ({
+  listarResponsaveisEntrevistaOuvir: vi.fn(async () => []),
+  listarMinhasParticipacoesOuvir: vi.fn(async () => []),
+}));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   rpc: diretorio,
 } }));
@@ -217,10 +220,8 @@ describe("Seleção por movimento e missão", () => {
     await user.click(screen.getByRole("button", { name: "Registrar atividade" }));
     await user.click(screen.getByRole("button", { name: "T – Traduzir" }));
     await user.click(screen.getByRole("button", { name: "Mapeamento de Lacunas" }));
-    await user.click(screen.getByRole("button", { name: "Iniciar questionário" }));
-    await user.click(screen.getByRole("button", { name: /Questionário/ }));
-    expect(screen.getAllByText("Mapeamento de Lacunas").length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("radio").length).toBeGreaterThan(0);
+    expect(navegar).toHaveBeenCalledWith({ to: "/mapeamento-lacunas", search: {}, state: { origemRegistroMissao: "des-mapeamento-lacunas" } });
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(registrar).not.toHaveBeenCalled();
   });
 
@@ -240,10 +241,8 @@ describe("Seleção por movimento e missão", () => {
     await user.click(within(oportunidades as HTMLElement).getByRole("button", { name: "Mapear oportunidade" }));
     expect(navegar).toHaveBeenCalledWith({ to: "/mapeamento-oportunidades", state: { origemRegistroMissao: "des-mapeamento-oportunidades" } });
     await user.click(within(lacunas as HTMLElement).getByRole("button", { name: "Mapear lacuna" }));
-    await user.click(screen.getByRole("button", { name: "Iniciar questionário" }));
-    await user.click(screen.getByRole("button", { name: /Questionário/ }));
-    expect(screen.getAllByRole("heading", { name: "Mapeamento de Lacunas" }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("radio").length).toBeGreaterThan(0);
+    expect(navegar).toHaveBeenCalledWith({ to: "/mapeamento-lacunas", search: {}, state: { origemRegistroMissao: "des-mapeamento-lacunas" } });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it.each(["des-vocacao", "tra-oficina", "tra-resultado"])(
@@ -262,9 +261,7 @@ describe("Seleção por movimento e missão", () => {
     const { user } = await abrirSelecao();
     await user.click(screen.getByRole("button", { name: "A – Articular" }));
     await user.click(screen.getByRole("button", { name: "Articulações Realizadas" }));
-    expect(screen.getByLabelText("Categoria da atividade")).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Logística" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Outros" })).toBeTruthy();
+    expect(navegar).toHaveBeenCalledWith({ to: "/articulacoes-realizadas", search: { cadastro: "novo" }, state: { origemRegistroMissao: "tra-articulacoes-realizadas" } });
     expect(screen.queryByLabelText("Tipo de atividade (obrigatório)")).toBeNull();
   });
 
@@ -351,10 +348,8 @@ describe("tipo genérico derivado para modalidades ARTICULAR", () => {
     ]) expect(screen.queryByRole("heading", { name: titulo })).toBeNull();
 
     await user.click(within(card as HTMLElement).getByRole("button", { name: "Registrar atividade" }));
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(screen.getByLabelText("Categoria da atividade")).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Logística" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Outros" })).toBeTruthy();
+    expect(navegar).toHaveBeenCalledWith({ to: "/articulacoes-realizadas", search: { cadastro: "novo" }, state: { origemRegistroMissao: "tra-articulacoes-realizadas" } });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("permite ao CONECTOR iniciar Articulações Realizadas", async () => {
@@ -362,10 +357,34 @@ describe("tipo genérico derivado para modalidades ARTICULAR", () => {
     const user = userEvent.setup();
     render(<RegistroAtividadeProvider><AbrirMissaoDireta missaoId="tra-articulacoes-realizadas" /></RegistroAtividadeProvider>);
     await user.click(screen.getByRole("button", { name: "Abrir missão" }));
+    expect(navegar).toHaveBeenCalledWith({ to: "/articulacoes-realizadas", search: { cadastro: "novo" }, state: { origemRegistroMissao: "tra-articulacoes-realizadas" } });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it.each([
+    ["des-mapeamento-lacunas", "/mapeamento-lacunas", "rascunho"],
+    ["des-mapeamento-lacunas", "/mapeamento-lacunas", "ajustes_solicitados"],
+    ["tra-articulacoes-realizadas", "/articulacoes-realizadas", "rascunho"],
+    ["tra-articulacoes-realizadas", "/articulacoes-realizadas", "ajustes_solicitados"],
+  ] as const)("retoma %s (%s, %s) na página própria pelo id do registro", async (missaoId, rota, status) => {
+    perfilMock.current = "CONECTOR";
+    const user = userEvent.setup();
+    function Retomar() {
+      const { abrir } = useRegistroAtividade();
+      return <button type="button" onClick={() => abrir({ rascunho: { ...rascunhoArticular(missaoId), status } })}>Retomar</button>;
+    }
+    render(<RegistroAtividadeProvider><Retomar /></RegistroAtividadeProvider>);
+    await user.click(screen.getByRole("button", { name: "Retomar" }));
+    expect(navegar).toHaveBeenCalledWith({ to: rota, search: { id: `rascunho-${missaoId}` } });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("mantém o rascunho de Oportunidades no diálogo atual", async () => {
+    const user = userEvent.setup();
+    render(<RegistroAtividadeProvider><AbrirRascunho missaoId="des-mapeamento-oportunidades" /></RegistroAtividadeProvider>);
+    await user.click(screen.getByRole("button", { name: "Editar rascunho" }));
     expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(screen.getByLabelText("Categoria da atividade")).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Logística" })).toBeTruthy();
-    expect(screen.getByRole("option", { name: "Outros" })).toBeTruthy();
+    expect(navegar).not.toHaveBeenCalled();
   });
 
   it.each(modalidadesArticular)("não exibe nem exige tipo genérico e preserva o rascunho de %s", async (missaoId, tipoId) => {
@@ -512,14 +531,14 @@ describe("Etapa 3A sem persistência", () => {
   it("exige o parceiro de outro Núcleo e envia um único registro com as evidências", async () => {
     const { user } = await abrir();
     await preencher();
-    expect(await screen.findByText("Ana Martins — Núcleo Serra")).toBeDefined();
+    expect(await screen.findByText("Ana Martins — Núcleo Serra e Fundão")).toBeDefined();
     await user.selectOptions(screen.getByLabelText("Forma de realização (obrigatório)"), "dupla");
     await user.click(screen.getByRole("button", { name: "ENVIAR REGISTRO" }));
-    expect(screen.getByText("Selecione o segundo Conector.")).toBeDefined();
+    expect(screen.getByText("Adicione ao menos um outro Conector à atividade.")).toBeDefined();
     expect(registrar).not.toHaveBeenCalled();
     expect(screen.queryByLabelText("Buscar por nome ou Núcleo")).toBeNull();
-    await user.selectOptions(screen.getByLabelText("Conector participante (obrigatório)"), "colaborador");
-    expect(screen.getByText("Selecionado: Bruno Almeida — Núcleo Caparaó")).toBeDefined();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Conectores que participaram com você" }), "colaborador");
+    expect(screen.getByRole("button", { name: "Remover Bruno Almeida" })).toBeDefined();
     registrar.mockResolvedValue(retorno());
     await user.click(screen.getByRole("button", { name: "ENVIAR REGISTRO" }));
     await waitFor(() => expect(registrar).toHaveBeenCalledTimes(1));

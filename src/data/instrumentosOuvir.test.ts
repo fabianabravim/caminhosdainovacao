@@ -147,7 +147,7 @@ describe("instrumentos oficiais de OUVIR", () => {
     expect(camposIdentificacaoComunsOuvir).toContainEqual({ id: "forma_realizacao", label: "Forma de realização", tipo: "selecao" });
     expect(formasRealizacaoEntrevista).toEqual([
       { valor: "individual", rotulo: "Individual" },
-      { valor: "dupla", rotulo: "Em dupla" },
+      { valor: "dupla", rotulo: "Com outros Conectores" },
     ]);
     expect(versaoInstrumentoGestores).toBe("1.0");
   });
@@ -173,7 +173,7 @@ describe("instrumentos oficiais de OUVIR", () => {
     expect(html.indexOf("Caderno de Campo")).toBeGreaterThan(html.indexOf("Histórico de avaliação"));
     expect(html).toContain(">—</p>");
     expect(html).toContain("Forma de realização");
-    expect(html).toContain("Em dupla");
+    expect(html).toContain("Com outros Conectores");
   });
 
   it("imprime identificação, respostas do Setor Produtivo e Caderno de Campo ao final", () => {
@@ -216,7 +216,7 @@ describe("instrumentos oficiais de OUVIR", () => {
     expect(html).toContain(">Serra</option>");
     expect(html).toContain('required=""');
     expect(html).toContain("Individual");
-    expect(html).toContain("Em dupla");
+    expect(html).toContain("Com outros Conectores");
     expect(html).not.toContain("Marcação de GPS");
     expect(html).not.toContain("Instituições de Pesquisa e Inovação");
   });
@@ -266,6 +266,6 @@ describe("pontuação de entrevistas OUVIR", () => {
     expect(validacaoEnvio).toContain("'forma_realizacao', '') NOT IN ('individual', 'dupla')");
     expect(validacaoGestores).not.toContain("'gps'");
     expect(funcoes).toContain("validarResponsaveisEntrevista");
-    expect(formulario).toContain("validarResponsaveisOuvir(identificacao)");
+    expect(formulario).toContain("validarResponsaveisOuvir(identificacao, userId, participantesIds)");
   });
 });

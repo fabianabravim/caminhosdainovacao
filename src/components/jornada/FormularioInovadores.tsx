@@ -3,12 +3,16 @@ import { Button } from "@/components/ui/button";
 import { QuestionarioFluxo } from "@/components/jornada/QuestionarioFluxo";
 import { MunicipioNucleoSelect } from "@/components/jornada/MunicipioNucleoSelect";
 import { ResponsaveisOuvir } from "@/components/jornada/ResponsaveisOuvir";
-import { validarResponsaveisOuvir } from "@/data/participantesOuvir";
+import { idsParticipantesOuvir, identificacaoParaSalvarOuvir, normalizarIdentificacaoOuvir, validarResponsaveisOuvir } from "@/data/participantesOuvir";
 import { blocosInovadores, camposIdentificacaoInovadores, fechamentoInstrumentoInovadores, versaoInstrumentoInovadores } from "@/data/instrumentoInovadores";
 import { orientacoesGeraisInstrumentos } from "@/data/instrumentosOuvir";
 import type { EntrevistaOuvir } from "@/lib/ouvir.functions";
 import { enviarEntrevistaOuvir, salvarRascunhoOuvir } from "@/lib/ouvir.functions";
 import { supabase } from "@/integrations/supabase/client";
+import { missaoTerritorialMap } from "@/data/missoes.config";
+import { EvidenciasFotograficas } from "@/components/jornada/EvidenciasFotograficas";
+import { useEvidenciasEntrevistaOuvir } from "@/hooks/use-evidencias-entrevista-ouvir";
+import { mensagemErroOuvir, mensagensErroOuvir } from "@/lib/mensagemErroOuvir";
 
 const inputClass = "min-h-11 w-full rounded-md border border-border/80 bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10";
 const camposVazios: Record<string, string> = {
@@ -34,15 +38,17 @@ export function FormularioInovadores({
 }) {
   const [identificacao, setIdentificacao] = useState<Record<string, string>>(() => ({
     ...camposVazios,
-    ...entrevista?.resposta.identificacao,
+    ...normalizarIdentificacaoOuvir(entrevista?.resposta.identificacao),
     nucleo_id: entrevista?.nucleo_id ?? nucleoId ?? "",
   }));
+  const [participantesIds, setParticipantesIds] = useState<string[]>(() => idsParticipantesOuvir(entrevista?.resposta.identificacao, userId));
   const [respostas, setRespostas] = useState<Record<string, string>>(() => entrevista?.resposta.respostas ?? {});
   const [caderno, setCaderno] = useState(entrevista?.resposta.caderno_campo ?? "");
   const [termo, setTermo] = useState<File | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [etapa, setEtapa] = useState(entrevista ? 0 : -1);
+  const evidencias = useEvidenciasEntrevistaOuvir(entrevista?.id);
   const etapas = ["Identificação", "Orientações para aplicação", ...blocosInovadores.map(({ titulo }) => titulo), "Consentimento e termo", "Caderno de Campo"];
 
   function setMeta(campo: string, valor: string) {
@@ -50,7 +56,9 @@ export function FormularioInovadores({
   }
 
   async function salvar(enviar: boolean) {
-    const erroResponsaveis = validarResponsaveisOuvir(identificacao);
+    if (entrevista && evidencias.carregando) { setAviso("Aguarde o carregamento das evidências da entrevista."); return; }
+    if (entrevista && evidencias.erro) { setAviso("Não foi possível carregar as evidências da entrevista. Tente novamente."); return; }
+    const erroResponsaveis = validarResponsaveisOuvir(identificacao, userId, participantesIds);
     if (erroResponsaveis) {
       setAviso(erroResponsaveis);
       return;
@@ -80,7 +88,7 @@ export function FormularioInovadores({
         entrevistaId: entrevista?.id ?? null,
         instrumento: "inovadores",
         nucleoId: entrevista?.nucleo_id ?? nucleoId,
-        identificacao: dados,
+        identificacao: identificacaoParaSalvarOuvir(dados, participantesIds),
         respostas,
         cadernoCampo: caderno,
         versaoInstrumento: versaoInstrumentoInovadores,
@@ -96,12 +104,13 @@ export function FormularioInovadores({
           entrevistaId: rascunho.entrevista_id,
           instrumento: "inovadores",
           nucleoId: entrevista?.nucleo_id ?? nucleoId,
-          identificacao: dados,
+          identificacao: identificacaoParaSalvarOuvir(dados, participantesIds),
           respostas,
           cadernoCampo: caderno,
           versaoInstrumento: versaoInstrumentoInovadores,
         } });
       }
+      await evidencias.salvarVinculos(rascunho.entrevista_id);
       if (enviar) {
         await enviarEntrevistaOuvir({ data: { entrevistaId: rascunho.entrevista_id } });
         setAviso("Entrevista enviada para validação da Coordenação.");
@@ -110,7 +119,7 @@ export function FormularioInovadores({
       }
       onComplete();
     } catch (error) {
-      setAviso(error instanceof Error ? error.message : "Não foi possível salvar a entrevista.");
+      setAviso(mensagemErroOuvir(error, enviar ? mensagensErroOuvir.envio : mensagensErroOuvir.rascunho));
     } finally {
       setOcupado(false);
     }
@@ -118,7 +127,7 @@ export function FormularioInovadores({
 
   return (
     <form className="space-y-5" noValidate onSubmit={(event) => { event.preventDefault(); void salvar(true); }}>
-      <QuestionarioFluxo titulo="Entrevista com inovadores" descricao="Roteiro semiestruturado de Ouvir para registrar a trajetória, a atuação e as necessidades de inovadores." instrucoes={<ul className="list-disc space-y-1 pl-5">{orientacoesGeraisInstrumentos.map((item) => <li key={item}>{item}</li>)}</ul>} etapas={etapas} etapa={Math.max(0, etapa)} iniciado={etapa >= 0} aoIniciar={() => setEtapa(0)} aoSelecionarEtapa={setEtapa} aoVoltar={onCancel} acaoRascunho={<Button type="button" variant="outline" disabled={ocupado} onClick={() => void salvar(false)}>{ocupado ? "Salvando…" : "Salvar rascunho"}</Button>} textoFinalizar={entrevista?.status === "ajustes_solicitados" ? "Reenviar para validação" : "Enviar para validação"} ocupado={ocupado}>
+      <QuestionarioFluxo titulo="Entrevista com inovadores" descricao="Roteiro semiestruturado de Ouvir para registrar a trajetória, a atuação e as necessidades de inovadores." instrucoes={<ul className="list-disc space-y-1 pl-5">{orientacoesGeraisInstrumentos.map((item) => <li key={item}>{item}</li>)}</ul>} pontosXp={missaoTerritorialMap["exp-escuta"]?.pontuacao ?? 0} mostrarInstrucoes={false} etapas={etapas} etapa={Math.max(0, etapa)} iniciado={etapa >= 0} aoIniciar={() => setEtapa(0)} aoSelecionarEtapa={setEtapa} aoVoltar={onCancel} acaoRascunho={<Button type="button" variant="outline" disabled={ocupado} onClick={() => void salvar(false)}>{ocupado ? "Salvando…" : "Salvar rascunho"}</Button>} textoFinalizar={entrevista?.status === "ajustes_solicitados" ? "Reenviar para validação" : "Enviar para validação"} ocupado={ocupado}>
       {etapa === 0 ? <>
       <section className="panel space-y-4 rounded-lg p-4 sm:p-5">
         <div>
@@ -141,11 +150,6 @@ export function FormularioInovadores({
           <label className="block text-sm font-medium" htmlFor="in-forma-aplicacao">Forma de aplicação <span className="text-destructive" aria-hidden="true">*</span>
             <select id="in-forma-aplicacao" className={`${inputClass} mt-1.5`} value={identificacao["forma_aplicacao"]} onChange={(event) => setMeta("forma_aplicacao", event.target.value)} required>
               <option value="">Selecione</option><option value="presencial">Presencial</option><option value="telefone">Telefone</option><option value="videochamada">Videochamada</option>
-            </select>
-          </label>
-          <label className="block text-sm font-medium" htmlFor="in-forma-realizacao">Forma de realização <span className="text-destructive" aria-hidden="true">*</span>
-            <select id="in-forma-realizacao" className={`${inputClass} mt-1.5`} value={identificacao["forma_realizacao"]} onChange={(event) => setMeta("forma_realizacao", event.target.value)} required>
-              <option value="">Selecione</option><option value="individual">Individual</option><option value="dupla">Em dupla</option>
             </select>
           </label>
           {([
@@ -173,7 +177,7 @@ export function FormularioInovadores({
             </label>
           </> : null}
         </div>
-        <ResponsaveisOuvir identificacao={identificacao} aoAlterar={setMeta} userId={userId} ocupado={ocupado} />
+        <ResponsaveisOuvir identificacao={identificacao} aoAlterar={setMeta} userId={userId} participantesIds={participantesIds} aoAlterarParticipantes={setParticipantesIds} ocupado={ocupado} />
       </section>
 
       </> : null}
@@ -223,6 +227,10 @@ export function FormularioInovadores({
         <p className="text-sm leading-relaxed text-muted-foreground">Anotações das impressões e captação daquilo que não foi dito pelo entrevistado. Digite e envie junto com o questionário.</p>
         <textarea id="in-caderno" className={`${inputClass} min-h-36`} rows={6} maxLength={20000} value={caderno} onChange={(event) => setCaderno(event.target.value)} />
       </section>
+      </> : null}
+      {etapa === etapas.length - 1 ? <>
+        {evidencias.erro ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar as evidências da entrevista. <button type="button" className="min-h-11 underline" onClick={() => void evidencias.recarregar()}>Tentar novamente</button></p> : null}
+        <EvidenciasFotograficas fotos={evidencias.fotos.fotos} aoAlterar={evidencias.fotos.alterar} progresso={evidencias.fotos.progresso} erro={evidencias.fotos.erro} titulo="Evidências fotográficas (opcionais)" descricao="Se desejar, anexe fotos de apoio à entrevista. Você pode incluir até dez. Capturas de sites institucionais e imagens documentais são aceitas. Informe a instituição e o link ou a referência do documento, se houver." aviso="Não fotografe o entrevistado sem a autorização dele." exigirFoto={false} exigirFonte={false} mostrarFonteOpcional ocupado={ocupado || evidencias.carregando} />
       </> : null}
       {aviso ? <p role="status" className="rounded-md border border-border bg-surface p-3 text-sm">{aviso}</p> : null}
       </QuestionarioFluxo>

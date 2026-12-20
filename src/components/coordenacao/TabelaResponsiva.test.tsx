@@ -13,7 +13,7 @@ describe("TabelaResponsiva", () => {
   it("mantém tabela a partir de 768 px e apresenta todas as colunas no cartão mobile", () => {
     const { getByTestId } = render(<TabelaResponsiva
       rotulo="Núcleos"
-      linhas={[{ id: "serra", nome: "Serra", conectores: 0, pontos: "—" }]}
+      linhas={[{ id: "serra", nome: "Serra e Fundão", conectores: 0, pontos: "—" }]}
       chave={(linha) => linha.id}
       colunas={colunas}
     />);
@@ -26,7 +26,7 @@ describe("TabelaResponsiva", () => {
     expect(cartoes.className).toContain("md:hidden");
     const cartao = within(cartoes).getByRole("article");
     expect(cartao.className).toContain("p-4");
-    expect(within(cartao).getByRole("heading", { name: "Serra" })).toBeTruthy();
+    expect(within(cartao).getByRole("heading", { name: "Serra e Fundão" })).toBeTruthy();
     expect(cartao.querySelector("dl")?.className).toContain("grid-cols-2");
     expect(within(cartao).getByText("Conectores ativos")).toBeTruthy();
     expect(within(cartao).getByText("0").className).toContain("text-muted-foreground");
@@ -38,13 +38,13 @@ describe("TabelaResponsiva", () => {
     const ativar = vi.fn();
     const { getByTestId } = render(<TabelaResponsiva
       rotulo="Núcleos"
-      linhas={[{ id: "serra", nome: "Serra", conectores: 2, pontos: "50 pts" }]}
+      linhas={[{ id: "serra", nome: "Serra e Fundão", conectores: 2, pontos: "50 pts" }]}
       chave={(linha) => linha.id}
       linhaAriaLabel={(linha) => `Abrir ${linha.nome}`}
       aoAtivarLinha={ativar}
       colunas={colunas}
     />);
-    const cartao = within(getByTestId("tabela-responsiva-cartoes")).getByRole("link", { name: "Abrir Serra" });
+    const cartao = within(getByTestId("tabela-responsiva-cartoes")).getByRole("link", { name: "Abrir Serra e Fundão" });
     expect(cartao.className).toContain("focus-visible:outline");
     fireEvent.keyDown(cartao, { key: "Enter" });
     expect(ativar).toHaveBeenCalledWith(expect.objectContaining({ id: "serra" }));

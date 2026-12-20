@@ -1,15 +1,18 @@
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { IntroQuestionario } from "@/components/jornada/IntroQuestionario";
 
 /** Moldura comum para início, progresso e navegação dos questionários da Jornada. */
 export function QuestionarioFluxo({
-  titulo, descricao, instrucoes, etapas, etapa, iniciado, aoIniciar, aoSelecionarEtapa,
+  titulo, descricao, instrucoes, pontosXp = 0, mostrarInstrucoes = true, etapas, etapa, iniciado, aoIniciar, aoSelecionarEtapa,
   aoVoltar, aoAvancar, acaoRascunho, acaoFinal, textoFinalizar, ocupado = false, desabilitadaEtapa, children,
 }: {
   titulo: string;
   descricao: string;
   instrucoes: ReactNode;
+  pontosXp?: number | null;
+  mostrarInstrucoes?: boolean;
   etapas: readonly string[];
   etapa: number;
   iniciado: boolean;
@@ -24,21 +27,8 @@ export function QuestionarioFluxo({
   desabilitadaEtapa?: (etapa: number) => boolean;
   children: ReactNode;
 }) {
-  if (!iniciado) return <section className="panel mx-auto w-full max-w-3xl space-y-5 rounded-xl p-5 sm:p-7">
-    <header className="rounded-lg border border-primary/20 bg-primary/5 p-4 sm:p-5">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Questionário</p>
-      <h2 className="mt-1 font-brand-condensed text-2xl font-semibold">{titulo}</h2>
-      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{descricao}</p>
-    </header>
-    <section className="space-y-2 text-sm leading-relaxed">
-      <h3 className="font-semibold">Instruções para preenchimento</h3>
-      {instrucoes}
-    </section>
-    <div className="flex justify-end">
-      {aoVoltar ? <Button type="button" variant="outline" onClick={aoVoltar}>Voltar</Button> : null}
-      <Button type="button" className="ml-auto min-h-11" onClick={aoIniciar} disabled={ocupado}>Iniciar questionário <ArrowRight className="ml-2 h-4 w-4" /></Button>
-    </div>
-  </section>;
+  if (!iniciado) return <IntroQuestionario titulo={titulo} descricao={descricao} instrucoes={instrucoes}
+    pontosXp={pontosXp} mostrarInstrucoes={mostrarInstrucoes} ocupado={ocupado} {...(aoVoltar ? { aoVoltar } : {})} aoIniciar={aoIniciar} />;
 
   const percentual = Math.round(((etapa + 1) / etapas.length) * 100);
   const ultimaEtapa = etapa === etapas.length - 1;

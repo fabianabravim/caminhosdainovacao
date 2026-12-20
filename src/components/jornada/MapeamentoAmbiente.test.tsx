@@ -7,17 +7,18 @@ import { MapeamentoAmbiente } from "./MapeamentoAmbiente";
 import type { EvidenciaFotografica, FotoFormulario } from "@/lib/evidenciasFotograficas";
 import type { Tables } from "@/integrations/supabase/types";
 
-const { listar, salvar, upload, acesso, globalScope, diretorio, obter } = vi.hoisted(() => ({
+const { listar, salvar, upload, acesso, globalScope, diretorio, obter, rpc } = vi.hoisted(() => ({
   listar: vi.fn(async (): Promise<any> => ({ mapeamentos: [] as Tables<"mapeamentos_ambientes">[], globalProjection: false })),
   salvar: vi.fn(async (_entrada: unknown) => ({ id: "rascunho" })),
   upload: vi.fn(),
   acesso: vi.fn(async () => ({ global: false, nucleos: [] as { id: string; nome: string }[] })),
   globalScope: { enabled: false },
   diretorio: vi.fn(async () => [
-    { id: "responsavel", nome: "Ana Martins", nucleo: "Serra", tipo: "perfil" as const },
+    { id: "responsavel", nome: "Ana Martins", nucleo: "Serra e Fundão", tipo: "perfil" as const },
     { id: "dupla", nome: "Jo\u00e3o Lima", nucleo: "Colatina", tipo: "perfil" as const },
   ]),
   obter: vi.fn(),
+  rpc: vi.fn(async () => ({ data: { responsavel: { id: "responsavel", nome: "Ana Martins", nucleo: "Serra e Fundão" }, opcoes: [{ id: "dupla", nome: "João Lima", nucleo: "Colatina" }] }, error: null })),
 }));
 vi.mock("@/lib/evidenciasFotograficas.browser", () => ({
   carregarEvidencias: async () => [],
@@ -35,7 +36,7 @@ vi.mock("@/context/meuNucleoBase", () => ({ useMeuNucleo: () => ({
   missaoPorId: () => ({ progressoAtual: 0, metaTotal: 0, pontuacao: 50, status: "nao_iniciada" }),
 }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
-  rpc: async () => ({ data: { responsavel: { id: "responsavel", nome: "Ana Martins", nucleo: "Serra" }, opcoes: [{ id: "dupla", nome: "João Lima", nucleo: "Colatina" }] } }),
+  rpc,
 } }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/rascunhos.functions", () => ({ cancelarRascunhoFormulario: vi.fn(), limparRascunhosComArquivosPendentes: vi.fn(async () => ({ limpezaCompleta: true })) }));
@@ -58,7 +59,7 @@ afterEach(() => {
   acesso.mockResolvedValue({ global: false, nucleos: [] });
   diretorio.mockReset();
   diretorio.mockResolvedValue([
-    { id: "responsavel", nome: "Ana Martins", nucleo: "Serra", tipo: "perfil" },
+    { id: "responsavel", nome: "Ana Martins", nucleo: "Serra e Fundão", tipo: "perfil" },
     { id: "dupla", nome: "João Lima", nucleo: "Colatina", tipo: "perfil" },
   ]);
   obter.mockReset();
@@ -154,10 +155,10 @@ describe("questionários da missão Mapeamento de ambientes", () => {
     render(<MapeamentoAmbiente iniciarCadastro />);
     fireEvent.change(screen.getByLabelText("Forma de realização (obrigatório)"), { target: { value: "dupla" } });
 
-    const participante = await screen.findByLabelText<HTMLSelectElement>("Conector participante (obrigatório)");
+    const participante = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Conectores que participaram com você" });
     expect(await within(participante).findByRole("option", { name: "Jo\u00e3o Lima — N\u00facleo Colatina" })).toBeTruthy();
     expect(screen.queryByRole("searchbox")).toBeNull();
-    expect(diretorio).toHaveBeenCalledOnce();
+    expect(rpc).toHaveBeenCalledWith("diretorio_participantes_atividade");
     fireEvent.change(participante, { target: { value: "dupla" } });
     fireEvent.change(screen.getByLabelText("Nome do ambiente de inovação"), { target: { value: "Ambiente teste" } });
     fireEvent.click(screen.getByRole("button", { name: /Observações Finais \(Caderno de Campo\)/ }));
@@ -168,7 +169,7 @@ describe("questionários da missão Mapeamento de ambientes", () => {
     await waitFor(() => expect(salvar).toHaveBeenCalledWith({
       data: expect.objectContaining({
         formaRealizacao: "dupla",
-        conectorParticipanteId: "dupla",
+        participantesIds: ["dupla"],
         enviar: false,
       }),
     }));
@@ -196,9 +197,9 @@ describe("questionários da missão Mapeamento de ambientes", () => {
     await waitFor(() => expect(continuar.disabled).toBe(false));
     fireEvent.click(continuar);
     fireEvent.click(await screen.findByRole("button", { name: /Iniciar question/ }));
-    const participante = await screen.findByLabelText<HTMLSelectElement>("Conector participante (obrigatório)");
-    await within(participante).findByRole("option", { name: "Jo\u00e3o Lima — N\u00facleo Colatina" });
-    expect(participante.value).toBe("dupla");
+    const participante = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Conectores que participaram com você" });
+    expect(within(participante).queryByRole("option", { name: /Jo.*Colatina/ })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Remover João Lima" })).toBeTruthy();
   });
 
   it("não mostra ambientes de terceiros em Meus envios para a conta global", async () => {
@@ -246,7 +247,7 @@ describe("questionários da missão Mapeamento de ambientes", () => {
       mapeamentos: [{
         id: "ambiente-proprio",
         nucleo_id: "serra",
-        nucleo_nome: "Serra",
+        nucleo_nome: "Serra e Fundão",
         nome: "Meu ambiente",
         municipio: "Serra",
         tipo: "incubadora",
@@ -313,7 +314,7 @@ describe("questionários da missão Mapeamento de ambientes", () => {
       render(<MapeamentoAmbiente iniciarCadastro />);
       fireEvent.change(screen.getByLabelText("Nome do ambiente de inovação"), { target: { value: "Ambiente teste" } });
       fireEvent.change(screen.getByLabelText("Forma de realização (obrigatório)"), { target: { value: "dupla" } });
-      const dupla = screen.getByLabelText("Conector participante (obrigatório)");
+      const dupla = screen.getByRole("combobox", { name: "Conectores que participaram com você" });
       await within(dupla).findByRole("option", { name: "Jo\u00e3o Lima — N\u00facleo Colatina" });
       fireEvent.change(dupla, { target: { value: "dupla" } });
       fireEvent.click(screen.getByRole("radio", { name: "Incubadora" }));
@@ -344,7 +345,8 @@ describe("questionários da missão Mapeamento de ambientes", () => {
       fireEvent.click(screen.getByRole("button", { name: /Identificação geral/ }));
       expect(screen.getByLabelText<HTMLInputElement>("Nome do ambiente de inovação").value).toBe("Ambiente teste");
       expect(screen.getByLabelText<HTMLSelectElement>("Forma de realização (obrigatório)").value).toBe("dupla");
-      expect(screen.getByLabelText<HTMLSelectElement>("Conector participante (obrigatório)").value).toBe("dupla");
+      expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Conectores que participaram com você" }).value).toBe("");
+      expect(screen.getByRole("button", { name: "Remover João Lima" })).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: /Questionário específico/ }));
       expect(screen.getByRole<HTMLInputElement>("radio", { name: "Fundação" }).checked).toBe(true);
       fireEvent.click(finais);
@@ -408,7 +410,7 @@ describe("questionários da missão Mapeamento de ambientes", () => {
         enviar: false,
         evidenciasIds: [expect.any(String)],
         formaRealizacao: "individual",
-        conectorParticipanteId: null,
+        participantesIds: [],
         tipo: "incubadora",
         respostas: expect.objectContaining({ especificas: expect.objectContaining({ naturezaJuridica: "naturezaJuridica_1" }) }),
       }),

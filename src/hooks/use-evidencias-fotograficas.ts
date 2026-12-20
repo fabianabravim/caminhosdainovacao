@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { carregarEvidencias, enviarFotos, type ProgressoFoto } from "@/lib/evidenciasFotograficas.browser";
-import { erroEvidencias, type FotoFormulario } from "@/lib/evidenciasFotograficas";
+import { erroEvidencias, type EvidenciaFotografica, type FotoFormulario } from "@/lib/evidenciasFotograficas";
 
 export function useEvidenciasFotograficas() {
   const [fotos, setFotos] = useState<FotoFormulario[]>([]);
@@ -19,6 +19,10 @@ export function useEvidenciasFotograficas() {
     })));
   }, [alterar]);
 
+  const restaurarLista = useCallback((existentes: EvidenciaFotografica[]) => {
+    alterar(existentes.map((evidencia) => ({ chave: evidencia.id, fonte: evidencia.fonte, evidencia })));
+  }, [alterar]);
+
   function validar(enviar: boolean, exigirFonte: boolean, exigirFoto = true) {
     const problema = erroEvidencias(fotos, enviar, exigirFonte, exigirFoto);
     setErro(problema);
@@ -31,5 +35,5 @@ export function useEvidenciasFotograficas() {
     }, setProgresso);
   }
 
-  return { fotos, progresso, erro, alterar, restaurar, validar, enviar };
+  return { fotos, progresso, erro, alterar, restaurar, restaurarLista, validar, enviar };
 }

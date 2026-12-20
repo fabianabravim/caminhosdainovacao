@@ -1,9 +1,10 @@
 import { useContext, useMemo, useState } from "react";
 import { MapPinned } from "lucide-react";
 import { BlocoTerritorial, SeloOrigem, SemDados } from "@/components/territorio/OrigemDado";
+import { NucleoNome } from "@/components/territorio/NucleoNome";
 import { Button } from "@/components/ui/button";
 import { MeuNucleoContext, type MeuNucleoState } from "@/context/meuNucleoBase";
-import { nucleoMap } from "@/data/nucleos";
+import { nomeNucleoExibicao, nucleoMap } from "@/data/nucleos";
 import {
   areasPerfilTerritorial,
   categoriasDescoberta,
@@ -18,11 +19,12 @@ export function PerfilTerritorial({ nucleoId }: { nucleoId: string }) {
   const nucleo = nucleoMap[nucleoId];
   const referencia = referenciaDoNucleo(nucleoId);
   const ctx = useContext(MeuNucleoContext);
+  const nomeNucleo = nomeNucleoExibicao(nucleoId, ctx?.nucleoId === nucleoId ? ctx.nomeNucleoBanco : null);
   /** Dados do Caminhos só existem para o Núcleo vinculado ao Conector. */
   const dadosDoCaminhos = ctx && ctx.nucleoId === nucleoId ? ctx : null;
 
   if (!nucleo) {
-    return <SemDados texto="Núcleo não encontrado" nota="Verifique o território selecionado no mapa." />;
+    return <section className="panel rounded-lg p-5"><h2 className="text-xl font-semibold">Núcleo {nomeNucleo}</h2><SemDados texto="Detalhes territoriais não disponíveis" nota="Verifique o território selecionado no mapa." /></section>;
   }
 
   return (
@@ -34,7 +36,7 @@ export function PerfilTerritorial({ nucleoId }: { nucleoId: string }) {
             <MapPinned aria-hidden="true" className="h-3.5 w-3.5" /> Perfil territorial · Região {nucleo.regiao}
           </p>
           <h2 className="mt-2 font-brand-condensed text-4xl font-semibold leading-tight sm:text-5xl">
-            Núcleo {nucleo.nome}
+            <NucleoNome nucleoId={nucleoId} nomeBanco={nomeNucleo} />
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-primary-foreground/70 sm:text-base">
             Conheça o território e acompanhe o que está sendo revelado pelos Conectores.
@@ -64,7 +66,7 @@ export function PerfilTerritorial({ nucleoId }: { nucleoId: string }) {
       </nav>
 
       {area === "visao-geral" ? (
-        <VisaoGeral nucleoNome={nucleo.nome} referencia={referencia} dados={dadosDoCaminhos} />
+        <VisaoGeral nucleoNome={nomeNucleo} referencia={referencia} dados={dadosDoCaminhos} />
       ) : null}
 
       {area === "vocacoes" ? (

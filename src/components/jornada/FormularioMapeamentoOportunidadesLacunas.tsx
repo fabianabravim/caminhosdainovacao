@@ -9,8 +9,9 @@ import { municipiosES } from "@/lib/municipiosES";
 import { useEvidenciasFotograficas } from "@/hooks/use-evidencias-fotograficas";
 import { EvidenciasFotograficas } from "@/components/jornada/EvidenciasFotograficas";
 import { DetalhesParticipantesAtividade, ParticipantesAtividade } from "@/components/jornada/ParticipantesAtividade";
-import { erroParticipantes, selecaoInicial, type SelecaoParticipantes } from "@/lib/participantesAtividade";
+import { conhecidosParticipantesDeRegistro, erroParticipantes, idsDaSelecao, selecaoInicial, selecaoParticipantesDeRegistro, type SelecaoParticipantes } from "@/lib/participantesAtividade";
 import type { AtividadeRegistrada } from "@/types";
+import { missaoTerritorialMap } from "@/data/missoes.config";
 import {
   atoresLiderancaLacuna, atoresOportunidade, atoresResponsaveisLacuna, apoiosOportunidade, contextoLacunas,
   areasOportunidade, atividadesOportunidade, dimensoesLacuna, estagiosOportunidade,
@@ -66,8 +67,9 @@ export function FormularioMapeamentoOportunidadesLacunas({ missaoId, rascunho, o
   const [etapa, setEtapa] = useState(rascunho ? 0 : -1);
   const [erro, setErro] = useState("");
   const [participantes, setParticipantes] = useState<SelecaoParticipantes>(() => rascunho
-    ? { forma: rascunho.formaRealizacao ?? "", participanteId: rascunho.conectorParticipanteId ?? "" }
+    ? selecaoParticipantesDeRegistro(rascunho.formaRealizacao, rascunho.participantesIdentificacao, rascunho.conectorParticipanteId, rascunho.participantesAdicionaisIds, perfil.userId)
     : selecaoInicial);
+  const [participantesConhecidos] = useState(() => conhecidosParticipantesDeRegistro(rascunho?.participantesIdentificacao));
   const [erroParticipacao, setErroParticipacao] = useState<string>();
   const [ocupado, setOcupado] = useState(false);
   const [descartar, setDescartar] = useState(false);
@@ -112,7 +114,7 @@ export function FormularioMapeamentoOportunidadesLacunas({ missaoId, rascunho, o
     const cadernoValido = salvarRascunho || Boolean(valorTexto(respostas, "cadernoCampo").trim());
     const fotosValidas = fotos.validar(!salvarRascunho, false, !salvarRascunho);
     if (!cadernoValido) setErro("Preencha Observações Finais (Caderno de Campo) antes de salvar o registro.");
-    const problemaParticipacao = erroParticipantes(participantes);
+    const problemaParticipacao = erroParticipantes(participantes, perfil.userId);
     setErroParticipacao(problemaParticipacao);
     if (problemaParticipacao) return;
     if (!cadernoValido || !fotosValidas) return;
@@ -130,7 +132,8 @@ export function FormularioMapeamentoOportunidadesLacunas({ missaoId, rascunho, o
         observacoes: valorTexto(respostas, "cadernoCampo"), localizacao: "",
         evidenciasIds: await fotos.enviar(), origemDadosSecundarios: false,
         formaRealizacao: participantes.forma || null,
-        conectorParticipanteId: participantes.forma === "dupla" ? participantes.participanteId : null,
+        conectorParticipanteId: participantes.forma === "dupla" ? idsDaSelecao(participantes)[0] ?? null : null,
+        participantesAdicionaisIds: participantes.forma === "dupla" ? idsDaSelecao(participantes).slice(1) : [],
       }, { rascunho: salvarRascunho, id: rascunho?.id });
       if (salvo) setResultado(salvo);
     } catch (falha) { setErro(falha instanceof Error ? falha.message : "Não foi possível salvar o mapeamento."); }
@@ -138,7 +141,7 @@ export function FormularioMapeamentoOportunidadesLacunas({ missaoId, rascunho, o
   };
 
   const formulario = resultado ? <div className="mt-5 space-y-4"><p>O registro está associado à sua conta e pode ser acompanhado em Minhas atividades.</p><Button onClick={onClose}>Concluir</Button></div> : <form noValidate className={etapa < 0 ? undefined : "mt-5"} onSubmit={(evento) => void submissao(evento)}>
-          <QuestionarioFluxo titulo={titulo} descricao={tipo === "oportunidades" ? "Identifique oportunidades de inovação, atores, maturidade e necessidades de apoio." : "Identifique e qualifique lacunas que limitam a inovação."} instrucoes={<>{tipo === "lacunas" ? <div className="space-y-2 rounded-lg bg-muted/40 p-3 text-sm"><p><strong>Objetivo:</strong> {contextoLacunas.objetivo}</p><p>{contextoLacunas.orientacao}</p></div> : <p>Registre as informações da oportunidade, os atores envolvidos e as necessidades de apoio.</p>}</>} etapas={["Informante", "Questionário", "Observações e evidências"]} etapa={Math.max(0, etapa)} iniciado={etapa >= 0} aoIniciar={() => setEtapa(0)} aoSelecionarEtapa={setEtapa} aoVoltar={fechar} acaoRascunho={<Button type="submit" name="acao" value="rascunho" variant="outline" disabled={ocupado || carregandoFotos || falhaFotos}>Salvar rascunho</Button>} acaoFinal={<Button type="submit" disabled={ocupado || carregandoFotos || falhaFotos}>{ocupado ? "Enviando…" : "Enviar para revisão"}</Button>} textoFinalizar="Enviar para revisão" ocupado={ocupado || carregandoFotos || falhaFotos}>
+          <QuestionarioFluxo titulo={titulo} descricao={tipo === "oportunidades" ? "Identifique oportunidades de inovação, atores, maturidade e necessidades de apoio." : "Identifique e qualifique lacunas que limitam a inovação."} instrucoes={<>{tipo === "lacunas" ? <div className="space-y-2 rounded-lg bg-muted/40 p-3 text-sm"><p><strong>Objetivo:</strong> {contextoLacunas.objetivo}</p><p>{contextoLacunas.orientacao}</p></div> : <p>Registre as informações da oportunidade, os atores envolvidos e as necessidades de apoio.</p>}</>} pontosXp={missaoTerritorialMap[missaoId]?.pontuacao ?? 0} etapas={["Informante", "Questionário", "Observações e evidências"]} etapa={Math.max(0, etapa)} iniciado={etapa >= 0} aoIniciar={() => setEtapa(0)} aoSelecionarEtapa={setEtapa} aoVoltar={fechar} acaoRascunho={<Button type="submit" name="acao" value="rascunho" variant="outline" disabled={ocupado || carregandoFotos || falhaFotos}>Salvar rascunho</Button>} acaoFinal={<Button type="submit" disabled={ocupado || carregandoFotos || falhaFotos}>{ocupado ? "Enviando…" : "Enviar para revisão"}</Button>} textoFinalizar="Enviar para revisão" ocupado={ocupado || carregandoFotos || falhaFotos}>
           {etapa === 0 ? <fieldset className="space-y-3 rounded-lg border border-border p-3"><legend className="px-1 text-sm font-semibold">{perguntas[0]?.texto ?? perguntas[0]?.id}</legend>
               <Opcoes id="informante" titulo="A informação foi trazida ao projeto por algum inovador?" opcoes={["Sim", "Não"]} valor={informante === "sim" ? "Sim" : informante === "nao" ? "Não" : ""} alterar={(valor) => alterar("informante", valor === "Sim" ? "sim" : "nao")} />
               {informante === "sim" ? <div className="grid gap-3 sm:grid-cols-2"><CampoTexto id="informante-nome" labelTexto="Nome do inovador" valor={valorTexto(respostas, "informante_nome")} alterar={(valor) => alterar("informante_nome", valor)} requerido /><CampoTexto id="informante-instituicao" labelTexto="Instituição (se houver)" valor={valorTexto(respostas, "informante_instituicao")} alterar={(valor) => alterar("informante_instituicao", valor)} /><CampoTexto id="informante-contato" labelTexto="Contato" valor={valorTexto(respostas, "informante_contato")} alterar={(valor) => alterar("informante_contato", valor)} requerido /></div> : null}
@@ -181,7 +184,7 @@ export function FormularioMapeamentoOportunidadesLacunas({ missaoId, rascunho, o
             {etapa === 2 ? <>
             <CampoTexto id="informacoes" labelTexto={perguntas.at(-1)!.texto} valor={valorTexto(respostas, "informacoes")} alterar={(valor) => alterar("informacoes", valor)} longo />
             <CampoTexto id="caderno-campo" labelTexto="Observações Finais (Caderno de Campo)" valor={valorTexto(respostas, "cadernoCampo")} alterar={(valor) => alterar("cadernoCampo", valor)} longo requerido />
-            <ParticipantesAtividade valor={participantes} responsavelId={perfil.userId} aoAlterar={(valor) => { setParticipantes(valor); setErroParticipacao(undefined); }} ocupado={ocupado} erro={erroParticipacao} />
+            <ParticipantesAtividade valor={participantes} participantesConhecidos={participantesConhecidos} responsavelId={perfil.userId} aoAlterar={(valor) => { setParticipantes(valor); setErroParticipacao(undefined); }} ocupado={ocupado} erro={erroParticipacao} />
             <EvidenciasFotograficas fotos={fotos.fotos} aoAlterar={fotos.alterar} ocupado={ocupado || carregandoFotos || falhaFotos} progresso={fotos.progresso} erro={fotos.erro} />
             {falhaFotos ? <p role="alert" className="text-sm text-destructive">Não foi possível recuperar as evidências deste rascunho.</p> : null}
             </> : null}

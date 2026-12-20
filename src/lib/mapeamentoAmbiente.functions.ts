@@ -5,6 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { conferirRespostasEspecificas, versaoCatalogoMapeamento } from "@/data/mapeamentoAmbiente";
 import { MAX_FOTOS } from "@/lib/evidenciasFotograficas";
 import { podeUsarAbrangenciaGlobalTeste } from "@/data/abrangenciaGlobalTeste";
+import { erroParticipantes } from "@/lib/participantesAtividade";
 
 const tipoSchema = z.enum([
   "incubadora",
@@ -87,9 +88,9 @@ export const listarMeusMapeamentos = createServerFn({ method: "GET" })
     let consulta = context.supabase
       .from("mapeamentos_ambientes")
       .select(
-        "id,nome,municipio,tipo,status,versao_atual,possivel_duplicado,possivel_duplicado_de,updated_at,submitted_at,approved_at,evidencias_ids,conector_id,conector_participante_id,forma_realizacao,participantes_identificacao",
+        "id,nome,municipio,tipo,status,versao_atual,possivel_duplicado,possivel_duplicado_de,updated_at,submitted_at,approved_at,evidencias_ids,conector_id,conector_participante_id,participantes_adicionais_ids,forma_realizacao,participantes_identificacao",
       );
-    consulta = consulta.eq("conector_id", context.userId);
+    consulta = consulta.or(`conector_id.eq.${context.userId},and(conector_participante_id.eq.${context.userId},status.neq.rascunho),and(participantes_adicionais_ids.cs.{${context.userId}},status.neq.rascunho)`);
     const mapeamentos = await consulta.order("updated_at", { ascending: false });
 
     if (mapeamentos.error) {
@@ -119,12 +120,12 @@ export const obterMeuMapeamento = createServerFn({ method: "GET" })
     if (!escopo.global && !escopo.nucleoId) throw new Error("Este perfil não possui Núcleo Territorial vinculado.");
     let consulta = context.supabase
       .from("mapeamentos_ambientes")
-      .select("id,nome,municipio,tipo,status,versao_atual,evidencias_ids,conector_id,conector_participante_id,forma_realizacao,participantes_identificacao")
+      .select("id,nome,municipio,tipo,status,versao_atual,evidencias_ids,conector_id,conector_participante_id,participantes_adicionais_ids,forma_realizacao,participantes_identificacao")
       .eq("id", data.id);
     if (escopo.global) {
       consulta = consulta.eq("conector_id", context.userId);
     } else {
-      consulta = consulta.or(`conector_id.eq.${context.userId},and(conector_participante_id.eq.${context.userId},status.neq.rascunho)`);
+      consulta = consulta.or(`conector_id.eq.${context.userId},and(conector_participante_id.eq.${context.userId},status.neq.rascunho),and(participantes_adicionais_ids.cs.{${context.userId}},status.neq.rascunho)`);
     }
     const { data: mapeamento, error } = await consulta.maybeSingle();
 
@@ -167,7 +168,7 @@ export const salvarMapeamentoAmbiente = createServerFn({ method: "POST" })
         enviar: z.boolean(),
         evidenciasIds: z.array(z.string().uuid()).min(1, "Anexe pelo menos uma evidência fotográfica.").max(MAX_FOTOS),
         formaRealizacao: z.enum(["individual", "dupla"]),
-        conectorParticipanteId: z.string().uuid().nullable(),
+        participantesIds: z.array(z.string().uuid()).max(4).default([]),
         chaveCadastro: z.string().uuid(),
         chaveOperacao: z.string().uuid(),
         nucleoId: z.string().max(60).nullable().optional(),
@@ -178,12 +179,12 @@ export const salvarMapeamentoAmbiente = createServerFn({ method: "POST" })
     const escopo = await consultarEscopoGlobal(context);
     const nucleoId = escopo.global ? null : escopo.nucleoId;
     if (!escopo.global && !nucleoId) throw new Error("Este perfil não possui Núcleo Territorial vinculado.");
-    if (escopo.global && (data.nucleoId != null || data.formaRealizacao === "dupla" || data.conectorParticipanteId)) {
+    if (escopo.global && (data.nucleoId != null || data.formaRealizacao === "dupla" || data.participantesIds.length)) {
       throw new Error("A conta de teste pode registrar ambientes somente individualmente.");
     }
     if (data.enviar && !data.evidenciasIds.length) throw new Error("Inclua pelo menos uma foto para enviar.");
-    if ((data.formaRealizacao === "dupla") !== Boolean(data.conectorParticipanteId)
-        || data.conectorParticipanteId === context.userId) throw new Error("Confira a forma de realização e o participante.");
+    const problemaParticipacao = erroParticipantes({ forma: data.formaRealizacao, participantesIds: data.participantesIds }, context.userId);
+    if (problemaParticipacao) throw new Error(problemaParticipacao);
     const { respostas, erros } = conferirRespostasEspecificas(
       data.tipo, data.respostas.especificas, data.enviar,
     );
@@ -205,7 +206,7 @@ export const salvarMapeamentoAmbiente = createServerFn({ method: "POST" })
       p_enviar: data.enviar,
       p_evidencias: data.evidenciasIds,
       p_forma: data.formaRealizacao,
-      p_participante: data.conectorParticipanteId,
+      ...(escopo.global ? { p_participante: null } : { p_participantes: data.participantesIds }),
       p_chave_cadastro: data.chaveCadastro,
       p_chave_operacao: data.chaveOperacao,
     };
@@ -225,8 +226,16 @@ export const salvarMapeamentoAmbiente = createServerFn({ method: "POST" })
       if (error?.code === "P0001" && /fotos|evidências/i.test(error.message)) {
         throw new Error("Confira a quantidade, as fontes e a disponibilidade das fotos antes de tentar novamente.");
       }
-      if (error?.code === "P0001" && /participante|outro Conector/i.test(error.message)) {
-        throw new Error("Confira se o participante da dupla continua ativo e disponível.");
+      const mensagensParticipantes = [
+        "Adicione ao menos um outro Conector à atividade.",
+        "Uma atividade pode ter no máximo 5 Conectores participantes, incluindo quem cadastra.",
+        "Selecione cada Conector uma única vez.",
+        "Quem cadastra a atividade já participa dela. Selecione apenas os outros Conectores.",
+        "Um dos participantes selecionados não está disponível.",
+      ];
+      if (error?.code === "P0001") {
+        const mensagem = mensagensParticipantes.find((item) => error.message.includes(item));
+        if (mensagem) throw new Error(mensagem);
       }
       throw new Error("Não foi possível salvar o mapeamento. Seus dados foram mantidos. Tente novamente.");
     }

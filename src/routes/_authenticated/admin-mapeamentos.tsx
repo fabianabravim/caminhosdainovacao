@@ -102,6 +102,7 @@ function CentralAprovacoes({ podeRevisarSuporte }: { podeRevisarSuporte: boolean
     }));
     for (const item of fonteAtividades.data?.atividadesPendentes ?? []) itens.push(classificarRegistroAprovacao({
       id: item.id, tipo: "atividade", missaoId: item.missao_id, titulo: item.titulo, status: item.status, nucleoId: item.nucleo_id, conectorId: item.conector_id, enviadoEm: item.created_at,
+      formaRealizacao: item.forma_realizacao, participantesIdentificacao: item.participantes_identificacao,
     }));
     return ordenarPorEnvioMaisAntigo(itens);
   }, [fonteAmbientes.data, fonteSuporte.data, fonteOuvir.data, fonteAtividades.data]);

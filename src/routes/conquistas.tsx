@@ -12,7 +12,7 @@ export const Route = createFileRoute("/conquistas")({
       {
         name: "description",
         content:
-          "Badges conquistadas, em progresso e bloqueadas na jornada de inteligência territorial do Núcleo Serra.",
+          "Badges conquistadas, em progresso e bloqueadas na jornada de inteligência territorial do Núcleo Serra e Fundão.",
       },
       { property: "og:title", content: "Conquistas & Badges do território" },
       {

@@ -5,7 +5,7 @@ import { FormUsuario } from "./admin";
 
 afterEach(cleanup);
 
-const nucleos = [{ id: "serra", nome: "Serra" }];
+const nucleos = [{ id: "serra", nome: "Serra e Fundão" }];
 
 function preencherIdentificacao(email = "conector.teste@example.org") {
   fireEvent.change(screen.getByLabelText("Nome completo"), { target: { value: "Conector Teste" } });

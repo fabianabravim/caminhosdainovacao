@@ -24,7 +24,7 @@ vi.mock("@/lib/evidenciasFotograficas.browser", () => ({
 
 beforeEach(() => {
   rpc.mockImplementation(async (nome: string) => nome === "diretorio_participantes_atividade" ? { data: {
-    responsavel: { id: "autor", nome: "Ana Martins", nucleo: "Serra" },
+    responsavel: { id: "autor", nome: "Ana Martins", nucleo: "Serra e Fundão" },
     opcoes: [{ id: "dupla", nome: "João Lima", nucleo: "Colatina" }],
   } } : { data: "cadastro", error: null });
 });
@@ -53,18 +53,17 @@ describe("formulário de Mapeamento de suporte", () => {
     expect(screen.getByText("Identificação geral, questionário específico e evidências fotográficas.")).toBeTruthy();
     const tituloInstrucoes = screen.getByRole("heading", { name: "Instruções para preenchimento" });
     expect(tituloInstrucoes).toBeTruthy();
-    expect(tituloInstrucoes.nextElementSibling?.className).toContain("min-h-[10.5rem]");
-    expect(tituloInstrucoes.nextElementSibling?.className).toContain("sm:min-h-[4.5rem]");
-    expect(screen.getByText("+40 XP")).toBeTruthy();
-    expect(screen.getByText("Após validação da Coordenação.")).toBeTruthy();
+    expect(tituloInstrucoes.nextElementSibling?.className).toContain("list-disc space-y-1 pl-5");
+    const recompensa = screen.getByText((_, element) => element?.tagName === "P" && element.className.includes("border-t") && element.textContent?.includes("+40 XP") === true); expect(recompensa.textContent).toContain("após validação da Coordenação");
+    expect(screen.getByText((_, element) => element?.tagName === "P" && element.textContent?.includes("após validação da Coordenação") === true)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Voltar" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Iniciar questionário" })).toBeTruthy();
   });
 
   it("exibe a pontuação por cadastro e a condição de validação", () => {
     abrir(false);
-    expect(screen.getByText("+40 XP")).toBeTruthy();
-    expect(screen.getByText("Após validação da Coordenação.")).toBeTruthy();
+    const recompensa = screen.getByText((_, element) => element?.tagName === "P" && element.className.includes("border-t") && element.textContent?.includes("+40 XP") === true); expect(recompensa.textContent).toContain("após validação da Coordenação");
+    expect(recompensa).toBeTruthy();
   });
 
   it.each(tiposSuporte.map((tipo, i) => [tipo.rotulo, [3,7,6,6,4,6,5][i]] as const))(
@@ -109,7 +108,7 @@ describe("formulário de Mapeamento de suporte", () => {
     });
     abrir();
     fireEvent.change(screen.getByLabelText(/Forma de realização/), { target: { value: "dupla" } });
-    const participante = screen.getByLabelText(/Conector participante/);
+    const participante = screen.getByRole("combobox", { name: "Conectores que participaram com você" });
     await within(participante).findByRole("option", { name: "João Lima — Núcleo Colatina" });
     expect(screen.queryByRole("searchbox")).toBeNull();
     fireEvent.change(participante, { target: { value: "dupla" } });
@@ -123,7 +122,7 @@ describe("formulário de Mapeamento de suporte", () => {
     expect(await screen.findByText("Rascunho salvo.")).toBeTruthy();
     expect(rpc.mock.calls.filter(([nome]) => nome === "salvar_mapeamento_suporte")).toEqual([
       ["salvar_mapeamento_suporte", expect.objectContaining({
-        p_forma: "dupla", p_participante: "dupla", p_evidencias: [expect.any(String)], p_enviar: false,
+        p_forma: "dupla", p_participantes: ["dupla"], p_chave_cadastro: expect.any(String), p_chave_operacao: expect.any(String), p_evidencias: [expect.any(String)], p_enviar: false,
       })],
     ]);
   });

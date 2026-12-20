@@ -18,8 +18,12 @@ import {
 } from "@/data/instrumentosOuvir";
 import type { EntrevistaOuvir } from "@/lib/ouvir.functions";
 import { enviarEntrevistaOuvir, salvarRascunhoOuvir } from "@/lib/ouvir.functions";
-import { validarResponsaveisOuvir } from "@/data/participantesOuvir";
+import { idsParticipantesOuvir, identificacaoParaSalvarOuvir, normalizarIdentificacaoOuvir, validarResponsaveisOuvir } from "@/data/participantesOuvir";
 import { ResponsaveisOuvir } from "@/components/jornada/ResponsaveisOuvir";
+import { missaoTerritorialMap } from "@/data/missoes.config";
+import { EvidenciasFotograficas } from "@/components/jornada/EvidenciasFotograficas";
+import { useEvidenciasEntrevistaOuvir } from "@/hooks/use-evidencias-entrevista-ouvir";
+import { mensagemErroOuvir, mensagensErroOuvir } from "@/lib/mensagemErroOuvir";
 
 const inputClass =
   "min-h-11 w-full rounded-md border border-border/80 bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10";
@@ -65,9 +69,10 @@ export function FormularioSetorProdutivo({
 }) {
   const [identificacao, setIdentificacao] = useState<Record<string, string>>(() => ({
     ...vazios,
-    ...entrevista?.resposta.identificacao,
+    ...normalizarIdentificacaoOuvir(entrevista?.resposta.identificacao),
     nucleo_id: entrevista?.nucleo_id ?? nucleoId ?? "",
   }));
+  const [participantesIds, setParticipantesIds] = useState<string[]>(() => idsParticipantesOuvir(entrevista?.resposta.identificacao, userId));
   const [respostas, setRespostas] = useState<Record<string, string>>(
     () => entrevista?.resposta.respostas ?? {},
   );
@@ -76,6 +81,7 @@ export function FormularioSetorProdutivo({
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [etapa, setEtapa] = useState(entrevista ? 0 : -1);
+  const evidencias = useEvidenciasEntrevistaOuvir(entrevista?.id);
   const etapas = ["Identificação", "Orientações para aplicação", ...blocosSetorProdutivo.map(({ titulo }) => titulo), "Consentimento e termo", "Caderno de Campo"];
 
   function setMeta(campo: string, valor: string) {
@@ -83,7 +89,9 @@ export function FormularioSetorProdutivo({
   }
 
   async function salvar(enviar: boolean) {
-    const erroResponsaveis = validarResponsaveisOuvir(identificacao);
+    if (entrevista && evidencias.carregando) { setAviso("Aguarde o carregamento das evidências da entrevista."); return; }
+    if (entrevista && evidencias.erro) { setAviso("Não foi possível carregar as evidências da entrevista. Tente novamente."); return; }
+    const erroResponsaveis = validarResponsaveisOuvir(identificacao, userId, participantesIds);
     if (erroResponsaveis) {
       setAviso(erroResponsaveis);
       return;
@@ -101,7 +109,7 @@ export function FormularioSetorProdutivo({
           entrevistaId: entrevista?.id ?? null,
           instrumento: "setor_produtivo",
           nucleoId: identificacao["nucleo_id"] || nucleoId,
-          identificacao: dados,
+          identificacao: identificacaoParaSalvarOuvir(dados, participantesIds),
           respostas,
           cadernoCampo: caderno,
           versaoInstrumento: versaoInstrumentoSetorProdutivo,
@@ -121,13 +129,14 @@ export function FormularioSetorProdutivo({
             entrevistaId: rascunho.entrevista_id,
             instrumento: "setor_produtivo",
             nucleoId: dados["nucleo_id"] || nucleoId,
-            identificacao: dados,
+            identificacao: identificacaoParaSalvarOuvir(dados, participantesIds),
             respostas,
             cadernoCampo: caderno,
             versaoInstrumento: versaoInstrumentoSetorProdutivo,
           },
         });
       }
+      await evidencias.salvarVinculos(rascunho.entrevista_id);
       if (enviar) {
         if (dados["consentimento_verbal"] !== "sim")
           throw new Error(
@@ -148,7 +157,7 @@ export function FormularioSetorProdutivo({
       } else setAviso("Rascunho salvo. Você pode continuar preenchendo depois.");
       onComplete();
     } catch (error) {
-      setAviso(error instanceof Error ? error.message : "Não foi possível salvar a entrevista.");
+      setAviso(mensagemErroOuvir(error, enviar ? mensagensErroOuvir.envio : mensagensErroOuvir.rascunho));
     } finally {
       setOcupado(false);
     }
@@ -162,7 +171,7 @@ export function FormularioSetorProdutivo({
         void salvar(true);
       }}
     >
-      <QuestionarioFluxo titulo="Entrevista com o setor produtivo" descricao="Roteiro semiestruturado de Ouvir para registrar a perspectiva de empresas e demais atores produtivos." instrucoes={<ul className="list-disc space-y-1 pl-5">{orientacoesGeraisInstrumentos.map((item) => <li key={item}>{item}</li>)}</ul>} etapas={etapas} etapa={Math.max(0, etapa)} iniciado={etapa >= 0} aoIniciar={() => setEtapa(0)} aoSelecionarEtapa={setEtapa} aoVoltar={onCancel} acaoRascunho={<Button type="button" variant="outline" disabled={ocupado} onClick={() => void salvar(false)}>{ocupado ? "Salvando…" : "Salvar rascunho"}</Button>} textoFinalizar={entrevista?.status === "ajustes_solicitados" ? "Reenviar para validação" : "Enviar para validação"} ocupado={ocupado}>
+      <QuestionarioFluxo titulo="Entrevista com o setor produtivo" descricao="Roteiro semiestruturado de Ouvir para registrar a perspectiva de empresas e demais atores produtivos." instrucoes={<ul className="list-disc space-y-1 pl-5">{orientacoesGeraisInstrumentos.map((item) => <li key={item}>{item}</li>)}</ul>} pontosXp={missaoTerritorialMap["exp-escuta"]?.pontuacao ?? 0} mostrarInstrucoes={false} etapas={etapas} etapa={Math.max(0, etapa)} iniciado={etapa >= 0} aoIniciar={() => setEtapa(0)} aoSelecionarEtapa={setEtapa} aoVoltar={onCancel} acaoRascunho={<Button type="button" variant="outline" disabled={ocupado} onClick={() => void salvar(false)}>{ocupado ? "Salvando…" : "Salvar rascunho"}</Button>} textoFinalizar={entrevista?.status === "ajustes_solicitados" ? "Reenviar para validação" : "Enviar para validação"} ocupado={ocupado}>
       {etapa === 0 ? <>
       <section className="panel space-y-4 rounded-lg p-4 sm:p-5">
         <div>
@@ -294,7 +303,7 @@ export function FormularioSetorProdutivo({
             </>
           ) : null}
         </div>
-        <ResponsaveisOuvir identificacao={identificacao} aoAlterar={setMeta} userId={userId} ocupado={ocupado} />
+        <ResponsaveisOuvir identificacao={identificacao} aoAlterar={setMeta} userId={userId} participantesIds={participantesIds} aoAlterarParticipantes={setParticipantesIds} ocupado={ocupado} />
       </section>
 
       </> : null}
@@ -422,6 +431,10 @@ export function FormularioSetorProdutivo({
           onChange={(event) => setCaderno(event.target.value)}
         />
       </section>
+      </> : null}
+      {etapa === etapas.length - 1 ? <>
+        {evidencias.erro ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar as evidências da entrevista. <button type="button" className="min-h-11 underline" onClick={() => void evidencias.recarregar()}>Tentar novamente</button></p> : null}
+        <EvidenciasFotograficas fotos={evidencias.fotos.fotos} aoAlterar={evidencias.fotos.alterar} progresso={evidencias.fotos.progresso} erro={evidencias.fotos.erro} titulo="Evidências fotográficas (opcionais)" descricao="Se desejar, anexe fotos de apoio à entrevista. Você pode incluir até dez. Capturas de sites institucionais e imagens documentais são aceitas. Informe a instituição e o link ou a referência do documento, se houver." aviso="Não fotografe o entrevistado sem a autorização dele." exigirFoto={false} exigirFonte={false} mostrarFonteOpcional ocupado={ocupado || evidencias.carregando} />
       </> : null}
       {aviso ? (
         <p role="status" className="rounded-md border border-border bg-surface p-3 text-sm">

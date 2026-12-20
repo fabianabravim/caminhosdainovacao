@@ -5,6 +5,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { missaoTerritorialMap } from "@/data/missoes.config";
 import { supabase } from "@/integrations/supabase/client";
 import type { RegistroAprovacao } from "@/data/centralAprovacoes.jornadas";
+import { DetalhesParticipantesAtividade } from "@/components/jornada/ParticipantesAtividade";
 
 export function RevisaoAtividade({ registro, onReviewed }: { registro: RegistroAprovacao; onReviewed?: () => void }) {
   const [decisao, setDecisao] = useState<boolean | null>(null);
@@ -33,6 +34,7 @@ export function RevisaoAtividade({ registro, onReviewed }: { registro: RegistroA
   }
 
   return <article className="panel space-y-4 rounded-lg p-4">
+    <DetalhesParticipantesAtividade forma={registro.formaRealizacao} identificacao={registro.participantesIdentificacao} />
     <p className="text-sm">Esta atividade é revisada pela RPC existente. {missao?.legado ? "Missão legada: este registro não concede XP oficial." : xp === undefined ? "A pontuação oficial desta missão não está configurada." : `A aprovação concede ${xp} XP por registro aprovado.`}</p>
     <label className="block space-y-2 text-sm font-medium">Motivo dos ajustes<textarea disabled aria-describedby="atividade-motivo-aviso" className="min-h-20 w-full rounded-md border bg-muted p-2" placeholder="Indisponível nesta versão" /></label>
     <p id="atividade-motivo-aviso" className="text-sm text-muted-foreground">O Conector verá apenas a situação Ajustes solicitados. Histórico indisponível para atividades nesta versão.</p>

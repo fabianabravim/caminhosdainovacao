@@ -12,7 +12,8 @@ import { useMeuNucleo, type ResultadoRegistro } from "@/context/meuNucleoBase";
 import { missaoTerritorialMap } from "@/data/missoes.config";
 import { apresentacaoDoMovimento } from "@/data/missoes.apresentacao";
 import { missaoSuporteId } from "@/data/mapeamentoSuporte";
-import { missaoMapeamentoOportunidadesId } from "@/data/mapeamentoOportunidadesLacunas";
+import { missaoMapeamentoLacunasId, missaoMapeamentoOportunidadesId } from "@/data/mapeamentoOportunidadesLacunas";
+import { missaoArticulacoesRealizadasId } from "@/data/articulacoesRealizadas";
 import { movimentosApresentacao } from "@/data/movimentos.apresentacao";
 import type { MovimentoId } from "@/data/movimentos";
 import { ConsultarEvidenciasFotograficas, EvidenciasFotograficas } from "./EvidenciasFotograficas";
@@ -20,7 +21,7 @@ import { FormularioMapeamentoOportunidadesLacunas } from "./FormularioMapeamento
 import { FormularioArticulacoesRealizadas } from "./FormularioArticulacoesRealizadas";
 import { useEvidenciasFotograficas } from "@/hooks/use-evidencias-fotograficas";
 import { DetalhesParticipantesAtividade, ParticipantesAtividade } from "./ParticipantesAtividade";
-import { erroParticipantes, selecaoInicial, type SelecaoParticipantes } from "@/lib/participantesAtividade";
+import { conhecidosParticipantesDeRegistro, erroParticipantes, idsDaSelecao, selecaoInicial, selecaoParticipantesDeRegistro, type SelecaoParticipantes } from "@/lib/participantesAtividade";
 import {
   RegistroAtividadeContext as Ctx,
   useRegistroAtividade,
@@ -73,10 +74,21 @@ export function RegistroAtividadeProvider({ children }: { children: ReactNode })
     if (!p?.rascunho && missaoId && missoesSemNovosRegistros.has(missaoId)) return;
     const cadastroPermitido = p?.rascunho ? missaoHistoricaValida(missaoId) : missaoDeCadastroValida(missaoId);
     if (perfil.perfil === "CONECTOR" && !cadastroPermitido) return;
+    // Lacunas e Articulações Realizadas abrem em página própria, inclusive para retomar rascunho ou ajustes.
+    const rotaPagina = missaoId === missaoMapeamentoLacunasId ? "/mapeamento-lacunas" as const
+      : missaoId === missaoArticulacoesRealizadasId ? "/articulacoes-realizadas" as const : undefined;
+    if (rotaPagina) {
+      setSelecao(null);
+      setPreset(null);
+      if (p?.rascunho) void navigate({ to: rotaPagina, search: { id: p.rascunho.id } });
+      else if (rotaPagina === "/articulacoes-realizadas") void navigate({ to: rotaPagina, search: { cadastro: "novo" }, state: { origemRegistroMissao: missaoArticulacoesRealizadasId } });
+      else void navigate({ to: rotaPagina, search: {}, state: { origemRegistroMissao: missaoMapeamentoLacunasId } });
+      return;
+    }
     guardarOrigem();
     setSelecao(p ? null : "movimentos");
     setPreset(p ?? null);
-  }, [guardarOrigem, perfil.perfil]);
+  }, [guardarOrigem, navigate, perfil.perfil]);
   const iniciarFormulario = useCallback((missaoId?: string, dadosSecundarios = false) => {
     if (missaoId && missoesSemNovosRegistros.has(missaoId)) return;
     if (dadosSecundarios && !missaoId) return;
@@ -93,6 +105,16 @@ export function RegistroAtividadeProvider({ children }: { children: ReactNode })
     if (missaoId === missaoMapeamentoOportunidadesId) {
       setSelecao(null);
       void navigate({ to: "/mapeamento-oportunidades", state: { origemRegistroMissao: missaoId } });
+      return;
+    }
+    if (missaoId === missaoMapeamentoLacunasId) {
+      setSelecao(null);
+      void navigate({ to: "/mapeamento-lacunas", search: {}, state: { origemRegistroMissao: missaoId } });
+      return;
+    }
+    if (missaoId === missaoArticulacoesRealizadasId) {
+      setSelecao(null);
+      void navigate({ to: "/articulacoes-realizadas", search: { cadastro: "novo" }, state: { origemRegistroMissao: missaoId } });
       return;
     }
     const missao = missaoId ? missaoTerritorialMap[missaoId] : undefined;
@@ -321,8 +343,9 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
   }));
   const [form, setForm] = useState(inicial);
   const [participantes, setParticipantes] = useState<SelecaoParticipantes>(() => rascunho
-    ? { forma: rascunho.formaRealizacao ?? "", participanteId: rascunho.conectorParticipanteId ?? "" }
+    ? selecaoParticipantesDeRegistro(rascunho.formaRealizacao, rascunho.participantesIdentificacao, rascunho.conectorParticipanteId, rascunho.participantesAdicionaisIds, perfil.userId)
     : selecaoInicial);
+  const [participantesConhecidos] = useState(() => conhecidosParticipantesDeRegistro(rascunho?.participantesIdentificacao));
   const [erroParticipacao, setErroParticipacao] = useState<string>();
   const [erros, setErros] = useState<ErrosFormulario>({});
   const [confirmarDescarte, setConfirmarDescarte] = useState(false);
@@ -350,8 +373,9 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
     if (processando.current) return;
     const fotosAlteradas = evidencias.fotos.length !== (rascunho?.evidenciasIds?.length ?? 0) ||
       evidencias.fotos.some((foto) => foto.arquivo || !rascunho?.evidenciasIds?.includes(foto.chave));
+    const idsOriginais = rascunho ? selecaoParticipantesDeRegistro(rascunho.formaRealizacao, rascunho.participantesIdentificacao, rascunho.conectorParticipanteId, rascunho.participantesAdicionaisIds, perfil.userId).participantesIds ?? [] : [];
     const participantesAlterados = participantes.forma !== (rascunho?.formaRealizacao ?? "")
-      || participantes.participanteId !== (rascunho?.conectorParticipanteId ?? "");
+      || JSON.stringify(idsDaSelecao(participantes)) !== JSON.stringify(idsOriginais);
     if (!resultado && (formularioAlterado(form, inicial, undefined, documento !== rascunho?.evidenciaDocumento ? documento : undefined) || fotosAlteradas || participantesAlterados)) {
       destinoDescarte.current = destino;
       setConfirmarDescarte(true);
@@ -444,7 +468,7 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
               }
               setErros(atuais);
               const fotosValidas = evidencias.validar(!salvarRascunho, exigirFonte, !salvarRascunho);
-              const problemaParticipacao = erroParticipantes(participantes);
+              const problemaParticipacao = erroParticipantes(participantes, perfil.userId);
               setErroParticipacao(problemaParticipacao);
               if (Object.keys(atuais).length) {
                 if (Object.keys(atuais).some((campo) => !["tipoId", "data", "titulo", "descricao"].includes(campo))) setOpcionaisAbertos(true);
@@ -474,7 +498,8 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
                   evidenciasIds: await evidencias.enviar(),
                   origemDadosSecundarios: exigirFonte,
                   formaRealizacao: participantes.forma || null,
-                  conectorParticipanteId: participantes.forma === "dupla" ? participantes.participanteId : null,
+                  conectorParticipanteId: participantes.forma === "dupla" ? idsDaSelecao(participantes)[0] ?? null : null,
+                  participantesAdicionaisIds: participantes.forma === "dupla" ? idsDaSelecao(participantes).slice(1) : [],
                   evidenciaDocumento: documento,
                   evidenciaLink: form.evidenciaLink || undefined,
                   missaoId,
@@ -560,7 +585,7 @@ function ModalAtividade({ preset, origem, onClose, onVoltar }: {
               </div>
             </details>
 
-            <ParticipantesAtividade valor={participantes} responsavelId={perfil.userId} aoAlterar={(valor) => {
+            <ParticipantesAtividade valor={participantes} participantesConhecidos={participantesConhecidos} responsavelId={perfil.userId} aoAlterar={(valor) => {
               setParticipantes(valor);
               setErroParticipacao(undefined);
             }} ocupado={enviando} erro={erroParticipacao} />

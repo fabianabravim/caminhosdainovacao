@@ -1,44 +1,22 @@
 import { useId } from "react";
-import { useQuery } from "@tanstack/react-query";
-import type { ConectorResponsavelOuvir } from "@/data/participantesOuvir";
-import { supabase } from "@/integrations/supabase/client";
-import { listarConectoresParticipantes, diretorioParticipantes, lerParticipantes, nomeConector, type FormaRealizacao, type SelecaoParticipantes } from "@/lib/participantesAtividade";
-import { diagnosticoSeguroConsultaConectores } from "@/data/erroConsultaConectores";
+import { idsDaSelecao, lerParticipantes, listarConectoresParticipantes, nomeConector, type FormaRealizacao, type IdentificacaoConector, type SelecaoParticipantes } from "@/lib/participantesAtividade";
+import { SeletorConectoresParticipantes } from "@/components/jornada/SeletorConectoresParticipantes";
+import { useDiretorioParticipantes } from "@/hooks/use-diretorio-participantes";
 
-async function consultarConectores() {
-  const { data, error } = await supabase.rpc("diretorio_participantes_atividade");
-  if (error) console.error("[Reconhecer] Falha ao consultar diretório de Conectores", diagnosticoSeguroConsultaConectores(error));
-  if (error) throw new Error("Não foi possível consultar os Conectores.");
-  return diretorioParticipantes.parse(data);
-}
-
-export function ParticipantesAtividade({ valor, aoAlterar, ocupado, erro, responsavelId, carregarDiretorio }: {
+export function ParticipantesAtividade({ valor, aoAlterar, ocupado, erro, responsavelId, participantesConhecidos = [] }: {
   valor: SelecaoParticipantes;
   aoAlterar: (valor: SelecaoParticipantes) => void;
   ocupado: boolean;
   erro?: string | undefined;
   responsavelId: string;
-  carregarDiretorio?: () => Promise<ConectorResponsavelOuvir[]>;
+  participantesConhecidos?: IdentificacaoConector[];
 }) {
   const id = useId();
-  const consulta = useQuery({
-    queryKey: ["diretorio-participantes", responsavelId, carregarDiretorio ? "autorizado" : "atividade"],
-    queryFn: async () => {
-      if (!carregarDiretorio) return consultarConectores();
-      const diretorio = await carregarDiretorio();
-      // Somente perfis possuem user_id real aceito pela FK e pela validação do salvamento.
-      const perfis = diretorio.filter(({ tipo }) => tipo !== "autorizacao");
-      return {
-        responsavel: perfis.find(({ id }) => id === responsavelId) ?? null,
-        opcoes: perfis,
-      };
-    },
-    staleTime: 60_000,
-  });
+  const consulta = useDiretorioParticipantes(responsavelId);
   const responsavel = consulta.data?.responsavel;
-  const opcoes = consulta.data?.opcoes ?? [];
-  const participantesDisponiveis = listarConectoresParticipantes(opcoes, responsavelId);
-  const escolhido = opcoes.find((opcao) => opcao.id === valor.participanteId);
+  const opcoes = listarConectoresParticipantes(consulta.data?.opcoes ?? [], responsavelId);
+  const ids = idsDaSelecao(valor);
+  const conhecidos = participantesConhecidos;
 
   return (
     <fieldset disabled={ocupado} className="min-w-0 space-y-3 rounded-lg border border-border bg-surface/60 p-3 sm:p-4">
@@ -47,11 +25,11 @@ export function ParticipantesAtividade({ valor, aoAlterar, ocupado, erro, respon
         <label htmlFor={`${id}-forma`} className="block text-sm font-medium">Forma de realização (obrigatório)</label>
         <select id={`${id}-forma`} value={valor.forma} className="mt-1 min-h-11 w-full rounded-md border border-border bg-background px-2" onChange={(e) => {
           const forma = e.target.value as FormaRealizacao | "";
-          aoAlterar({ forma, participanteId: "" });
+          aoAlterar({ forma, participantesIds: [], participanteId: "" });
         }}>
           <option value="">Selecione</option>
           <option value="individual">Individual</option>
-          <option value="dupla">Em dupla</option>
+          <option value="dupla">Com outros Conectores</option>
         </select>
       </div>
       <div className="space-y-1 text-sm">
@@ -64,20 +42,16 @@ export function ParticipantesAtividade({ valor, aoAlterar, ocupado, erro, respon
           </p>
         ) : null}
       </div>
-      {valor.forma === "dupla" ? (
-        <div className="space-y-1">
-          <label htmlFor={`${id}-participante`} className="block text-sm font-medium">Conector participante (obrigatório)</label>
-          <select id={`${id}-participante`} disabled={!consulta.data} value={valor.participanteId} className="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-2" onChange={(e) => aoAlterar({ ...valor, participanteId: e.target.value })}>
-            <option value="">Selecione um Conector</option>
-            {escolhido && !participantesDisponiveis.some((opcao) => opcao.id === escolhido.id) ? (
-              <option value={escolhido.id}>{nomeConector(escolhido)}</option>
-            ) : null}
-            {participantesDisponiveis.map((opcao) => <option key={opcao.id} value={opcao.id}>{nomeConector(opcao)}</option>)}
-          </select>
-          {escolhido ? <p className="break-words text-sm text-muted-foreground">Selecionado: {nomeConector(escolhido)}</p> : null}
-          {consulta.data && !participantesDisponiveis.length ? <p role="status" className="text-sm text-muted-foreground">Nenhum outro Conector disponível.</p> : null}
-        </div>
-      ) : null}
+      {valor.forma === "dupla" ? <SeletorConectoresParticipantes
+        ids={ids}
+        opcoes={opcoes.map((conector) => ({ ...conector, tipo: "perfil" as const }))}
+        conhecidos={conhecidos.map((conector) => ({ ...conector, tipo: "perfil" as const }))}
+        carregando={consulta.isPending}
+        erro={consulta.isError}
+        tentarNovamente={() => void consulta.refetch()}
+        desabilitado={ocupado}
+        aoAlterar={(participantesIds) => aoAlterar({ forma: valor.forma, participantesIds, participanteId: participantesIds[0] ?? "" })}
+      /> : null}
       {erro ? <p role="alert" className="text-sm text-destructive">{erro}</p> : null}
     </fieldset>
   );
@@ -87,9 +61,8 @@ export function DetalhesParticipantesAtividade({ forma, identificacao }: { forma
   const participantes = lerParticipantes(identificacao);
   return (
     <div className="col-span-full min-w-0 space-y-1 break-words text-xs text-muted-foreground">
-      <p>{forma === "dupla" ? "Em dupla" : forma === "individual" ? "Individual" : "Forma de realização não informada"}</p>
-      {participantes ? <p><strong>Responsável:</strong> {nomeConector(participantes.responsavel)}</p> : null}
-      {participantes?.participante ? <p><strong>Participante:</strong> {nomeConector(participantes.participante)}</p> : null}
+      <p>{forma === "dupla" ? "Com outros Conectores" : forma === "individual" ? "Individual" : "Forma de realização não informada"}</p>
+      {participantes?.participantes.length ? <div><strong>Participantes:</strong><ol className="mt-1 list-inside list-decimal space-y-1">{participantes.participantes.map((participante, indice) => <li key={participante.id}>{indice === 0 ? "Responsável: " : ""}{nomeConector(participante)}</li>)}</ol></div> : null}
     </div>
   );
 }

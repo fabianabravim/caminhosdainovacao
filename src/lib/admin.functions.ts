@@ -124,16 +124,18 @@ export const obterPainelCoordenacao = createServerFn({ method: "GET" })
       return resultado.itens;
     }
 
-    const [nucleos, autorizacoes, perfis, atividades, ambientes, suportes, entrevistas, revisoesAmbiente, revisoesSuporte, avaliacoesOuvir] = await Promise.all([
+    const [nucleos, autorizacoes, perfis, atividades, ambientes, suportes, entrevistas, identificacoesOuvir, revisoesAmbiente, revisoesSuporte, avaliacoesOuvir] = await Promise.all([
       listarTodos("nucleos_territoriais", "id,nome"),
       listarTodos("conectores_autorizados", "claimed_by,nome,nucleo_id,role,ativo,demonstrativo,global_test_scope,email"),
       listarTodos("perfis", "user_id,nome,nucleo_id,ativo"),
-      listarTodos("atividades_conectores", "id,conector_id,conector_participante_id,nucleo_id,missao_id,titulo,status,created_at,demonstrativo"),
-      listarTodos("mapeamentos_ambientes", "id,conector_id,nucleo_id,nome,status,created_at"),
+      listarTodos("atividades_conectores", "id,conector_id,conector_participante_id,participantes_adicionais_ids,nucleo_id,missao_id,titulo,status,created_at,demonstrativo,forma_realizacao,participantes_identificacao"),
+      listarTodos("mapeamentos_ambientes", "id,conector_id,conector_participante_id,participantes_adicionais_ids,nucleo_id,nome,status,created_at"),
       // A migration da tabela de Suporte revoga SELECT de service_role. A leitura
       // autenticada da Coordenação segue a política RLS existente, sem ampliar grants.
-      listarTodos("mapeamentos_suportes", "id,conector_id,nucleo_id,tipo,status,criado_em", context.supabase, "suportes"),
-      listarTodos("entrevistas_ouvir", "id,conector_id,nucleo_id,instrumento,status,criado_em"),
+      listarTodos("mapeamentos_suportes", "id,conector_id,conector_participante_id,participantes_adicionais_ids,nucleo_id,tipo,status,criado_em", context.supabase, "suportes"),
+      listarTodos("entrevistas_ouvir", "id,conector_id,nucleo_id,instrumento,status,criado_em,versao_atual"),
+      // Somente snapshots de participantes (sem respostas ou caderno de campo).
+      listarTodos("respostas_entrevista_ouvir", "entrevista_id,versao,participantes:identificacao->participantes,responsavel_1_id:identificacao->responsavel_1_id,responsavel_2_id:identificacao->responsavel_2_id", db, "identificacoesOuvir"),
       listarTodos("revisoes_mapeamento_ambiente", "id,mapeamento_id,revisor_id,decisao,comentario,created_at"),
       listarTodos("revisoes_mapeamento_suporte", "suporte_id,versao,revisor_id,decisao,comentario,criada_em", context.supabase, "revisoesSuporte"),
       listarTodos("avaliacoes_entrevista_ouvir", "entrevista_id,avaliador_id,decisao,justificativa,avaliado_em"),
@@ -165,7 +167,14 @@ export const obterPainelCoordenacao = createServerFn({ method: "GET" })
       atividades,
       ambientes,
       suportes,
-      ouvir: entrevistas,
+      ouvir: entrevistas.map((entrevista: any) => {
+        const identificacao = identificacoesOuvir.find((resposta: any) => resposta.entrevista_id === entrevista.id && resposta.versao === entrevista.versao_atual);
+        return { ...entrevista, identificacao: identificacao ? {
+          participantes: identificacao.participantes,
+          responsavel_1_id: identificacao.responsavel_1_id,
+          responsavel_2_id: identificacao.responsavel_2_id,
+        } : undefined };
+      }),
       idsTeste,
       idsDemonstrativos,
     });
@@ -182,6 +191,8 @@ export const obterPainelCoordenacao = createServerFn({ method: "GET" })
         titulo: atividade.titulo,
         status: atividade.status,
         created_at: atividade.created_at,
+        ...(atividade.forma_realizacao !== undefined ? { forma_realizacao: atividade.forma_realizacao } : {}),
+        ...(atividade.participantes_identificacao !== undefined ? { participantes_identificacao: atividade.participantes_identificacao } : {}),
       }));
     const registrosOficiais = new Map(resumo.registrosRecentes.map((r) => [`${r.tipo}:${r.id}`, r]));
     const nomes = new Map<string, string>(perfis.map((p: any) => [p.user_id, p.nome]));
@@ -202,7 +213,7 @@ export const obterPainelCoordenacao = createServerFn({ method: "GET" })
         atividades: { disponivel: disponibilidadeFontes["atividades"]?.disponivel ?? true },
         ambientes: { disponivel: disponibilidadeFontes["ambientes"]?.disponivel ?? true },
         suportes: disponibilidadeFontes["suportes"] ?? { disponivel: true },
-        ouvir: { disponivel: disponibilidadeFontes["entrevistas_ouvir"]?.disponivel ?? true },
+        ouvir: { disponivel: (disponibilidadeFontes["entrevistas_ouvir"]?.disponivel ?? true) && (disponibilidadeFontes["identificacoesOuvir"]?.disponivel ?? true) },
       },
     };
   });
@@ -214,7 +225,7 @@ export const listarAtividadesPendentesCentral = createServerFn({ method: "GET" }
     const admin = await exigirCoordenacao(context);
     const [autorizacoes, atividades, nucleos, perfis] = await Promise.all([
       admin.from("conectores_autorizados").select("claimed_by,nome,nucleo_id,role,ativo,demonstrativo,global_test_scope,email"),
-      admin.from("atividades_conectores").select("id,conector_id,conector_participante_id,nucleo_id,missao_id,titulo,status,created_at,demonstrativo"),
+      admin.from("atividades_conectores").select("id,conector_id,conector_participante_id,participantes_adicionais_ids,nucleo_id,missao_id,titulo,status,created_at,demonstrativo,forma_realizacao,participantes_identificacao"),
       admin.from("nucleos_territoriais").select("id,nome"),
       admin.from("perfis").select("user_id,nome,nucleo_id,ativo"),
     ]);
@@ -239,6 +250,8 @@ export const listarAtividadesPendentesCentral = createServerFn({ method: "GET" }
         titulo: atividade.titulo,
         status: atividade.status,
         created_at: atividade.created_at,
+        forma_realizacao: atividade.forma_realizacao,
+        participantes_identificacao: atividade.participantes_identificacao,
       }));
     const conectores = (autorizacoes.data ?? []).filter((autorizacao) => idsConectoresOficiais.has(autorizacao.claimed_by ?? ""));
     return {

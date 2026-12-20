@@ -1,26 +1,30 @@
-import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useRef, useState } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogOverlay, DialogPortal } from "@/components/ui/dialog";
 import { EvidenciasFotograficas, ConsultarEvidenciasFotograficas } from "@/components/jornada/EvidenciasFotograficas";
+import { ParticipantesAtividade } from "@/components/jornada/ParticipantesAtividade";
+import { QuestionarioFluxo } from "@/components/jornada/QuestionarioFluxo";
+import { missaoTerritorialMap } from "@/data/missoes.config";
 import { useEvidenciasFotograficas } from "@/hooks/use-evidencias-fotograficas";
+import { useDiretorioParticipantes } from "@/hooks/use-diretorio-participantes";
+import { erroParticipantes, idsDaSelecao, type SelecaoParticipantes } from "@/lib/participantesAtividade";
 import { useMeuNucleo, type ResultadoRegistro } from "@/context/meuNucleoBase";
 import { municipiosES } from "@/lib/municipiosES";
 import { supabase } from "@/integrations/supabase/client";
 import { criarUuid } from "@/lib/uuid";
 import type { AtividadeRegistrada } from "@/types";
-import { camposArticulacao, categoriasArticulacao, lerPesquisadores, missaoArticulacoesRealizadasId, obterTituloArticulacao, rotuloPesquisador, titulosArticulacao, tituloExigeEspecificacao, validarArticulacao, type CategoriaArticulacao, type CampoArticulacao, type PesquisadorArticulacao } from "@/data/articulacoesRealizadas";
-import { listarResponsaveisEntrevistaOuvir } from "@/lib/ouvir.functions";
-import type { ConectorResponsavelOuvir } from "@/data/participantesOuvir";
+import { camposArticulacao, categoriasArticulacao, conhecidosParticipantesArticulacao, lerPesquisadores, missaoArticulacoesRealizadasId, montarDadosArticulacao, rotuloPesquisador, selecaoParticipantesArticulacao, titulosArticulacao, tituloExigeEspecificacao, validarArticulacao, type CategoriaArticulacao, type CampoArticulacao } from "@/data/articulacoesRealizadas";
 
 const BUCKET_DOCUMENTOS = "ouvir-documentos";
 const MAX_BYTES_DOCUMENTO = 10 * 1024 * 1024;
 const classeDialog = "panel fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-3xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl p-4 shadow-xl sm:p-6";
 const campo = "mt-1 min-h-11 w-full rounded-md border border-border bg-surface px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 type Respostas = Record<string, string | string[]>;
+const descricaoFormulario = "Registre uma atividade realizada pelo projeto, selecione sua categoria e preencha os campos correspondentes.";
+/** Ordem do formulário original, dividida em etapas. */
+const etapasArticulacao = ["Categoria da atividade", "Campos da categoria", "Participantes", "Caderno de Campo", "Documentos e evidências"] as const;
 
 function texto(respostas: Respostas, id: string) { return typeof respostas[id] === "string" ? respostas[id] as string : ""; }
 function lista(respostas: Respostas, id: string) { return Array.isArray(respostas[id]) && (respostas[id] as unknown[]).every((item) => typeof item === "string") ? respostas[id] as string[] : []; }
@@ -43,58 +47,11 @@ function Campo({ config, respostas, alterar }: { config: CampoArticulacao; respo
   return <label className="block text-sm font-medium" htmlFor={`art-${config.id}`}>{config.label}<input id={`art-${config.id}`} className={campo} maxLength={5000} value={texto(respostas, config.id)} onChange={(evento) => alterar(config.id, evento.target.value)} /></label>;
 }
 
-function PesquisadoresSelecionados({
-  selecionados,
-  conectores,
-  carregando,
-  erro,
-  aoAlterar,
-  aoTentarNovamente,
-}: {
-  selecionados: PesquisadorArticulacao[];
-  conectores: ConectorResponsavelOuvir[];
-  carregando: boolean;
-  erro: boolean;
-  aoAlterar: (proximos: string[]) => void;
-  aoTentarNovamente: () => void;
+export function FormularioArticulacoesRealizadas({ rascunho, origem, onClose, apresentarComoPagina = false }: {
+  rascunho?: AtividadeRegistrada; origem: HTMLElement | null; onClose: () => void; apresentarComoPagina?: boolean;
 }) {
-  const opcoes: PesquisadorArticulacao[] = conectores.map((conector) => ({ ...conector, tipo: conector.tipo ?? "perfil" }));
-  for (const anterior of selecionados) {
-    if (!opcoes.some(({ id }) => id === anterior.id)) opcoes.push(anterior);
-  }
-
-  return <fieldset aria-required="true" className="space-y-2" aria-describedby="art-pesquisadores-ajuda">
-    <legend className="text-sm font-medium">Quais pesquisadores do projeto participaram da atividade? <span className="text-destructive" aria-hidden="true">*</span></legend>
-    <p id="art-pesquisadores-ajuda" className="text-xs text-muted-foreground">Selecione um ou mais Conectores cadastrados. A lista inclui autorizações ativas que ainda aguardam o primeiro acesso.</p>
-    {carregando ? <p role="status" className="text-sm text-muted-foreground">Carregando Conectores autorizados…</p> : null}
-    {erro ? <p role="alert" className="text-sm text-destructive">Não foi possível carregar os Conectores autorizados. <button type="button" className="underline" onClick={aoTentarNovamente}>Tentar novamente</button></p> : null}
-    {!carregando && !erro && !opcoes.length ? <p role="status" className="text-sm text-muted-foreground">Nenhum Conector autorizado disponível.</p> : null}
-    <div className="grid gap-2 sm:grid-cols-2">
-      {opcoes.map((conector) => {
-        const marcado = selecionados.some(({ id }) => id === conector.id);
-        const nome = rotuloPesquisador(conector);
-        return <label key={`${conector.tipo ?? "perfil"}-${conector.id}`} className="flex min-h-11 items-start gap-2 rounded-md border border-border px-3 py-2 text-sm">
-          <input type="checkbox" className="mt-1" checked={marcado} value={conector.id} onChange={(evento) => {
-            const proximos = evento.target.checked
-              ? [...selecionados, conector]
-              : selecionados.filter(({ id }) => id !== conector.id);
-            aoAlterar(proximos.map((item) => JSON.stringify(item)));
-          }} />
-          <span>{nome}</span>
-        </label>;
-      })}
-    </div>
-  </fieldset>;
-}
-
-export function FormularioArticulacoesRealizadas({ rascunho, origem, onClose }: { rascunho?: AtividadeRegistrada; origem: HTMLElement | null; onClose: () => void }) {
   const { perfil, registrarAtividade } = useMeuNucleo();
-  const carregarConectores = useServerFn(listarResponsaveisEntrevistaOuvir);
-  const consultaConectores = useQuery({
-    queryKey: ["responsaveis-entrevista-ouvir", perfil.userId],
-    queryFn: () => carregarConectores(),
-    staleTime: 60_000,
-  });
+  const diretorio = useDiretorioParticipantes(perfil.userId);
   const respostasIniciais: Respostas = {
     ...((rascunho?.dadosEspecificos ?? {}) as Respostas),
     cadernoCampo: texto((rascunho?.dadosEspecificos ?? {}) as Respostas, "cadernoCampo"),
@@ -109,9 +66,17 @@ export function FormularioArticulacoesRealizadas({ rascunho, origem, onClose }: 
   const fotos = useEvidenciasFotograficas();
   const [carregandoFotos, setCarregandoFotos] = useState(Boolean(rascunho?.evidenciasIds?.length));
   const [falhaFotos, setFalhaFotos] = useState(false);
+  const [participantesIniciais] = useState(() => selecaoParticipantesArticulacao(rascunho, perfil.userId));
+  const [participantes, setParticipantes] = useState<SelecaoParticipantes>(participantesIniciais);
+  const [participantesConhecidos] = useState(() => conhecidosParticipantesArticulacao(rascunho));
+  const [erroParticipacao, setErroParticipacao] = useState<string>();
   const categoria = texto(respostas, "categoria") as CategoriaArticulacao | "";
-  const pesquisadores = lerPesquisadores(respostas["pesquisadores"]);
-  const titulo = useMemo(() => "Articulações Realizadas", []);
+  const titulo = "Articulações Realizadas";
+  // Registro retomado (rascunho ou ajustes) começa direto na primeira etapa, como em Lacunas.
+  const [etapa, setEtapa] = useState(rascunho ? 0 : -1);
+  const tituloDialogo = useRef<HTMLHeadingElement>(null);
+  const tituloConfirmacao = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (resultado) tituloConfirmacao.current?.focus(); }, [resultado]);
 
   useEffect(() => {
     if (!rascunho?.evidenciasIds?.length) return;
@@ -125,26 +90,16 @@ export function FormularioArticulacoesRealizadas({ rascunho, origem, onClose }: 
 
   const alterar = (id: string, valor: string) => setRespostas((atual) => ({ ...atual, [id]: valor }));
   const categoriaCampos = categoria ? camposArticulacao[categoria] : [];
-  const alterado = JSON.stringify(respostas) !== JSON.stringify(respostasIniciais) || arquivos.length > 0 || fotos.fotos.some((foto) => foto.arquivo);
+  const participantesAlterados = participantes.forma !== participantesIniciais.forma
+    || JSON.stringify(idsDaSelecao(participantes)) !== JSON.stringify(idsDaSelecao(participantesIniciais));
+  const alterado = JSON.stringify(respostas) !== JSON.stringify(respostasIniciais) || participantesAlterados || arquivos.length > 0 || fotos.fotos.some((foto) => foto.arquivo);
   const fechar = () => { if (!resultado && alterado) setDescartar(true); else onClose(); };
 
-  const criarDados = (dados: Respostas, evidenciasIds: string[]) => {
-    const categoriaAtual = texto(dados, "categoria") as CategoriaArticulacao;
-    const municipio = texto(dados, "municipio");
-    const data = texto(dados, "data") || rascunho?.data || new Date().toISOString().slice(0, 10);
-    const tituloAtividade = obterTituloArticulacao(categoriaAtual, dados);
-    const descricao = texto(dados, "descricao_apoio_logistico") || texto(dados, "assuntos_abordados") || texto(dados, "assuntos_divulgacao") || texto(dados, "assuntos_evento") || texto(dados, "descricao_detalhada") || `Registro de ${categoriaAtual}`;
-    return {
-      tipoId: "articulacoes_realizadas", missaoId: missaoArticulacoesRealizadasId, dadosEspecificos: dados,
-      data, municipio, local: texto(dados, "local_presencial") || texto(dados, "plataforma_virtual"),
-      titulo: categoriaAtual ? `${categoriaAtual}: ${tituloAtividade || categoriaAtual}`.slice(0, 500) : "Rascunho",
-      descricao: categoriaAtual ? descricao : "",
-      atores: lerPesquisadores(dados["pesquisadores"]).map(rotuloPesquisador).join("; "),
-      resultados: texto(dados, "deliberacoes") || texto(dados, "contatos_gerados"),
-      observacoes: texto(dados, "cadernoCampo"),
-      localizacao: "", evidenciasIds,
-    };
-  };
+  const criarDados = (dados: Respostas, evidenciasIds: string[]) => montarDadosArticulacao({
+    respostas: dados, evidenciasIds, participantes,
+    conhecidos: [...(diretorio.data?.opcoes ?? []), ...participantesConhecidos],
+    dataPadrao: rascunho?.data,
+  });
 
   const enviar = async (evento: React.FormEvent<HTMLFormElement>) => {
     evento.preventDefault();
@@ -152,7 +107,11 @@ export function FormularioArticulacoesRealizadas({ rascunho, origem, onClose }: 
     const submitter = (evento.nativeEvent as SubmitEvent).submitter;
     const salvarRascunho = submitter instanceof HTMLButtonElement && submitter.getAttribute("value") === "rascunho";
     const problema = salvarRascunho ? undefined : validarArticulacao(categoria, respostas);
-    if (problema) { setErro(problema); return; }
+    if (problema) { setErro(problema); setEtapa(categoria ? 1 : 0); return; }
+    // Mesma validação aplicada por registrarAtividade, inclusive ao salvar rascunho.
+    const problemaParticipacao = erroParticipantes(participantes, perfil.userId);
+    setErroParticipacao(problemaParticipacao);
+    if (problemaParticipacao) { setErro(""); setEtapa(2); return; }
     if (arquivos.some((arquivo) => arquivo.type !== "application/pdf" || !arquivo.name.toLowerCase().endsWith(".pdf"))) {
       setErro("Selecione documentos em formato PDF."); return;
     }
@@ -162,7 +121,8 @@ export function FormularioArticulacoesRealizadas({ rascunho, origem, onClose }: 
     const cadernoValido = Boolean(texto(respostas, "cadernoCampo").trim());
     const fotosValidas = fotos.validar(!salvarRascunho, false, !salvarRascunho);
     if (!cadernoValido) setErro("Preencha Observações Finais (Caderno de Campo) antes de salvar o registro.");
-    if ((!salvarRascunho && !cadernoValido) || !fotosValidas) return;
+    if (!salvarRascunho && !cadernoValido) { setEtapa(3); return; }
+    if (!fotosValidas) { setEtapa(4); return; }
     setOcupado(true); setErro("");
     try {
       const evidenciasIds = await fotos.enviar();
@@ -196,62 +156,88 @@ export function FormularioArticulacoesRealizadas({ rascunho, origem, onClose }: 
     } finally { setOcupado(false); }
   };
 
+  const situacao = resultado ? (resultado.atividade.status === "rascunho" ? "Rascunho" : "Em validação") : "";
+  const confirmacao = resultado ? <div className="space-y-4">
+    {apresentarComoPagina ? <header className="rounded-lg border border-primary/20 bg-primary/5 p-4 sm:p-5">
+      <h2 ref={tituloConfirmacao} tabIndex={-1} className="font-brand-condensed text-2xl font-semibold">{resultado.atividade.status === "rascunho" ? "Rascunho salvo" : "Atividade enviada"}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">O registro pode ser acompanhado em Minhas atividades.</p>
+    </header> : null}
+    <p>Situação: {situacao}.</p>
+    <Button onClick={onClose}>Concluir</Button>
+  </div> : null;
+
+  const formulario = <form noValidate className={!apresentarComoPagina && etapa >= 0 ? "mt-5" : undefined} onSubmit={(evento) => void enviar(evento)}>
+    <QuestionarioFluxo
+      titulo={titulo}
+      descricao={descricaoFormulario}
+      instrucoes={null}
+      mostrarInstrucoes={false}
+      pontosXp={missaoTerritorialMap[missaoArticulacoesRealizadasId]?.pontuacao ?? 0}
+      etapas={etapasArticulacao}
+      etapa={Math.max(0, etapa)}
+      iniciado={etapa >= 0}
+      aoIniciar={() => setEtapa(0)}
+      aoSelecionarEtapa={setEtapa}
+      aoVoltar={fechar}
+      desabilitadaEtapa={(indice) => indice > 0 && !categoria}
+      acaoRascunho={<Button type="submit" value="rascunho" variant="outline" disabled={ocupado}>Salvar rascunho</Button>}
+      acaoFinal={<Button type="submit" disabled={ocupado || !categoria}>{ocupado ? "Salvando…" : "Enviar para revisão"}</Button>}
+      textoFinalizar="Enviar para revisão"
+      ocupado={ocupado}
+    >
+      {etapa === 0 ? <>
+        <label className="block text-sm font-medium" htmlFor="articulacao-categoria">Categoria da atividade<select id="articulacao-categoria" className={campo} value={categoria} onChange={(evento) => {
+          const novaCategoria = evento.target.value;
+          setRespostas((atual) => ({
+            categoria: novaCategoria,
+            ...(atual["pesquisadores"] !== undefined ? { pesquisadores: atual["pesquisadores"]! } : {}),
+            ...(atual["cadernoCampo"] !== undefined ? { cadernoCampo: atual["cadernoCampo"]! } : {}),
+            ...(atual["anexos_documentos_caminhos"] !== undefined ? { anexos_documentos_caminhos: atual["anexos_documentos_caminhos"]! } : {}),
+            ...(atual["anexos_documentos_nomes"] !== undefined ? { anexos_documentos_nomes: atual["anexos_documentos_nomes"]! } : {}),
+          }));
+        }}><option value="">Selecione uma categoria</option>{categoriasArticulacao.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+        {categoria ? <p className="rounded-md bg-muted/50 p-3 text-sm text-muted-foreground">{descricaoCategorias[categoria]}</p>
+          : <p className="text-sm text-muted-foreground">Selecione uma categoria para avançar.</p>}
+      </> : null}
+      {etapa === 1 && categoria ? <>
+        <label className="block text-sm font-medium" htmlFor="art-titulo-atividade">Título da atividade (obrigatório)
+          {categoria === categoriasArticulacao[4] ? (
+            <input id="art-titulo-atividade" className={campo} required maxLength={500} value={texto(respostas, "titulo_atividade")} onChange={(evento) => alterar("titulo_atividade", evento.target.value)} />
+          ) : (
+            <select id="art-titulo-atividade" className={campo} required value={texto(respostas, "titulo_atividade")} onChange={(evento) => setRespostas((atual) => ({ ...atual, titulo_atividade: evento.target.value, titulo_personalizado: "" }))}>
+              <option value="">Selecione um título</option>
+              {titulosArticulacao[categoria].map((opcao) => <option key={opcao} value={opcao}>{opcao}</option>)}
+            </select>
+          )}
+        </label>
+        {categoria !== categoriasArticulacao[4] && tituloExigeEspecificacao(texto(respostas, "titulo_atividade")) ? (
+          <label className="block text-sm font-medium" htmlFor="art-titulo-personalizado">Especifique o título (obrigatório)
+            <input id="art-titulo-personalizado" className={campo} required maxLength={500} value={texto(respostas, "titulo_personalizado")} onChange={(evento) => alterar("titulo_personalizado", evento.target.value)} />
+          </label>
+        ) : null}
+        {categoriaCampos.map((config) => <Campo key={config.id} config={config} respostas={respostas} alterar={alterar} />)}
+      </> : null}
+      {etapa === 2 ? <ParticipantesAtividade valor={participantes} participantesConhecidos={participantesConhecidos} responsavelId={perfil.userId} aoAlterar={(valor) => { setParticipantes(valor); setErroParticipacao(undefined); }} ocupado={ocupado} erro={erroParticipacao} /> : null}
+      {etapa === 3 ? <label className="block text-sm font-medium" htmlFor="art-caderno-campo">Observações Finais (Caderno de Campo) (obrigatório)<textarea id="art-caderno-campo" className={campo} rows={4} maxLength={10000} value={texto(respostas, "cadernoCampo")} onChange={(evento) => alterar("cadernoCampo", evento.target.value)} /></label> : null}
+      {etapa === 4 ? <section className="space-y-3 rounded-lg border border-border p-3"><h3 className="text-sm font-semibold">Anexos e evidências</h3><label className="block text-sm font-medium" htmlFor="art-documentos">Anexar documentos em PDF (até 10 MB cada, opcional)<input id="art-documentos" className="mt-2 block min-h-11 w-full text-sm" type="file" accept="application/pdf,.pdf" multiple disabled={ocupado} onChange={(evento) => { const novos = Array.from(evento.target.files ?? []); evento.target.value = ""; setArquivos((atuais) => [...atuais, ...novos]); }} /></label>
+        {arquivos.length ? <ul className="list-inside list-disc text-xs">{arquivos.map((arquivo, indice) => <li key={`${arquivo.name}-${indice}`}>{arquivo.name}</li>)}</ul> : null}
+        <EvidenciasFotograficas fotos={fotos.fotos} aoAlterar={fotos.alterar} ocupado={ocupado || carregandoFotos || falhaFotos} progresso={fotos.progresso} erro={fotos.erro} />
+      </section> : null}
+      {falhaFotos ? <p role="alert" className="text-sm text-destructive">Não foi possível recuperar as imagens deste rascunho.</p> : null}
+      {erro ? <p role="alert" className="text-sm text-destructive">{erro}</p> : null}
+    </QuestionarioFluxo>
+  </form>;
+
   return <>
-    <Dialog open onOpenChange={(aberto) => { if (!aberto) fechar(); }}>
+    {apresentarComoPagina ? <div className="space-y-4">{confirmacao ?? formulario}</div> : <Dialog open onOpenChange={(aberto) => { if (!aberto) fechar(); }}>
       <DialogPortal><DialogOverlay className="bg-brand-dark/40" />
-        <DialogPrimitive.Content className={classeDialog} onOpenAutoFocus={(evento) => { evento.preventDefault(); document.querySelector<HTMLElement>("#articulacao-categoria")?.focus(); }} onCloseAutoFocus={(evento) => { evento.preventDefault(); origem?.focus(); }} onEscapeKeyDown={(evento) => { evento.preventDefault(); fechar(); }}>
-          <DialogPrimitive.Title className="font-display text-xl font-semibold">{resultado ? (resultado.atividade.status === "rascunho" ? "Rascunho salvo" : "Atividade enviada") : titulo}</DialogPrimitive.Title>
-          <DialogPrimitive.Description className="mt-1 text-sm text-muted-foreground">{resultado ? "O registro pode ser acompanhado em Minhas atividades." : "Registre uma atividade realizada pelo projeto, selecione sua categoria e preencha os campos correspondentes."}</DialogPrimitive.Description>
-          {resultado ? <div className="mt-5 space-y-4"><p>Situação: {resultado.atividade.status === "rascunho" ? "Rascunho" : "Em validação"}.</p><Button onClick={onClose}>Concluir</Button></div> : <form noValidate className="mt-5 space-y-4" onSubmit={(evento) => void enviar(evento)}>
-            <label className="block text-sm font-medium" htmlFor="articulacao-categoria">Categoria da atividade<select id="articulacao-categoria" className={campo} value={categoria} onChange={(evento) => {
-              const novaCategoria = evento.target.value;
-              setRespostas((atual) => ({
-                categoria: novaCategoria,
-                ...(atual["pesquisadores"] !== undefined ? { pesquisadores: atual["pesquisadores"]! } : {}),
-                ...(atual["cadernoCampo"] !== undefined ? { cadernoCampo: atual["cadernoCampo"]! } : {}),
-                ...(atual["anexos_documentos_caminhos"] !== undefined ? { anexos_documentos_caminhos: atual["anexos_documentos_caminhos"]! } : {}),
-                ...(atual["anexos_documentos_nomes"] !== undefined ? { anexos_documentos_nomes: atual["anexos_documentos_nomes"]! } : {}),
-              }));
-            }}><option value="">Selecione uma categoria</option>{categoriasArticulacao.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
-            {categoria ? <>
-              <p className="rounded-md bg-muted/50 p-3 text-sm text-muted-foreground">{descricaoCategorias[categoria]}</p>
-              <label className="block text-sm font-medium" htmlFor="art-titulo-atividade">Título da atividade (obrigatório)
-                {categoria === categoriasArticulacao[4] ? (
-                  <input id="art-titulo-atividade" className={campo} required maxLength={500} value={texto(respostas, "titulo_atividade")} onChange={(evento) => alterar("titulo_atividade", evento.target.value)} />
-                ) : (
-                  <select id="art-titulo-atividade" className={campo} required value={texto(respostas, "titulo_atividade")} onChange={(evento) => setRespostas((atual) => ({ ...atual, titulo_atividade: evento.target.value, titulo_personalizado: "" }))}>
-                    <option value="">Selecione um título</option>
-                    {titulosArticulacao[categoria].map((opcao) => <option key={opcao} value={opcao}>{opcao}</option>)}
-                  </select>
-                )}
-              </label>
-              {categoria !== categoriasArticulacao[4] && tituloExigeEspecificacao(texto(respostas, "titulo_atividade")) ? (
-                <label className="block text-sm font-medium" htmlFor="art-titulo-personalizado">Especifique o título (obrigatório)
-                  <input id="art-titulo-personalizado" className={campo} required maxLength={500} value={texto(respostas, "titulo_personalizado")} onChange={(evento) => alterar("titulo_personalizado", evento.target.value)} />
-                </label>
-              ) : null}
-              {categoriaCampos.map((config) => <Campo key={config.id} config={config} respostas={respostas} alterar={alterar} />)}
-              <PesquisadoresSelecionados
-                selecionados={pesquisadores}
-                conectores={consultaConectores.data ?? []}
-                carregando={consultaConectores.isPending}
-                erro={consultaConectores.isError}
-                aoAlterar={(proximos) => setRespostas((atual) => ({ ...atual, pesquisadores: proximos }))}
-                aoTentarNovamente={() => void consultaConectores.refetch()}
-              />
-              <label className="block text-sm font-medium" htmlFor="art-caderno-campo">Observações Finais (Caderno de Campo) (obrigatório)<textarea id="art-caderno-campo" className={campo} rows={4} maxLength={10000} value={texto(respostas, "cadernoCampo")} onChange={(evento) => alterar("cadernoCampo", evento.target.value)} /></label>
-              <section className="space-y-3 rounded-lg border border-border p-3"><h3 className="text-sm font-semibold">Anexos e evidências</h3><label className="block text-sm font-medium" htmlFor="art-documentos">Anexar documentos em PDF (até 10 MB cada, opcional)<input id="art-documentos" className="mt-2 block min-h-11 w-full text-sm" type="file" accept="application/pdf,.pdf" multiple disabled={ocupado} onChange={(evento) => { const novos = Array.from(evento.target.files ?? []); evento.target.value = ""; setArquivos((atuais) => [...atuais, ...novos]); }} /></label>
-                {arquivos.length ? <ul className="list-inside list-disc text-xs">{arquivos.map((arquivo, indice) => <li key={`${arquivo.name}-${indice}`}>{arquivo.name}</li>)}</ul> : null}
-                <EvidenciasFotograficas fotos={fotos.fotos} aoAlterar={fotos.alterar} ocupado={ocupado || carregandoFotos || falhaFotos} progresso={fotos.progresso} erro={fotos.erro} />
-              </section>
-            </> : null}
-            {falhaFotos ? <p role="alert" className="text-sm text-destructive">Não foi possível recuperar as imagens deste rascunho.</p> : null}
-            {erro ? <p role="alert" className="text-sm text-destructive">{erro}</p> : null}
-            <div className="flex flex-col gap-2 sm:flex-row sm:justify-end"><Button type="button" variant="outline" disabled={ocupado} onClick={fechar}>Cancelar</Button><Button type="submit" value="rascunho" variant="outline" disabled={ocupado}>Salvar rascunho</Button><Button type="submit" disabled={ocupado || !categoria}>{ocupado ? "Salvando…" : "Enviar para revisão"}</Button></div>
-          </form>}
+        <DialogPrimitive.Content className={classeDialog} onOpenAutoFocus={(evento) => { evento.preventDefault(); tituloDialogo.current?.focus(); }} onCloseAutoFocus={(evento) => { evento.preventDefault(); origem?.focus(); }} onEscapeKeyDown={(evento) => { evento.preventDefault(); fechar(); }}>
+          <DialogPrimitive.Title ref={tituloDialogo} tabIndex={-1} className={resultado ? "font-display text-xl font-semibold" : "sr-only"}>{resultado ? (resultado.atividade.status === "rascunho" ? "Rascunho salvo" : "Atividade enviada") : titulo}</DialogPrimitive.Title>
+          <DialogPrimitive.Description className={resultado ? "mt-1 text-sm text-muted-foreground" : "sr-only"}>{resultado ? "O registro pode ser acompanhado em Minhas atividades." : descricaoFormulario}</DialogPrimitive.Description>
+          {resultado ? <div className="mt-5">{confirmacao}</div> : formulario}
         </DialogPrimitive.Content>
       </DialogPortal>
-    </Dialog>
+    </Dialog>}
     <AlertDialog open={descartar} onOpenChange={setDescartar}><AlertDialogContent><AlertDialogTitle>Descartar preenchimento?</AlertDialogTitle><AlertDialogDescription>As respostas ainda não salvas serão perdidas.</AlertDialogDescription><div className="flex justify-end gap-2"><AlertDialogCancel>Continuar preenchendo</AlertDialogCancel><AlertDialogAction onClick={onClose}>Descartar</AlertDialogAction></div></AlertDialogContent></AlertDialog>
   </>;
 }
