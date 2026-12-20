@@ -4,11 +4,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MinhasAtividades } from "./MinhasAtividades";
 import type { AtividadeRegistrada } from "@/types";
 
-const estado = vi.hoisted(() => ({ atividades: [] as AtividadeRegistrada[], participacoes: [] as Record<string, unknown>[] }));
+const estado = vi.hoisted(() => ({ atividades: [] as AtividadeRegistrada[], compartilhadas: [] as AtividadeRegistrada[], participacoes: [] as Record<string, unknown>[] }));
 const participacoesRpc = vi.hoisted(() => vi.fn(async () => estado.participacoes));
 
 vi.mock("@/context/meuNucleoBase", () => ({
-  useMeuNucleo: () => ({ atividades: estado.atividades, atividadesCompartilhadas: [], perfil: { userId: "conector-1" } }),
+  useMeuNucleo: () => ({ atividades: estado.atividades, atividadesCompartilhadas: estado.compartilhadas, perfil: { userId: "conector-1" } }),
 }));
 vi.mock("@/components/jornada/registroAtividadeBase", () => ({ useRegistroAtividade: () => ({ abrir: vi.fn() }) }));
 vi.mock("@/components/jornada/EvidenciasFotograficas", () => ({ ConsultarEvidenciasFotograficas: () => null }));
@@ -21,6 +21,7 @@ vi.mock("@/lib/ouvir.functions", () => ({ listarMinhasParticipacoesOuvir: partic
 afterEach(() => {
   cleanup();
   estado.atividades = [];
+  estado.compartilhadas = [];
   estado.participacoes = [];
   participacoesRpc.mockClear();
 });
@@ -54,6 +55,38 @@ describe("pontuação de Articulações Realizadas no histórico", () => {
 
   it.each(["rascunho", "em_validacao", "ajustes_solicitados"] as const)("não concede pontos no status %s", (status) => {
     estado.atividades = [atividade(status)];
+    renderHistorico();
+    expect(screen.queryByText("+50 XP")).toBeNull();
+  });
+
+  it.each([
+    ["primeiro participante", { conectorParticipanteId: "conector-1", participantesAdicionaisIds: ["conector-3"] }],
+    ["participante adicional", { conectorParticipanteId: "conector-2", participantesAdicionaisIds: ["conector-1"] }],
+  ] as const)("mostra +50 XP para o %s de uma Articulação aprovada", (_rotulo, participacao) => {
+    estado.compartilhadas = [{ ...atividade("aprovada"), id: "art-compartilhada", conectorId: "autor-a", formaRealizacao: "dupla", ...participacao, participantesAdicionaisIds: [...participacao.participantesAdicionaisIds] }];
+    renderHistorico();
+    expect(screen.getAllByText("+50 XP")).toHaveLength(1);
+  });
+
+  it("não concede selo ao participante enquanto o registro não está aprovado", () => {
+    estado.compartilhadas = [{ ...atividade("em_validacao"), id: "art-pendente", conectorId: "autor-a", formaRealizacao: "dupla", conectorParticipanteId: "conector-1", participantesAdicionaisIds: [] }];
+    renderHistorico();
+    expect(screen.getByText("Reunião de articulação")).toBeTruthy();
+    expect(screen.queryByText("+50 XP")).toBeNull();
+  });
+
+  it("não duplica o selo quando o registro próprio também chega pela lista compartilhada", () => {
+    estado.atividades = [{ ...atividade("aprovada"), formaRealizacao: "dupla", conectorParticipanteId: "conector-2", participantesAdicionaisIds: [] }];
+    estado.compartilhadas = [{ ...atividade("aprovada"), formaRealizacao: "dupla", conectorParticipanteId: "conector-2", participantesAdicionaisIds: [] }];
+    renderHistorico();
+    expect(screen.getAllByText("+50 XP")).toHaveLength(1);
+  });
+
+  it("não pontua registro antigo que só cita o Conector em dados_especificos.pesquisadores", () => {
+    estado.atividades = [{
+      ...atividade("aprovada"), id: "art-legado", conectorId: "autor-a", formaRealizacao: null, conectorParticipanteId: null, participantesAdicionaisIds: [],
+      dadosEspecificos: { pesquisadores: [JSON.stringify({ id: "conector-1", nome: "Conector Um", nucleo: "Serra", tipo: "perfil" })] },
+    }];
     renderHistorico();
     expect(screen.queryByText("+50 XP")).toBeNull();
   });

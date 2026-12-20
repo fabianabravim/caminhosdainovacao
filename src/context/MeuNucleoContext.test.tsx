@@ -5,6 +5,8 @@ import { useMeuNucleo } from "./meuNucleoBase";
 import { NucleoNome } from "@/components/territorio/NucleoNome";
 import { nomeNucleoExibicao } from "@/data/nucleos";
 import type { DadosAtividade } from "@/types";
+import { montarDadosArticulacao } from "@/data/articulacoesRealizadas";
+import type { SelecaoParticipantes } from "@/lib/participantesAtividade";
 
 const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
@@ -100,6 +102,10 @@ function preparar({
       in: (campo: string, valores: unknown[]) => { filtros[campo] = valores; return query; },
       or: (expressao: string) => { filtros["or"] = expressao; return query; },
       neq: () => query,
+      single: async () => ({
+        data: { ...atividadeArticulacaoBanco("rascunho", "atividade-nova", perfil.user_id), ...(mocks.insert.mock.lastCall?.[0] as Record<string, unknown>) },
+        error: null,
+      }),
       maybeSingle: async () => {
         if (tabela === "user_roles") return { data: papel ? { role: papel } : null, error: null };
         if (tabela === "nucleos_territoriais") return mocks.erroConsultaNucleo
@@ -322,5 +328,137 @@ describe("acesso à Jornada", () => {
     await expect(registrarAtividade(dados)).rejects.toThrow("missão válida e compatível");
     await expect(registrarAtividade({ ...dados, missaoId: "exp-ambiente" })).rejects.toThrow("missão válida e compatível");
     expect(mocks.insert).not.toHaveBeenCalled();
+  });
+});
+
+describe("Articulações Realizadas: payload do formulário no registrarAtividade real (sem simular erroParticipantes)", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.acessoMapeamento.mockResolvedValue({ global: false, nucleos: [] });
+    mocks.compartilhadas.mockResolvedValue({ data: [], error: null });
+  });
+  afterEach(cleanup);
+
+  const conhecidos = Array.from({ length: 5 }, (_, indice) => ({ id: `c${indice + 2}`, nome: `Conector ${indice + 2}`, nucleo: "Serra e Fundão" }));
+  const respostas = { categoria: "Reunião", titulo_atividade: "Reunião técnica", cadernoCampo: "Observações finais" };
+  const payload = (participantes: SelecaoParticipantes, resposta: Record<string, string | string[]> = respostas) =>
+    montarDadosArticulacao({ respostas: resposta, evidenciasIds: ["foto-1"], participantes, conhecidos, dataPadrao: "2026-12-10" });
+
+  async function abrirCadastro() {
+    preparar();
+    render(<MeuNucleoProvider><JornadaComCadastro /></MeuNucleoProvider>);
+    expect(await screen.findByText("Conector de teste")).toBeTruthy();
+  }
+
+  it("salva Individual sem participantes", async () => {
+    await abrirCadastro();
+    await registrarAtividade(payload({ forma: "individual", participantesIds: [] }));
+    expect(mocks.insert).toHaveBeenCalledOnce();
+    expect(mocks.insert.mock.calls[0]?.[0]).toMatchObject({
+      forma_realizacao: "individual", conector_participante_id: null, participantes_adicionais_ids: [],
+      status: "em_validacao", missao_id: "tra-articulacoes-realizadas", tipo_id: "articulacoes_realizadas",
+      dados_especificos: { pesquisadores: [] },
+    });
+  });
+
+  it("salva Com outros Conectores nas colunas oficiais e mantém pesquisadores no formato JSON atual", async () => {
+    await abrirCadastro();
+    await registrarAtividade(payload({ forma: "dupla", participantesIds: ["c2", "c3"] }));
+    const gravado = mocks.insert.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(gravado).toMatchObject({ forma_realizacao: "dupla", conector_participante_id: "c2", participantes_adicionais_ids: ["c3"] });
+    expect((gravado["dados_especificos"] as { pesquisadores: string[] }).pesquisadores).toEqual([
+      JSON.stringify({ id: "c2", nome: "Conector 2", nucleo: "Serra e Fundão", tipo: "perfil" }),
+      JSON.stringify({ id: "c3", nome: "Conector 3", nucleo: "Serra e Fundão", tipo: "perfil" }),
+    ]);
+    expect(gravado["atores"]).toBe("Conector 2 — Núcleo Serra e Fundão; Conector 3 — Núcleo Serra e Fundão");
+  });
+
+  it("rejeita o registro sem forma de realização", async () => {
+    await abrirCadastro();
+    await expect(registrarAtividade(payload({ forma: "", participantesIds: [] }))).rejects.toThrow("Selecione a forma de realização.");
+    await expect(registrarAtividade(payload({ forma: "", participantesIds: [] }), { rascunho: true })).rejects.toThrow("Selecione a forma de realização.");
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
+  it("rejeita mais de 4 outros Conectores", async () => {
+    await abrirCadastro();
+    await expect(registrarAtividade(payload({ forma: "dupla", participantesIds: ["c2", "c3", "c4", "c5", "c6"] })))
+      .rejects.toThrow("no máximo 5 Conectores participantes");
+    expect(mocks.insert).not.toHaveBeenCalled();
+  });
+
+  it("aceita 4 outros Conectores (1 nas colunas principal e 3 adicionais)", async () => {
+    await abrirCadastro();
+    await registrarAtividade(payload({ forma: "dupla", participantesIds: ["c2", "c3", "c4", "c5"] }));
+    expect(mocks.insert.mock.calls[0]?.[0]).toMatchObject({ conector_participante_id: "c2", participantes_adicionais_ids: ["c3", "c4", "c5"] });
+  });
+
+  it("salva rascunho parcial com a forma escolhida", async () => {
+    await abrirCadastro();
+    const resultado = await registrarAtividade(payload({ forma: "individual", participantesIds: [] }, {}), { rascunho: true });
+    expect(mocks.insert.mock.calls[0]?.[0]).toMatchObject({ status: "rascunho", titulo: "Rascunho", forma_realizacao: "individual" });
+    expect(resultado.atividade.status).toBe("rascunho");
+  });
+});
+
+describe("Articulações Realizadas: XP do autor e dos participantes na Jornada", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mocks.acessoMapeamento.mockResolvedValue({ global: false, nucleos: [] });
+    mocks.compartilhadas.mockResolvedValue({ data: [], error: null });
+  });
+  afterEach(cleanup);
+
+  const comParticipantes = (status: string, id: string, autor: string, principal: string | null, adicionais: string[]) => ({
+    ...atividadeArticulacaoBanco(status, id, autor),
+    forma_realizacao: principal ? "dupla" : "individual", conector_participante_id: principal, participantes_adicionais_ids: adicionais,
+  });
+
+  it.each([
+    ["autor", comParticipantes("aprovada", "art-1", "autor", "c2", ["c3"]), "nucleo"],
+    ["primeiro participante", comParticipantes("aprovada", "art-2", "outro-autor", "autor", ["c3"]), "compartilhada"],
+    ["participante adicional", comParticipantes("aprovada", "art-3", "outro-autor", "c2", ["autor"]), "compartilhada"],
+  ] as const)("o %s recebe 50 XP de uma Articulação aprovada", async (_papel, linha, origem) => {
+    preparar({ atividadesRegistradas: origem === "nucleo" ? [linha] : [] });
+    mocks.pontuacoes = [];
+    if (origem === "compartilhada") mocks.compartilhadas.mockResolvedValue({ data: [linha], error: null });
+    render(<MeuNucleoProvider><JornadaPontos /></MeuNucleoProvider>);
+    expect(await screen.findByText("50 XP")).toBeTruthy();
+  });
+
+  it("conta uma vez o registro que chega pelo Núcleo e pela lista compartilhada", async () => {
+    const linha = comParticipantes("aprovada", "art-duplicada", "outro-autor", "autor", ["c3"]);
+    preparar({ atividadesRegistradas: [linha] });
+    mocks.pontuacoes = [];
+    mocks.compartilhadas.mockResolvedValue({ data: [linha], error: null });
+    render(<MeuNucleoProvider><JornadaPontos /></MeuNucleoProvider>);
+    await waitFor(() => expect(mocks.compartilhadas).toHaveBeenCalled());
+    expect(await screen.findByText("50 XP")).toBeTruthy();
+  });
+
+  it("não concede XP retroativo a quem só aparece em dados_especificos.pesquisadores", async () => {
+    const legado = {
+      ...atividadeArticulacaoBanco("aprovada", "art-legado", "outro-autor"),
+      dados_especificos: { pesquisadores: [JSON.stringify({ id: "autor", nome: "Conector de teste", nucleo: "Serra", tipo: "perfil" })] },
+    };
+    // Um registro próprio aprovado garante que a lista já carregou: o total esperado é só o dele.
+    preparar({ atividadesRegistradas: [legado, comParticipantes("aprovada", "art-proprio", "autor", null, [])] });
+    mocks.pontuacoes = [];
+    render(<MeuNucleoProvider><JornadaPontos /></MeuNucleoProvider>);
+    await waitFor(() => expect(mocks.compartilhadas).toHaveBeenCalled());
+    expect(await screen.findByText("50 XP")).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByText("50 XP")).toBeTruthy();
+  });
+
+  it("a conta de teste não recebe XP mesmo quando aparece como participante", async () => {
+    const linha = { ...comParticipantes("aprovada", "art-teste", "autor", "c2", []), nucleo_id: null };
+    preparar({ nucleo: null, atividadesRegistradas: [linha] });
+    mocks.pontuacoes = [];
+    mocks.acessoMapeamento.mockResolvedValue({ global: true, nucleos: [] });
+    render(<MeuNucleoProvider><JornadaComCadastro /><JornadaPontos /></MeuNucleoProvider>);
+    expect(await screen.findByText("Conector de teste")).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.getByText("0 XP")).toBeTruthy();
   });
 });

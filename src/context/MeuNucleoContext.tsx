@@ -106,11 +106,14 @@ export function MeuNucleoProvider({ children, fallbackOnUnavailable = false }: {
   const [atividades, setAtividades] = useState<AtividadeRegistrada[]>([]);
   const [atividadesCompartilhadas, setAtividadesCompartilhadas] = useState<AtividadeRegistrada[]>([]);
   const [mapeamentosAmbienteAprovados, setMapeamentosAmbienteAprovados] = useState<RegistroJornada[]>([]);
+  const [mapeamentosAmbienteDoAutor, setMapeamentosAmbienteDoAutor] = useState<RegistroJornada[]>([]);
   const [mapeamentosAmbienteDoConector, setMapeamentosAmbienteDoConector] = useState<RegistroJornada[]>([]);
   const [mapeamentosSuporte, setMapeamentosSuporte] = useState<RegistroJornada[]>([]);
   const [entrevistasOuvirAprovadas, setEntrevistasOuvirAprovadas] = useState<string[]>([]);
   const [pontuacoesRegistrosParticipante, setPontuacoesRegistrosParticipante] = useState<RegistroJornada[]>([]);
   const [carregando, setCarregando] = useState(true);
+  // Indica que a consulta de atividades terminou (com ou sem erro), para páginas que retomam um registro pelo id.
+  const [atividadesCarregadas, setAtividadesCarregadas] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [abrangenciaGlobalTeste, setAbrangenciaGlobalTeste] = useState(false);
 
@@ -228,12 +231,13 @@ export function MeuNucleoProvider({ children, fallbackOnUnavailable = false }: {
       } else {
         console.warn("Não foi possível carregar as atividades do Núcleo.");
       }
+      setAtividadesCarregadas(true);
       if (ambientesResult.status === "fulfilled" && !ambientesResult.value.error) {
         const idsDemonstrativos = new Set((equipeResult.status === "fulfilled" ? equipeResult.value.data ?? [] : [])
           .filter((membro) => membro.demonstrativo === true).map((membro) => membro.user_id));
         if (perfil?.demonstrativo === true) idsDemonstrativos.add(perfil.userId);
-        setMapeamentosAmbienteAprovados((ambientesResult.value.data ?? [])
-          .filter((ambiente) => !idsDemonstrativos.has(ambiente.conector_id)).map((ambiente) => ({
+        const ambientesVisiveis = (ambientesResult.value.data ?? []).filter((ambiente) => !idsDemonstrativos.has(ambiente.conector_id));
+        const mapearAmbiente = (ambiente: (typeof ambientesVisiveis)[number]): RegistroJornada => ({
           id: `mapeamento-ambiente-${ambiente.id}`,
           missaoId: "exp-ambiente",
           fonte: "ambientes_inovacao",
@@ -249,7 +253,10 @@ export function MeuNucleoProvider({ children, fallbackOnUnavailable = false }: {
             ? "aprovado"
             : ambiente.status === "ajustes_solicitados" ? "ajustes_solicitados" : "em_validacao",
           criadoEm: ambiente.created_at,
-        })));
+        });
+        setMapeamentosAmbienteAprovados(ambientesVisiveis.map(mapearAmbiente));
+        // Mesma consulta, só os enviados pelo próprio autor: usados em "Minha atuação".
+        setMapeamentosAmbienteDoAutor(ambientesVisiveis.filter((ambiente) => ambiente.conector_id === perfil?.userId).map(mapearAmbiente));
       } else {
         const codigo = ambientesResult.status === "fulfilled" ? ambientesResult.value.error?.code : undefined;
         if (codigo !== "42P01" && codigo !== "PGRST205" && codigo !== "PGRST204") {
@@ -502,8 +509,11 @@ export function MeuNucleoProvider({ children, fallbackOnUnavailable = false }: {
       indicadoresTerritoriais: indicadoresNucleo.map((i) => ({ ...i, valor: contarPorFonte(i.fonte) })),
       indicadoresIndividuais: indicadoresIndividuais.map((i) => ({ ...i, valor: i.fonte ? individuais.filter((a) => a.fonteContribuicao === i.fonte && a.status === "aprovada").length : 0 })),
       registrarAtividade,
+      atividadesCarregadas,
+      mapeamentosAmbienteDoAutor,
+      mapeamentosSuporteDoAutor: mapeamentosSuporte,
     };
-  }, [abrangenciaGlobalTeste, atividades, atividadesCompartilhadas, conectoresNucleo, entrevistasOuvirAprovadas, mapeamentosAmbienteAprovados, mapeamentosAmbienteDoConector, mapeamentosSuporte, nomeNucleoBanco, pontuacoesRegistrosParticipante, perfil, registrarAtividade]);
+  }, [abrangenciaGlobalTeste, atividades, atividadesCarregadas, atividadesCompartilhadas, conectoresNucleo, entrevistasOuvirAprovadas, mapeamentosAmbienteAprovados, mapeamentosAmbienteDoAutor, mapeamentosAmbienteDoConector, mapeamentosSuporte, nomeNucleoBanco, pontuacoesRegistrosParticipante, perfil, registrarAtividade]);
 
   if (carregando) return fallbackOnUnavailable ? children : <div className="topo-lines grid min-h-[60vh] place-items-center text-sm text-muted-foreground"><div className="text-center"><span className="mx-auto mb-3 block h-8 w-8 animate-spin rounded-full border-2 border-primary/20 border-t-primary" /><p>Carregando sua Jornada…</p></div></div>;
   if (erro || !value) return fallbackOnUnavailable ? children : <div className="topo-lines min-h-[70vh] px-5 py-16"><div className="panel mx-auto max-w-md rounded-lg p-6 text-center"><h2 className="text-lg font-semibold">Acesso não disponível</h2><p className="mt-2 text-sm text-muted-foreground">{erro ?? "Este perfil não possui um Núcleo Territorial vinculado."}</p></div></div>;

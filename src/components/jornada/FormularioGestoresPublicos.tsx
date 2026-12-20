@@ -11,6 +11,7 @@ import { enviarEntrevistaOuvir, salvarRascunhoOuvir } from "@/lib/ouvir.function
 import { missaoTerritorialMap } from "@/data/missoes.config";
 import { EvidenciasFotograficas } from "@/components/jornada/EvidenciasFotograficas";
 import { useEvidenciasEntrevistaOuvir } from "@/hooks/use-evidencias-entrevista-ouvir";
+import { mensagemErroOuvir, mensagensErroOuvir } from "@/lib/mensagemErroOuvir";
 
 const inputClass = "min-h-11 w-full rounded-md border border-border/80 bg-surface px-3.5 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10";
 const emptyMeta: Record<string, string> = {
@@ -108,7 +109,7 @@ export function FormularioGestoresPublicos({
         onComplete();
       }
     } catch (error) {
-      setAviso(error instanceof Error ? error.message : "Não foi possível salvar a entrevista.");
+      setAviso(mensagemErroOuvir(error, enviar ? mensagensErroOuvir.envio : mensagensErroOuvir.rascunho));
     } finally {
       setOcupado(false);
     }

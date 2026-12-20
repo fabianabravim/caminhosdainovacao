@@ -78,6 +78,21 @@ export function identificacaoParaSalvarOuvir(
   return resultado;
 }
 
+/**
+ * Identificação recebida pelo servidor antes de validar e gravar. "participantes" é o
+ * snapshot que o banco grava (array de {id, nome, nucleo}); o cliente nunca o regrava.
+ * Se um cliente desatualizado o reenviar sem "participantes_ids", os ids dos outros
+ * Conectores são extraídos dele para que o gatilho continue recebendo a entrada correta.
+ * Uma string legada com o mesmo nome é apenas descartada.
+ */
+export function identificacaoRecebidaOuvir(identificacao: Record<string, unknown>, autorId?: string): Record<string, unknown> {
+  const { participantes, ...resto } = identificacao;
+  if (Array.isArray(participantes) && !Object.prototype.hasOwnProperty.call(resto, "participantes_ids") && resto["forma_realizacao"] === "dupla") {
+    resto["participantes_ids"] = idsParticipantesOuvir({ participantes }, autorId);
+  }
+  return resto;
+}
+
 export function validarResponsaveisOuvir(
   identificacao: Record<string, unknown>,
   autorId?: string,

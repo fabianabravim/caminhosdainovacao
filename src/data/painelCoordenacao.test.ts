@@ -307,4 +307,49 @@ describe("consolidação do painel da Coordenação", () => {
       for (const id of ["c1", "c2"]) expect(resultado.progressoPorConector.find(({ id: conectorId }) => conectorId === id)?.pontuacao).toBe(0);
     },
   );
+
+  it("Articulações Realizadas: autor e 2 participantes recebem 50 XP cada, uma vez, e a conta de teste fica fora", () => {
+    const articulacao = {
+      id: "art", conector_id: "c1", conector_participante_id: "c2", participantes_adicionais_ids: ["c3", "teste"],
+      forma_realizacao: "dupla" as const, nucleo_id: "n1", missao_id: "tra-articulacoes-realizadas",
+      titulo: "Reunião: Reunião técnica", status: "aprovada", created_at: "2026-12-06",
+    };
+    const resultado = consolidarPainelCoordenacao({
+      ...base,
+      conectores: [
+        { id: "c1", nome: "Autor", nucleoId: "n1", ativo: true },
+        { id: "c2", nome: "Participante Dois", nucleoId: "n1", ativo: true },
+        { id: "c3", nome: "Participante Três", nucleoId: "n1", ativo: true },
+        { id: "teste", nome: "Conta de teste", nucleoId: "n1", ativo: true },
+      ],
+      // A mesma linha repetida não pode gerar pontuação em dobro.
+      atividades: [articulacao, { ...articulacao }],
+      ambientes: [], suportes: [], ouvir: [],
+    });
+    const pontos = new Map(resultado.porConector.map(({ id, pontuacaoOficial }) => [id, pontuacaoOficial]));
+    expect(pontos.get("c1")).toBe(50);
+    expect(pontos.get("c2")).toBe(50);
+    expect(pontos.get("c3")).toBe(50);
+    expect(pontos.has("teste")).toBe(false);
+    expect(resultado.registros).toBe(1);
+    expect(resultado.porNucleo[0]?.pontuacaoOficial).toBe(150);
+  });
+
+  it("não concede pontos retroativos a pesquisadores de Articulações antigas sem colunas de participantes", () => {
+    const resultado = consolidarPainelCoordenacao({
+      ...base,
+      conectores: [
+        { id: "c1", nome: "Autor", nucleoId: "n1", ativo: true },
+        { id: "c2", nome: "Pesquisador antigo", nucleoId: "n1", ativo: true },
+      ],
+      atividades: [{
+        id: "art-legado", conector_id: "c1", conector_participante_id: null, participantes_adicionais_ids: [], forma_realizacao: null,
+        nucleo_id: "n1", missao_id: "tra-articulacoes-realizadas", titulo: "Articulação antiga", status: "aprovada", created_at: "2026-11-06",
+      }],
+      ambientes: [], suportes: [], ouvir: [],
+    });
+    const pontos = new Map(resultado.porConector.map(({ id, pontuacaoOficial }) => [id, pontuacaoOficial]));
+    expect(pontos.get("c1")).toBe(50);
+    expect(pontos.get("c2")).toBe(0);
+  });
 });

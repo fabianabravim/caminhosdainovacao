@@ -7,10 +7,11 @@ import { blocosInstituicoesPesquisa, camposIdentificacaoInstituicoes } from "@/d
 import { blocosInovadores, camposIdentificacaoInovadores } from "@/data/instrumentoInovadores";
 import { municipioPertenceAoNucleo } from "@/data/municipiosNucleo";
 import { municipiosES } from "@/lib/municipiosES";
-import { idsParticipantesOuvir, validarDisponibilidadeResponsaveisOuvir, validarResponsaveisOuvir, type ConectorResponsavelOuvir } from "@/data/participantesOuvir";
+import { identificacaoRecebidaOuvir, idsParticipantesOuvir, validarDisponibilidadeResponsaveisOuvir, validarResponsaveisOuvir, type ConectorResponsavelOuvir } from "@/data/participantesOuvir";
 import { diagnosticoSeguroConsultaConectores } from "@/data/erroConsultaConectores";
+import { instrumentoOuvirSchema, rascunhoOuvirEntradaSchema } from "@/lib/ouvir.entrada";
 
-const instrumentoSchema = z.enum(["gestores_publicos", "setor_produtivo", "instituicoes_pesquisa_inovacao", "inovadores"]);
+const instrumentoSchema = instrumentoOuvirSchema;
 const participacaoOuvirSchema = z.object({
   entrevista_id: z.string().uuid(),
   instrumento: instrumentoSchema,
@@ -19,19 +20,6 @@ const participacaoOuvirSchema = z.object({
   pontos: z.union([z.literal(0), z.literal(100)]),
   data: z.string().datetime({ offset: true }),
 });
-const identificacaoSchema = z.record(z.any()).superRefine((identificacao, contexto) => {
-  for (const [campo, valor] of Object.entries(identificacao)) {
-    if (campo === "participantes_ids") {
-      if (!Array.isArray(valor) || valor.some((id) => typeof id !== "string")) {
-        contexto.addIssue({ code: z.ZodIssueCode.custom, path: [campo], message: "Um dos Conectores selecionados não está ativo e autorizado." });
-      }
-    } else if (typeof valor !== "string" || valor.length > 4000) {
-      contexto.addIssue({ code: z.ZodIssueCode.custom, path: [campo], message: "Os dados de identificação da entrevista são inválidos." });
-    }
-  }
-});
-const respostasSchema = z.record(z.string().max(12000));
-const cadernoSchema = z.string().max(20000);
 const conectorResponsavelSchema = z.object({
   id: z.string().uuid(), nome: z.string(), nucleo: z.string(),
   tipo: z.enum(["perfil", "autorizacao"]),
@@ -201,23 +189,18 @@ export const listarPendentesOuvir = createServerFn({ method: "GET" })
 
 export const salvarRascunhoOuvir = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((input) => z.object({
-    entrevistaId: z.string().uuid().nullable(),
-    instrumento: instrumentoSchema,
-    nucleoId: z.string().max(60).nullable(),
-    identificacao: identificacaoSchema,
-    respostas: respostasSchema,
-    cadernoCampo: cadernoSchema,
-    versaoInstrumento: z.string().min(1).max(20),
-  }).parse(input))
-  .handler(async ({ data, context }) => {
+  .validator((input) => rascunhoOuvirEntradaSchema.parse(input))
+  .handler(async ({ data: entrada, context }) => {
+    // "participantes" é snapshot do banco: nunca é regravado pelo cliente.
+    const data = { ...entrada, identificacao: identificacaoRecebidaOuvir(entrada.identificacao, context.userId) };
     if (!(["gestores_publicos", "setor_produtivo", "instituicoes_pesquisa_inovacao", "inovadores"] as string[]).includes(data.instrumento)) throw new Error("Este instrumento ainda não está disponível para preenchimento.");
     if (!data.nucleoId && data.identificacao["forma_realizacao"] !== "individual") {
       throw new Error("A conta de teste deve preencher entrevistas individualmente.");
     }
     await validarResponsaveisEntrevista(context.supabase as Client, data.identificacao, context.userId);
     const campoMunicipio = data.instrumento === "setor_produtivo" ? "municipio_sede" : "municipio";
-    const municipio = data.identificacao[campoMunicipio]?.trim() ?? "";
+    const valorMunicipio = data.identificacao[campoMunicipio];
+    const municipio = typeof valorMunicipio === "string" ? valorMunicipio.trim() : "";
     const municipioValido = !data.nucleoId || data.instrumento === "instituicoes_pesquisa_inovacao"
       ? municipiosES.some(({ nome }) => nome === municipio)
       : municipioPertenceAoNucleo(municipio, data.nucleoId);

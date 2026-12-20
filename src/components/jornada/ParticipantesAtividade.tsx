@@ -1,16 +1,7 @@
 import { useId } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { diretorioParticipantes, idsDaSelecao, lerParticipantes, listarConectoresParticipantes, nomeConector, type FormaRealizacao, type IdentificacaoConector, type SelecaoParticipantes } from "@/lib/participantesAtividade";
-import { diagnosticoSeguroConsultaConectores } from "@/data/erroConsultaConectores";
+import { idsDaSelecao, lerParticipantes, listarConectoresParticipantes, nomeConector, type FormaRealizacao, type IdentificacaoConector, type SelecaoParticipantes } from "@/lib/participantesAtividade";
 import { SeletorConectoresParticipantes } from "@/components/jornada/SeletorConectoresParticipantes";
-
-async function consultarConectores() {
-  const { data, error } = await supabase.rpc("diretorio_participantes_atividade");
-  if (error) console.error("[Reconhecer] Falha ao consultar diretório de Conectores", diagnosticoSeguroConsultaConectores(error));
-  if (error) throw new Error("Não foi possível consultar os Conectores.");
-  return diretorioParticipantes.parse(data);
-}
+import { useDiretorioParticipantes } from "@/hooks/use-diretorio-participantes";
 
 export function ParticipantesAtividade({ valor, aoAlterar, ocupado, erro, responsavelId, participantesConhecidos = [] }: {
   valor: SelecaoParticipantes;
@@ -21,11 +12,7 @@ export function ParticipantesAtividade({ valor, aoAlterar, ocupado, erro, respon
   participantesConhecidos?: IdentificacaoConector[];
 }) {
   const id = useId();
-  const consulta = useQuery({
-    queryKey: ["diretorio-participantes", responsavelId],
-    queryFn: consultarConectores,
-    staleTime: 60_000,
-  });
+  const consulta = useDiretorioParticipantes(responsavelId);
   const responsavel = consulta.data?.responsavel;
   const opcoes = listarConectoresParticipantes(consulta.data?.opcoes ?? [], responsavelId);
   const ids = idsDaSelecao(valor);

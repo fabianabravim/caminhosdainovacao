@@ -1,3 +1,6 @@
+import type { AtividadeRegistrada, DadosAtividade } from "@/types";
+import { conhecidosParticipantesDeRegistro, idsDaSelecao, selecaoInicial, selecaoParticipantesDeRegistro, type IdentificacaoConector, type SelecaoParticipantes } from "@/lib/participantesAtividade";
+
 export const missaoArticulacoesRealizadasId = "tra-articulacoes-realizadas";
 
 export const categoriasArticulacao = ["Logística", "Reunião", "Divulgação em meios de comunicação / Artigo científico", "Participação em feiras e eventos", "Outros"] as const;
@@ -144,9 +147,9 @@ export function obterTituloArticulacao(categoria: string, respostas: Record<stri
   return titulo;
 }
 
+/** Os participantes são validados por `erroParticipantes`; Individual não exige outros Conectores. */
 export function validarArticulacao(categoria: string, respostas: Record<string, unknown>) {
   if (!categoriasArticulacao.includes(categoria as CategoriaArticulacao)) return "Selecione uma categoria de atividade.";
-  if (!lerPesquisadores(respostas["pesquisadores"]).length) return "Selecione ao menos um pesquisador do projeto que participou da atividade.";
   const titulo = String(respostas["titulo_atividade"] ?? "").trim();
   if (!titulo) return "Informe o título da atividade.";
   if (categoria !== categoriasArticulacao[4]) {
@@ -157,4 +160,105 @@ export function validarArticulacao(categoria: string, respostas: Record<string, 
     }
   }
   return undefined;
+}
+
+type RespostasArticulacao = Record<string, string | string[]>;
+
+function textoResposta(respostas: RespostasArticulacao, id: string) {
+  return typeof respostas[id] === "string" ? respostas[id] as string : "";
+}
+
+/** Pesquisadores antigos que podem virar participantes: perfis com ID, exceto o próprio autor. */
+export function pesquisadoresSelecionaveis(valor: unknown, autorId: string) {
+  const vistos = new Set<string>();
+  return lerPesquisadores(valor).filter((pesquisador) => {
+    if (pesquisador.tipo !== "perfil" || pesquisador.id === autorId || vistos.has(pesquisador.id)) return false;
+    vistos.add(pesquisador.id);
+    return true;
+  });
+}
+
+/**
+ * Entradas antigas que não podem virar participantes (nomes livres ou autorizações
+ * ainda sem perfil) ficam preservadas exatamente como foram gravadas.
+ */
+export function pesquisadoresPreservados(valor: unknown): string[] {
+  const itens: unknown[] = Array.isArray(valor)
+    ? valor
+    : typeof valor === "string" && valor.trim() ? valor.split(/[;,\n]+/).map((nome) => nome.trim()).filter(Boolean) : [];
+  return itens.flatMap((item) => {
+    const bruto = typeof item === "string" ? item : item && typeof item === "object" ? JSON.stringify(item) : null;
+    if (!bruto?.trim()) return [];
+    const [lido] = lerPesquisadores([item]);
+    return lido && lido.tipo !== "perfil" ? [bruto] : [];
+  });
+}
+
+/**
+ * Forma e participantes ao reabrir um registro: as colunas oficiais têm prioridade;
+ * registros antigos sem forma pré-selecionam os pesquisadores como "Com outros Conectores".
+ */
+export function selecaoParticipantesArticulacao(rascunho: AtividadeRegistrada | undefined, autorId: string): SelecaoParticipantes {
+  if (!rascunho) return { ...selecaoInicial, participantesIds: [] };
+  if (rascunho.formaRealizacao) {
+    return selecaoParticipantesDeRegistro(rascunho.formaRealizacao, rascunho.participantesIdentificacao, rascunho.conectorParticipanteId, rascunho.participantesAdicionaisIds, autorId);
+  }
+  const ids = pesquisadoresSelecionaveis(rascunho.dadosEspecificos?.["pesquisadores"], autorId).map(({ id }) => id);
+  return ids.length ? { forma: "dupla", participantesIds: ids } : { ...selecaoInicial, participantesIds: [] };
+}
+
+/** Nomes já conhecidos dos participantes do registro (snapshot oficial e pesquisadores antigos). */
+export function conhecidosParticipantesArticulacao(rascunho: AtividadeRegistrada | undefined): IdentificacaoConector[] {
+  if (!rascunho) return [];
+  const todos = [
+    ...conhecidosParticipantesDeRegistro(rascunho.participantesIdentificacao),
+    ...lerPesquisadores(rascunho.dadosEspecificos?.["pesquisadores"])
+      .filter(({ tipo }) => tipo === "perfil")
+      .map(({ id, nome, nucleo }) => ({ id, nome, nucleo })),
+  ];
+  return [...new Map(todos.map((conector) => [conector.id, conector] as const)).values()];
+}
+
+/** Mantém `pesquisadores` no formato JSON atual ({ id, nome, nucleo, tipo }) com os participantes selecionados. */
+export function montarPesquisadoresArticulacao(selecao: SelecaoParticipantes, conhecidos: readonly IdentificacaoConector[], anteriores: unknown): string[] {
+  const existentes = lerPesquisadores(anteriores).filter(({ tipo }) => tipo === "perfil");
+  const ids = selecao.forma === "dupla" ? idsDaSelecao(selecao) : [];
+  const selecionados = ids.flatMap((id) => {
+    const existente = existentes.find((pesquisador) => pesquisador.id === id);
+    if (existente) return [JSON.stringify({ id: existente.id, nome: existente.nome, nucleo: existente.nucleo, tipo: existente.tipo })];
+    const conhecido = conhecidos.find((conector) => conector.id === id);
+    return conhecido ? [JSON.stringify({ id: conhecido.id, nome: conhecido.nome, nucleo: conhecido.nucleo, tipo: "perfil" })] : [];
+  });
+  return [...selecionados, ...pesquisadoresPreservados(anteriores)];
+}
+
+/** Payload único de Articulações Realizadas enviado a `registrarAtividade`. */
+export function montarDadosArticulacao({ respostas, evidenciasIds, participantes, conhecidos, dataPadrao }: {
+  respostas: RespostasArticulacao;
+  evidenciasIds: string[];
+  participantes: SelecaoParticipantes;
+  conhecidos: readonly IdentificacaoConector[];
+  dataPadrao?: string | undefined;
+}): DadosAtividade {
+  const pesquisadores = montarPesquisadoresArticulacao(participantes, conhecidos, respostas["pesquisadores"]);
+  const dados: RespostasArticulacao = { ...respostas, pesquisadores };
+  const categoriaAtual = textoResposta(dados, "categoria") as CategoriaArticulacao;
+  const municipio = textoResposta(dados, "municipio");
+  const data = textoResposta(dados, "data") || dataPadrao || new Date().toISOString().slice(0, 10);
+  const tituloAtividade = obterTituloArticulacao(categoriaAtual, dados);
+  const descricao = textoResposta(dados, "descricao_apoio_logistico") || textoResposta(dados, "assuntos_abordados") || textoResposta(dados, "assuntos_divulgacao") || textoResposta(dados, "assuntos_evento") || textoResposta(dados, "descricao_detalhada") || `Registro de ${categoriaAtual}`;
+  const ids = participantes.forma === "dupla" ? idsDaSelecao(participantes) : [];
+  return {
+    tipoId: "articulacoes_realizadas", missaoId: missaoArticulacoesRealizadasId, dadosEspecificos: dados,
+    data, municipio, local: textoResposta(dados, "local_presencial") || textoResposta(dados, "plataforma_virtual"),
+    titulo: categoriaAtual ? `${categoriaAtual}: ${tituloAtividade || categoriaAtual}`.slice(0, 500) : "Rascunho",
+    descricao: categoriaAtual ? descricao : "",
+    atores: lerPesquisadores(pesquisadores).map(rotuloPesquisador).join("; "),
+    resultados: textoResposta(dados, "deliberacoes") || textoResposta(dados, "contatos_gerados"),
+    observacoes: textoResposta(dados, "cadernoCampo"),
+    localizacao: "", evidenciasIds,
+    formaRealizacao: participantes.forma || null,
+    conectorParticipanteId: ids[0] ?? null,
+    participantesAdicionaisIds: ids.slice(1),
+  };
 }

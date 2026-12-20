@@ -12,7 +12,8 @@ import { useMeuNucleo, type ResultadoRegistro } from "@/context/meuNucleoBase";
 import { missaoTerritorialMap } from "@/data/missoes.config";
 import { apresentacaoDoMovimento } from "@/data/missoes.apresentacao";
 import { missaoSuporteId } from "@/data/mapeamentoSuporte";
-import { missaoMapeamentoOportunidadesId } from "@/data/mapeamentoOportunidadesLacunas";
+import { missaoMapeamentoLacunasId, missaoMapeamentoOportunidadesId } from "@/data/mapeamentoOportunidadesLacunas";
+import { missaoArticulacoesRealizadasId } from "@/data/articulacoesRealizadas";
 import { movimentosApresentacao } from "@/data/movimentos.apresentacao";
 import type { MovimentoId } from "@/data/movimentos";
 import { ConsultarEvidenciasFotograficas, EvidenciasFotograficas } from "./EvidenciasFotograficas";
@@ -73,10 +74,21 @@ export function RegistroAtividadeProvider({ children }: { children: ReactNode })
     if (!p?.rascunho && missaoId && missoesSemNovosRegistros.has(missaoId)) return;
     const cadastroPermitido = p?.rascunho ? missaoHistoricaValida(missaoId) : missaoDeCadastroValida(missaoId);
     if (perfil.perfil === "CONECTOR" && !cadastroPermitido) return;
+    // Lacunas e Articulações Realizadas abrem em página própria, inclusive para retomar rascunho ou ajustes.
+    const rotaPagina = missaoId === missaoMapeamentoLacunasId ? "/mapeamento-lacunas" as const
+      : missaoId === missaoArticulacoesRealizadasId ? "/articulacoes-realizadas" as const : undefined;
+    if (rotaPagina) {
+      setSelecao(null);
+      setPreset(null);
+      if (p?.rascunho) void navigate({ to: rotaPagina, search: { id: p.rascunho.id } });
+      else if (rotaPagina === "/articulacoes-realizadas") void navigate({ to: rotaPagina, search: { cadastro: "novo" }, state: { origemRegistroMissao: missaoArticulacoesRealizadasId } });
+      else void navigate({ to: rotaPagina, search: {}, state: { origemRegistroMissao: missaoMapeamentoLacunasId } });
+      return;
+    }
     guardarOrigem();
     setSelecao(p ? null : "movimentos");
     setPreset(p ?? null);
-  }, [guardarOrigem, perfil.perfil]);
+  }, [guardarOrigem, navigate, perfil.perfil]);
   const iniciarFormulario = useCallback((missaoId?: string, dadosSecundarios = false) => {
     if (missaoId && missoesSemNovosRegistros.has(missaoId)) return;
     if (dadosSecundarios && !missaoId) return;
@@ -93,6 +105,16 @@ export function RegistroAtividadeProvider({ children }: { children: ReactNode })
     if (missaoId === missaoMapeamentoOportunidadesId) {
       setSelecao(null);
       void navigate({ to: "/mapeamento-oportunidades", state: { origemRegistroMissao: missaoId } });
+      return;
+    }
+    if (missaoId === missaoMapeamentoLacunasId) {
+      setSelecao(null);
+      void navigate({ to: "/mapeamento-lacunas", search: {}, state: { origemRegistroMissao: missaoId } });
+      return;
+    }
+    if (missaoId === missaoArticulacoesRealizadasId) {
+      setSelecao(null);
+      void navigate({ to: "/articulacoes-realizadas", search: { cadastro: "novo" }, state: { origemRegistroMissao: missaoId } });
       return;
     }
     const missao = missaoId ? missaoTerritorialMap[missaoId] : undefined;

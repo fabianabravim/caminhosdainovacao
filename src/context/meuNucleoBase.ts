@@ -45,6 +45,12 @@ export interface MeuNucleoState {
   indicadoresTerritoriais: (IndicadorConfig & { valor: number })[];
   indicadoresIndividuais: (IndicadorConfig & { valor: number })[];
   /** Registra a atividade e devolve o que ela poderá alimentar. */
+  /** Consulta inicial de atividades concluída (opcional para mocks de teste). */
+  atividadesCarregadas?: boolean;
+  /** Ambientes enviados pelo próprio autor (sem rascunhos e sem demonstrativos). */
+  mapeamentosAmbienteDoAutor?: RegistroJornada[];
+  /** Suportes enviados pelo próprio autor (sem rascunhos e sem demonstrativos). */
+  mapeamentosSuporteDoAutor?: RegistroJornada[];
   registrarAtividade: (dados: DadosAtividade, opcoes?: { rascunho?: boolean; id?: string | undefined }) => Promise<ResultadoRegistro>;
 }
 

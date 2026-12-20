@@ -19,11 +19,13 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as RotaDaInovacaoRouteImport } from './routes/rota-da-inovacao'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAdminMapeamentosRouteImport } from './routes/_authenticated/admin-mapeamentos'
+import { Route as AuthenticatedArticulacoesRealizadasRouteImport } from './routes/_authenticated/articulacoes-realizadas'
 import { Route as AuthenticatedCoordenacaoRouteImport } from './routes/_authenticated/coordenacao'
 import { Route as AuthenticatedIndicadoresNucleosRouteImport } from './routes/_authenticated/indicadores-nucleos'
 import { Route as AuthenticatedJornadaRouteImport } from './routes/_authenticated/jornada'
 import { Route as AuthenticatedMapaRouteImport } from './routes/_authenticated/mapa'
 import { Route as AuthenticatedMapeamentoAmbienteRouteImport } from './routes/_authenticated/mapeamento-ambiente'
+import { Route as AuthenticatedMapeamentoLacunasRouteImport } from './routes/_authenticated/mapeamento-lacunas'
 import { Route as AuthenticatedMapeamentoOportunidadesRouteImport } from './routes/_authenticated/mapeamento-oportunidades'
 import { Route as AuthenticatedMapeamentoSuporteRouteImport } from './routes/_authenticated/mapeamento-suporte'
 import { Route as AuthenticatedMissoesRouteImport } from './routes/_authenticated/missoes'
@@ -87,6 +89,12 @@ const AuthenticatedAdminMapeamentosRoute =
     path: '/admin-mapeamentos',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedArticulacoesRealizadasRoute =
+  AuthenticatedArticulacoesRealizadasRouteImport.update({
+    id: '/articulacoes-realizadas',
+    path: '/articulacoes-realizadas',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCoordenacaoRoute =
   AuthenticatedCoordenacaoRouteImport.update({
     id: '/coordenacao',
@@ -113,6 +121,12 @@ const AuthenticatedMapeamentoAmbienteRoute =
   AuthenticatedMapeamentoAmbienteRouteImport.update({
     id: '/mapeamento-ambiente',
     path: '/mapeamento-ambiente',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedMapeamentoLacunasRoute =
+  AuthenticatedMapeamentoLacunasRouteImport.update({
+    id: '/mapeamento-lacunas',
+    path: '/mapeamento-lacunas',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedMapeamentoOportunidadesRoute =
@@ -194,11 +208,13 @@ export interface FileRoutesByFullPath {
   '/rota-da-inovacao': typeof RotaDaInovacaoRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/admin-mapeamentos': typeof AuthenticatedAdminMapeamentosRoute
+  '/articulacoes-realizadas': typeof AuthenticatedArticulacoesRealizadasRoute
   '/coordenacao': typeof AuthenticatedCoordenacaoRouteWithChildren
   '/indicadores-nucleos': typeof AuthenticatedIndicadoresNucleosRoute
   '/jornada': typeof AuthenticatedJornadaRoute
   '/mapa': typeof AuthenticatedMapaRoute
   '/mapeamento-ambiente': typeof AuthenticatedMapeamentoAmbienteRoute
+  '/mapeamento-lacunas': typeof AuthenticatedMapeamentoLacunasRoute
   '/mapeamento-oportunidades': typeof AuthenticatedMapeamentoOportunidadesRoute
   '/mapeamento-suporte': typeof AuthenticatedMapeamentoSuporteRoute
   '/missoes': typeof AuthenticatedMissoesRoute
@@ -222,11 +238,13 @@ export interface FileRoutesByTo {
   '/rota-da-inovacao': typeof RotaDaInovacaoRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/admin-mapeamentos': typeof AuthenticatedAdminMapeamentosRoute
+  '/articulacoes-realizadas': typeof AuthenticatedArticulacoesRealizadasRoute
   '/coordenacao': typeof AuthenticatedCoordenacaoRouteWithChildren
   '/indicadores-nucleos': typeof AuthenticatedIndicadoresNucleosRoute
   '/jornada': typeof AuthenticatedJornadaRoute
   '/mapa': typeof AuthenticatedMapaRoute
   '/mapeamento-ambiente': typeof AuthenticatedMapeamentoAmbienteRoute
+  '/mapeamento-lacunas': typeof AuthenticatedMapeamentoLacunasRoute
   '/mapeamento-oportunidades': typeof AuthenticatedMapeamentoOportunidadesRoute
   '/mapeamento-suporte': typeof AuthenticatedMapeamentoSuporteRoute
   '/missoes': typeof AuthenticatedMissoesRoute
@@ -252,11 +270,13 @@ export interface FileRoutesById {
   '/rota-da-inovacao': typeof RotaDaInovacaoRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/admin-mapeamentos': typeof AuthenticatedAdminMapeamentosRoute
+  '/_authenticated/articulacoes-realizadas': typeof AuthenticatedArticulacoesRealizadasRoute
   '/_authenticated/coordenacao': typeof AuthenticatedCoordenacaoRouteWithChildren
   '/_authenticated/indicadores-nucleos': typeof AuthenticatedIndicadoresNucleosRoute
   '/_authenticated/jornada': typeof AuthenticatedJornadaRoute
   '/_authenticated/mapa': typeof AuthenticatedMapaRoute
   '/_authenticated/mapeamento-ambiente': typeof AuthenticatedMapeamentoAmbienteRoute
+  '/_authenticated/mapeamento-lacunas': typeof AuthenticatedMapeamentoLacunasRoute
   '/_authenticated/mapeamento-oportunidades': typeof AuthenticatedMapeamentoOportunidadesRoute
   '/_authenticated/mapeamento-suporte': typeof AuthenticatedMapeamentoSuporteRoute
   '/_authenticated/missoes': typeof AuthenticatedMissoesRoute
@@ -282,11 +302,13 @@ export interface FileRouteTypes {
     | '/rota-da-inovacao'
     | '/admin'
     | '/admin-mapeamentos'
+    | '/articulacoes-realizadas'
     | '/coordenacao'
     | '/indicadores-nucleos'
     | '/jornada'
     | '/mapa'
     | '/mapeamento-ambiente'
+    | '/mapeamento-lacunas'
     | '/mapeamento-oportunidades'
     | '/mapeamento-suporte'
     | '/missoes'
@@ -310,11 +332,13 @@ export interface FileRouteTypes {
     | '/rota-da-inovacao'
     | '/admin'
     | '/admin-mapeamentos'
+    | '/articulacoes-realizadas'
     | '/coordenacao'
     | '/indicadores-nucleos'
     | '/jornada'
     | '/mapa'
     | '/mapeamento-ambiente'
+    | '/mapeamento-lacunas'
     | '/mapeamento-oportunidades'
     | '/mapeamento-suporte'
     | '/missoes'
@@ -339,11 +363,13 @@ export interface FileRouteTypes {
     | '/rota-da-inovacao'
     | '/_authenticated/admin'
     | '/_authenticated/admin-mapeamentos'
+    | '/_authenticated/articulacoes-realizadas'
     | '/_authenticated/coordenacao'
     | '/_authenticated/indicadores-nucleos'
     | '/_authenticated/jornada'
     | '/_authenticated/mapa'
     | '/_authenticated/mapeamento-ambiente'
+    | '/_authenticated/mapeamento-lacunas'
     | '/_authenticated/mapeamento-oportunidades'
     | '/_authenticated/mapeamento-suporte'
     | '/_authenticated/missoes'
@@ -442,6 +468,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminMapeamentosRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/articulacoes-realizadas': {
+      id: '/_authenticated/articulacoes-realizadas'
+      path: '/articulacoes-realizadas'
+      fullPath: '/articulacoes-realizadas'
+      preLoaderRoute: typeof AuthenticatedArticulacoesRealizadasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/coordenacao': {
       id: '/_authenticated/coordenacao'
       path: '/coordenacao'
@@ -475,6 +508,13 @@ declare module '@tanstack/react-router' {
       path: '/mapeamento-ambiente'
       fullPath: '/mapeamento-ambiente'
       preLoaderRoute: typeof AuthenticatedMapeamentoAmbienteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/mapeamento-lacunas': {
+      id: '/_authenticated/mapeamento-lacunas'
+      path: '/mapeamento-lacunas'
+      fullPath: '/mapeamento-lacunas'
+      preLoaderRoute: typeof AuthenticatedMapeamentoLacunasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/mapeamento-oportunidades': {
@@ -587,11 +627,13 @@ const AuthenticatedCoordenacaoRouteWithChildren =
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAdminMapeamentosRoute: typeof AuthenticatedAdminMapeamentosRoute
+  AuthenticatedArticulacoesRealizadasRoute: typeof AuthenticatedArticulacoesRealizadasRoute
   AuthenticatedCoordenacaoRoute: typeof AuthenticatedCoordenacaoRouteWithChildren
   AuthenticatedIndicadoresNucleosRoute: typeof AuthenticatedIndicadoresNucleosRoute
   AuthenticatedJornadaRoute: typeof AuthenticatedJornadaRoute
   AuthenticatedMapaRoute: typeof AuthenticatedMapaRoute
   AuthenticatedMapeamentoAmbienteRoute: typeof AuthenticatedMapeamentoAmbienteRoute
+  AuthenticatedMapeamentoLacunasRoute: typeof AuthenticatedMapeamentoLacunasRoute
   AuthenticatedMapeamentoOportunidadesRoute: typeof AuthenticatedMapeamentoOportunidadesRoute
   AuthenticatedMapeamentoSuporteRoute: typeof AuthenticatedMapeamentoSuporteRoute
   AuthenticatedMissoesRoute: typeof AuthenticatedMissoesRoute
@@ -605,11 +647,14 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAdminMapeamentosRoute: AuthenticatedAdminMapeamentosRoute,
+  AuthenticatedArticulacoesRealizadasRoute:
+    AuthenticatedArticulacoesRealizadasRoute,
   AuthenticatedCoordenacaoRoute: AuthenticatedCoordenacaoRouteWithChildren,
   AuthenticatedIndicadoresNucleosRoute: AuthenticatedIndicadoresNucleosRoute,
   AuthenticatedJornadaRoute: AuthenticatedJornadaRoute,
   AuthenticatedMapaRoute: AuthenticatedMapaRoute,
   AuthenticatedMapeamentoAmbienteRoute: AuthenticatedMapeamentoAmbienteRoute,
+  AuthenticatedMapeamentoLacunasRoute: AuthenticatedMapeamentoLacunasRoute,
   AuthenticatedMapeamentoOportunidadesRoute:
     AuthenticatedMapeamentoOportunidadesRoute,
   AuthenticatedMapeamentoSuporteRoute: AuthenticatedMapeamentoSuporteRoute,

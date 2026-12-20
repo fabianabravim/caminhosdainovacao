@@ -131,7 +131,9 @@ export function MinhasAtividades() {
             const missao = a.missoesRelacionadas.map((id) => missaoTerritorialMap[id]).find(Boolean);
             const tipoInterno = Boolean(a.missaoId && missoesComTipoAtividadeInterno.has(a.missaoId));
             const missaoArticulacao = missaoTerritorialMap[missaoArticulacoesRealizadasId];
-            const pontosArticulacaoAprovada = missaoArticulacao?.pontuacaoOficial && a.conectorId === perfil.userId && a.tipoId === "articulacoes_realizadas" && a.missaoId === missaoArticulacoesRealizadasId && a.status === "aprovada"
+            // Autor e participantes gravados nas colunas oficiais recebem o mesmo XP; pesquisadores só em dados_especificos não pontuam.
+            const participaDaAtividade = a.conectorId === perfil.userId || a.conectorParticipanteId === perfil.userId || Boolean(a.participantesAdicionaisIds?.includes(perfil.userId));
+            const pontosArticulacaoAprovada = missaoArticulacao?.pontuacaoOficial && participaDaAtividade && a.tipoId === "articulacoes_realizadas" && a.missaoId === missaoArticulacoesRealizadasId && a.status === "aprovada"
               ? missaoArticulacao.pontuacao
               : undefined;
             return (

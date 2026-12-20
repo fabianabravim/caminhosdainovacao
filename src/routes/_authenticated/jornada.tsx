@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
-import { AlertCircle, ArrowRight, CheckCircle2, Compass, FileClock, MapPinned, User } from "lucide-react";
+import { AlertCircle, ArrowRight, MapPinned, User } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { MapaNucleosTerritorios } from "@/components/territorio/MapaNucleosTerritorios";
 import { NucleoNome } from "@/components/territorio/NucleoNome";
 import { MinhasAtividades } from "@/components/jornada/MinhasAtividades";
+import { AtividadesRecentesAtuacao, CabecalhoSecao, ResumoMinhaAtuacao } from "@/components/jornada/MinhaAtuacao";
+import { useAtuacaoConector } from "@/hooks/use-atuacao-conector";
 import { ProgressoNucleo } from "@/components/jornada/ProgressoNucleo";
 import { RegistroAtividadeProvider } from "@/components/jornada/RegistroAtividade";
 import { NavegacaoJornada, type AbaJornadaId } from "@/components/NavegacaoPrincipal";
@@ -12,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { MeuNucleoProvider } from "@/context/MeuNucleoContext";
 import { useMeuNucleo } from "@/context/meuNucleoBase";
 import { movimentosApresentacao } from "@/data/movimentos.apresentacao";
-import { tipoAtividadeMap, statusAtividadeLabel, estiloStatusAtividade } from "@/data/atividades.config";
 import { nomeNucleoExibicao, nucleoMap } from "@/data/nucleos";
 import rioDoce from "@/assets/rio-doce.jpg";
 
@@ -98,12 +99,12 @@ function JornadaConteudo({ aba, setAba }: { aba: AbaJornadaId; setAba: (aba: Aba
 }
 
 function VisaoGeral({ irPara, nucleoId, nomeNucleoBanco }: { irPara: (aba: AbaJornadaId) => void; nucleoId: string; nomeNucleoBanco?: string | null | undefined }) {
-  const { atividades, conectoresNucleo, perfil } = useMeuNucleo();
+  const { atividades, conectoresNucleo } = useMeuNucleo();
   const doNucleo = atividades.filter((atividade) => !atividade.demonstrativo);
-  const minhas = doNucleo.filter((atividade) => atividade.conectorId === perfil.userId);
-  const emAnalise = minhas.filter((atividade) => atividade.status === "em_validacao").length;
-  const aprovadas = minhas.filter((atividade) => atividade.status === "aprovada").length;
-  const ajustesPessoais = minhas.filter((atividade) => atividade.status === "ajustes_solicitados").length;
+  // Minha atuação: registros do próprio autor em atividades, Ambientes, Suporte e Ouvir.
+  const atuacao = useAtuacaoConector();
+  const emAnalise = atuacao.emAnalise;
+  const ajustesPessoais = atuacao.ajustes;
   const emAnaliseNoNucleo = doNucleo.filter((atividade) => atividade.status === "em_validacao").length;
   const ajustesNoNucleo = doNucleo.filter((atividade) => atividade.status === "ajustes_solicitados").length;
   const missoesEmAnalise = new Set(
@@ -117,14 +118,7 @@ function VisaoGeral({ irPara, nucleoId, nomeNucleoBanco }: { irPara: (aba: AbaJo
     <div className="min-w-0 space-y-7">
       <TrilhaJornada />
 
-      <section>
-        <CabecalhoSecao titulo="Minha atuação" texto="Atividades registradas por você no território." />
-        <div className="mt-3 grid gap-3 min-[375px]:grid-cols-2 sm:grid-cols-3">
-          <ResumoItem valor={minhas.length} rotulo="Atividades registradas" Icon={Compass} />
-          <ResumoItem valor={emAnalise} rotulo="Em análise" Icon={FileClock} />
-          <ResumoItem valor={aprovadas} rotulo="Aprovadas" Icon={CheckCircle2} />
-        </div>
-      </section>
+      <ResumoMinhaAtuacao registradas={atuacao.registradas} emAnalise={atuacao.emAnalise} aprovadas={atuacao.aprovadas} erroOuvir={atuacao.erroOuvir} />
 
       <section className="panel rounded-lg p-5">
         <div className="flex items-center justify-between gap-3">
@@ -146,29 +140,7 @@ function VisaoGeral({ irPara, nucleoId, nomeNucleoBanco }: { irPara: (aba: AbaJo
         </div>
       </section>
 
-      <section className="panel overflow-hidden rounded-lg">
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border px-5 py-4">
-          <CabecalhoSecao titulo="Atividades recentes" texto="Seus últimos registros no território." compacto />
-          <Button variant="ghost" onClick={() => irPara("atividades")} className="h-auto shrink-0 p-0 text-xs text-primary">Ver todas <ArrowRight /></Button>
-        </div>
-        {minhas.length ? (
-          <ul className="divide-y divide-border/60">
-            {minhas.slice(0, 4).map((atividade) => (
-              <li key={atividade.id} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 px-5 py-4">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{atividade.titulo}</p>
-                  <p className="mt-1 break-words text-xs text-muted-foreground">
-                    {tipoAtividadeMap[atividade.tipoId]?.rotulo ?? "Atividade"}{tipoAtividadeMap[atividade.tipoId]?.legado ? " · Legado" : ""} · {atividade.data ? new Date(atividade.data + "T12:00:00").toLocaleDateString("pt-BR") : "—"}
-                  </p>
-                </div>
-                <span className={`h-fit max-w-28 rounded-full border px-2 py-0.5 text-center text-[0.62rem] font-semibold sm:max-w-none ${estiloStatusAtividade[atividade.status]}`}>
-                  {statusAtividadeLabel[atividade.status]}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="px-5 py-8 text-center text-sm text-muted-foreground">Nenhuma atividade registrada ainda.</p>}
-      </section>
+      <AtividadesRecentesAtuacao registros={atuacao.registros} aoVerTodas={() => irPara("atividades")} />
 
       <section className="relative overflow-hidden rounded-lg bg-brand-dark p-5 text-primary-foreground">
         <div className="topo-lines absolute inset-0 opacity-35" />
@@ -214,9 +186,7 @@ function TrilhaJornada() {
   );
 }
 
-function ResumoItem({ valor, rotulo, Icon }: { valor: number; rotulo: string; Icon: typeof Compass }) { return <div className="panel min-w-0 rounded-lg border-l-4 border-l-primary/35 p-4"><Icon className="h-5 w-5 text-primary" /><strong className="mt-5 block font-brand-condensed text-3xl">{valor}</strong><span className="text-xs text-muted-foreground">{rotulo}</span></div>; }
 function Pendencia({ valor, texto }: { valor: number; texto: string }) { return <div className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-3 rounded-md bg-secondary/70 px-3 py-2.5"><strong className="grid h-8 w-8 place-items-center rounded-full bg-surface text-sm text-primary">{valor}</strong><span className="text-xs text-muted-foreground">{texto}</span></div>; }
-function CabecalhoSecao({ titulo, texto, compacto = false }: { titulo: string; texto: string; compacto?: boolean }) { return <div className="min-w-0"><h3 className={`${compacto ? "text-base" : "text-lg"} font-semibold`}>{titulo}</h3><p className="mt-0.5 text-sm text-muted-foreground">{texto}</p></div>; }
 
 function MeuNucleo() {
   const { atividades, nucleoId, nomeNucleoBanco, conectoresNucleo, abrangenciaGlobalTeste } = useMeuNucleo();

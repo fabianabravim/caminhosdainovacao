@@ -3,7 +3,9 @@ import { missoesTerritorio, missaoTerritorialMap } from "@/data/missoes.config";
 import { missoesDoMovimento, movimentoDaMissao } from "@/data/movimentos";
 import { calcularMissoes, somarPontuacao } from "@/data/pontuacao";
 import { tipoAtividadeMap } from "@/data/atividades.config";
-import { camposArticulacao, categoriasArticulacao, missaoArticulacoesRealizadasId, obterTituloArticulacao, rotulosPesquisadores, titulosArticulacao, validarArticulacao } from "@/data/articulacoesRealizadas";
+import { camposArticulacao, categoriasArticulacao, conhecidosParticipantesArticulacao, missaoArticulacoesRealizadasId, montarDadosArticulacao, obterTituloArticulacao, pesquisadoresPreservados, rotulosPesquisadores, selecaoParticipantesArticulacao, titulosArticulacao, validarArticulacao } from "@/data/articulacoesRealizadas";
+import { erroParticipantes } from "@/lib/participantesAtividade";
+import type { AtividadeRegistrada } from "@/types";
 
 describe("missão Articulações Realizadas", () => {
   it("é uma missão independente de 50 pontos no movimento Articular", () => {
@@ -42,10 +44,10 @@ describe("missão Articulações Realizadas", () => {
     expect(JSON.stringify(camposArticulacao)).not.toContain("tipo_atividade");
   });
 
-  it("exige os pesquisadores participantes em qualquer categoria e conta somente registros aprovados", () => {
+  it("não exige pesquisadores (Individual é permitido) e conta somente registros aprovados", () => {
     for (const categoria of categoriasArticulacao) {
       const titulo = titulosArticulacao[categoria][0] ?? "Título personalizado";
-      expect(validarArticulacao(categoria, { titulo_atividade: titulo })).toContain("pesquisador");
+      expect(validarArticulacao(categoria, { titulo_atividade: titulo })).toBeUndefined();
       expect(validarArticulacao(categoria, {
         pesquisadores: "Pesquisadora A",
         titulo_atividade: titulo,
@@ -74,5 +76,51 @@ describe("missão Articulações Realizadas", () => {
     expect(validarArticulacao(categoria, { pesquisadores: "Pesquisador A", titulo_atividade: tituloOutro })).toContain("Especifique");
     expect(validarArticulacao(categoria, { pesquisadores: "Pesquisador A", titulo_atividade: tituloOutro, titulo_personalizado: "Apoio a oficina" })).toBeUndefined();
     expect(obterTituloArticulacao(categoria, { titulo_atividade: tituloOutro, titulo_personalizado: "Apoio a oficina" })).toBe("Apoio a oficina");
+  });
+});
+
+describe("participantes de Articulações Realizadas", () => {
+  const json = (id: string, nome: string, nucleo = "Serra", tipo = "perfil") => JSON.stringify({ id, nome, nucleo, tipo });
+  const registro = (extra: Partial<AtividadeRegistrada>) => ({
+    id: "art", tipoId: "articulacoes_realizadas", data: "2026-12-10", municipio: "", local: "", titulo: "", descricao: "",
+    atores: "", resultados: "", observacoes: "", localizacao: "", status: "rascunho", criadoEm: "", missoesRelacionadas: [], ...extra,
+  }) as AtividadeRegistrada;
+
+  it("prioriza as colunas oficiais ao reabrir o registro", () => {
+    const selecao = selecaoParticipantesArticulacao(registro({
+      formaRealizacao: "dupla", conectorParticipanteId: "c2", participantesAdicionaisIds: ["c3"],
+      dadosEspecificos: { pesquisadores: [json("outro", "Outro")] },
+    }), "autor");
+    expect(selecao).toEqual({ forma: "dupla", participantesIds: ["c2", "c3"] });
+  });
+
+  it("converte pesquisadores antigos em Com outros Conectores sem o autor e sem entradas sem perfil", () => {
+    const pesquisadores = [json("autor", "Autora"), json("c2", "Dois"), json("c2", "Dois"), json("aut", "Autorização", "Serra", "autorizacao"), "Nome livre"];
+    const antigo = registro({ formaRealizacao: null, dadosEspecificos: { pesquisadores } });
+    expect(selecaoParticipantesArticulacao(antigo, "autor")).toEqual({ forma: "dupla", participantesIds: ["c2"] });
+    expect(conhecidosParticipantesArticulacao(antigo).map(({ id }) => id)).toEqual(["autor", "c2"]);
+    expect(pesquisadoresPreservados(pesquisadores)).toEqual([json("aut", "Autorização", "Serra", "autorizacao"), "Nome livre"]);
+  });
+
+  it("mantém registro novo e antigo sem pesquisadores sem forma pré-selecionada", () => {
+    expect(selecaoParticipantesArticulacao(undefined, "autor")).toEqual({ forma: "", participantesIds: [] });
+    expect(selecaoParticipantesArticulacao(registro({ dadosEspecificos: {} }), "autor")).toEqual({ forma: "", participantesIds: [] });
+  });
+
+  it.each([
+    ["individual", { forma: "individual" as const, participantesIds: [] }, undefined],
+    ["com outros", { forma: "dupla" as const, participantesIds: ["c2", "c3"] }, undefined],
+    ["sem forma", { forma: "" as const, participantesIds: [] }, "Selecione a forma de realização."],
+    ["mais de 4 outros", { forma: "dupla" as const, participantesIds: ["c2", "c3", "c4", "c5", "c6"] }, "no máximo 5 Conectores"],
+  ])("payload %s passa pela mesma validação de registrarAtividade", (_caso, participantes, erroEsperado) => {
+    const dados = montarDadosArticulacao({
+      respostas: { categoria: "Outros", titulo_atividade: "Oficina" }, evidenciasIds: [], participantes,
+      conhecidos: ["c2", "c3", "c4", "c5", "c6"].map((id) => ({ id, nome: id, nucleo: "Serra" })),
+    });
+    const ids = [...(dados.conectorParticipanteId ? [dados.conectorParticipanteId] : []), ...(dados.participantesAdicionaisIds ?? [])];
+    const erro = erroParticipantes({ forma: dados.formaRealizacao ?? "", participantesIds: ids }, "autor");
+    if (erroEsperado) expect(erro).toContain(erroEsperado);
+    else expect(erro).toBeUndefined();
+    expect(ids).toEqual(participantes.forma === "dupla" ? participantes.participantesIds : []);
   });
 });
