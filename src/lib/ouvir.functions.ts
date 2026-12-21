@@ -5,8 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { camposIdentificacaoGestores, camposIdentificacaoComunsOuvir, blocosGestoresPublicos, camposIdentificacaoSetorProdutivo, blocosSetorProdutivo } from "@/data/instrumentosOuvir";
 import { blocosInstituicoesPesquisa, camposIdentificacaoInstituicoes } from "@/data/instrumentoInstituicoes";
 import { blocosInovadores, camposIdentificacaoInovadores } from "@/data/instrumentoInovadores";
-import { municipioPertenceAoNucleo } from "@/data/municipiosNucleo";
-import { municipiosES } from "@/lib/municipiosES";
+import { campoMunicipioOuvir, entrevistaRetomavelComMunicipioLegado, municipioLegadoPreservadoOuvir, municipioValidoOuvir } from "@/data/municipiosNucleo";
 import { identificacaoRecebidaOuvir, idsParticipantesOuvir, validarDisponibilidadeResponsaveisOuvir, validarResponsaveisOuvir, type ConectorResponsavelOuvir } from "@/data/participantesOuvir";
 import { diagnosticoSeguroConsultaConectores } from "@/data/erroConsultaConectores";
 import { instrumentoOuvirSchema, rascunhoOuvirEntradaSchema } from "@/lib/ouvir.entrada";
@@ -198,12 +197,10 @@ export const salvarRascunhoOuvir = createServerFn({ method: "POST" })
       throw new Error("A conta de teste deve preencher entrevistas individualmente.");
     }
     await validarResponsaveisEntrevista(context.supabase as Client, data.identificacao, context.userId);
-    const campoMunicipio = data.instrumento === "setor_produtivo" ? "municipio_sede" : "municipio";
+    const campoMunicipio = campoMunicipioOuvir(data.instrumento);
     const valorMunicipio = data.identificacao[campoMunicipio];
     const municipio = typeof valorMunicipio === "string" ? valorMunicipio.trim() : "";
-    const municipioValido = !data.nucleoId || data.instrumento === "instituicoes_pesquisa_inovacao"
-      ? municipiosES.some(({ nome }) => nome === municipio)
-      : municipioPertenceAoNucleo(municipio, data.nucleoId);
+    const municipioValido = municipioValidoOuvir(municipio, data.nucleoId, data.instrumento);
     if (municipio && !municipioValido) {
       let municipioLegadoPreservado = false;
       if (data.entrevistaId) {
@@ -212,14 +209,15 @@ export const salvarRascunhoOuvir = createServerFn({ method: "POST" })
           .select("id,instrumento,nucleo_id,versao_atual,status")
           .eq("id", data.entrevistaId)
           .maybeSingle();
-        if (entrevistaAtual && entrevistaAtual.instrumento === data.instrumento && entrevistaAtual.nucleo_id === data.nucleoId && ["rascunho", "ajustes_solicitados"].includes(entrevistaAtual.status)) {
+        if (entrevistaAtual && entrevistaRetomavelComMunicipioLegado(entrevistaAtual, data.instrumento, data.nucleoId)) {
           const { data: respostaAtual } = await client.from("respostas_entrevista_ouvir")
             .select("identificacao")
             .eq("entrevista_id", data.entrevistaId)
             .eq("versao", entrevistaAtual.versao_atual)
             .maybeSingle();
-          const identificacaoAtual = respostaAtual?.identificacao as Record<string, string> | undefined;
-          municipioLegadoPreservado = identificacaoAtual?.[campoMunicipio] === municipio;
+          municipioLegadoPreservado = municipioLegadoPreservadoOuvir({
+            municipio, instrumento: data.instrumento, nucleoId: data.nucleoId, entrevistaAtual, identificacaoAtual: respostaAtual?.identificacao,
+          });
         }
       }
       if (!municipioLegadoPreservado) throw new Error("O município selecionado não pertence ao Núcleo Territorial informado.");
@@ -264,11 +262,9 @@ export const enviarEntrevistaOuvir = createServerFn({ method: "POST" })
     const metadata = respostas.data.identificacao as Record<string, string>;
     const answers = respostas.data.respostas as Record<string, string>;
     await validarResponsaveisEntrevista(client, respostas.data.identificacao as Record<string, unknown>, context.userId);
-    const campoMunicipio = instrumento === "setor_produtivo" ? "municipio_sede" : "municipio";
+    const campoMunicipio = campoMunicipioOuvir(instrumento);
     const municipio = metadata[campoMunicipio] ?? "";
-    const municipioValido = entrevista.data.nucleo_id === null || instrumento === "instituicoes_pesquisa_inovacao"
-      ? municipiosES.some(({ nome }) => nome === municipio)
-      : municipioPertenceAoNucleo(municipio, entrevista.data.nucleo_id);
+    const municipioValido = municipioValidoOuvir(municipio, entrevista.data.nucleo_id, instrumento);
     if (!municipioValido) {
       throw new Error("Selecione um município vinculado ao Núcleo Territorial desta entrevista.");
     }

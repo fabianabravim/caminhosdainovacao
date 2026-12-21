@@ -34,14 +34,15 @@ export const rotuloSituacaoAtuacao: Record<SituacaoAtuacao, string> = {
   aprovado: "Aprovado",
 };
 
-function situacaoAtividade(status: AtividadeRegistrada["status"]): SituacaoAtuacao | null {
+export function situacaoAtividade(status: AtividadeRegistrada["status"]): SituacaoAtuacao | null {
   if (status === "aprovada") return "aprovado";
   if (status === "ajustes_solicitados") return "ajustes_solicitados";
   if (status === "em_validacao" || status === "enviada") return "em_analise";
   return null;
 }
 
-function situacaoRegistro(status: string): SituacaoAtuacao | null {
+/** Situação de Ambientes, Suporte e Ouvir (e de qualquer status textual); null para rascunho/desconhecido. */
+export function situacaoRegistro(status: string): SituacaoAtuacao | null {
   if (status === "aprovado" || status === "aprovada") return "aprovado";
   if (status === "ajustes_solicitados") return "ajustes_solicitados";
   if (["em_validacao", "pendente_validacao", "enviada", "enviado", "em_analise", "em_avaliacao"].includes(status)) return "em_analise";

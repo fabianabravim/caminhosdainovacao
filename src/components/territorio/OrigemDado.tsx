@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { FONTE_CAMINHOS, FONTE_REFERENCIA_PADRAO, type OrigemDado as Origem } from "@/data/territorios.config";
 
-/** Selo discreto que identifica a origem da informação exibida. */
-export function SeloOrigem({ origem, fonte, className }: { origem: Origem; fonte?: string | undefined; className?: string }) {
+/** Selo discreto que identifica a origem da informação exibida; `etiqueta` antecede a origem (ex.: "Contexto do território"). */
+export function SeloOrigem({ origem, fonte, etiqueta, className }: { origem: Origem; fonte?: string | undefined; etiqueta?: string | undefined; className?: string }) {
   const referencia = origem === "referencia";
   const Icone = referencia ? BookOpen : Compass;
   const texto = fonte ?? (referencia ? FONTE_REFERENCIA_PADRAO : FONTE_CAMINHOS);
@@ -20,6 +20,7 @@ export function SeloOrigem({ origem, fonte, className }: { origem: Origem; fonte
     >
       <Icone aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" />
       <span className="min-w-0 whitespace-normal break-words">
+        {etiqueta ? <><span className="font-semibold text-lilac" data-etiqueta-selo>{etiqueta}</span> · </> : null}
         {referencia ? "Dado de referência" : "Produzido pelo Caminhos"} · {texto}
       </span>
     </span>
@@ -47,6 +48,7 @@ export function BlocoTerritorial({
   descricao,
   origem,
   fonte,
+  etiqueta,
   children,
   className,
 }: {
@@ -54,6 +56,8 @@ export function BlocoTerritorial({
   descricao?: string;
   origem?: Origem;
   fonte?: string | undefined;
+  /** Etiqueta integrada ao selo de origem, sem duplicá-lo. */
+  etiqueta?: string | undefined;
   children: ReactNode;
   className?: string;
 }) {
@@ -64,7 +68,7 @@ export function BlocoTerritorial({
           <h3 className="font-brand-condensed text-2xl font-semibold leading-tight">{titulo}</h3>
           {descricao ? <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">{descricao}</p> : null}
         </div>
-        {origem ? <SeloOrigem origem={origem} fonte={fonte} /> : null}
+        {origem ? <SeloOrigem origem={origem} fonte={fonte} etiqueta={etiqueta} /> : null}
       </div>
       <div className="mt-4">{children}</div>
     </section>

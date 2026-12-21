@@ -15,11 +15,17 @@ function partesDestino(destino: string) {
   return { path: path as RotaInterna, hash, search };
 }
 
-export function TrilhaNavegacaoCoordenacao({ itemId, rotuloAtual }: { itemId?: ItemMenuCoordenacaoId; rotuloAtual?: string }) {
+/** `intermediario` acrescenta um nível entre o Painel e a página atual (ex.: Mapa dos Núcleos → Perfil territorial). */
+export function TrilhaNavegacaoCoordenacao({ itemId, rotuloAtual, intermediario }: {
+  itemId?: ItemMenuCoordenacaoId;
+  rotuloAtual?: string;
+  intermediario?: { rotulo: string; destino: "/mapa" };
+}) {
   const item = itemId ? itemMenuCoordenacaoPorId(itemId) : undefined;
   const rotulo = rotuloAtual ?? item?.rotulo ?? "Painel da Coordenação";
   return <nav aria-label="Trilha de navegação" className="mb-3 hidden min-w-0 flex-wrap items-center gap-2 text-sm leading-5 text-foreground md:flex">
     <Link to="/coordenacao" className="inline-flex min-h-11 max-w-full items-center rounded-sm text-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Painel da Coordenação</Link>
+    {intermediario ? <><span aria-hidden="true" className="shrink-0">/</span><Link to={intermediario.destino} className="inline-flex min-h-11 max-w-full items-center rounded-sm text-primary underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{intermediario.rotulo}</Link></> : null}
     <span aria-hidden="true" className="shrink-0">/</span><span aria-current="page" className="min-w-0 max-w-full truncate font-medium text-foreground">{rotulo}</span>
   </nav>;
 }

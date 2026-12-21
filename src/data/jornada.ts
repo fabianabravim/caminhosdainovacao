@@ -161,12 +161,6 @@ export const atividades: Atividade[] = [
     dimensao: "conectar",
   },
   {
-    id: "a4",
-    texto: "Núcleo Serra e Fundão subiu para o 4º lugar do Movimento dos Territórios",
-    quando: "há 2 dias",
-    dimensao: "transformar",
-  },
-  {
     id: "a5",
     texto: "Nova descoberta publicada: cooperativa de reuso em Carapina",
     quando: "há 3 dias",

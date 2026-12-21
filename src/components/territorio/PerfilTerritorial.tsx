@@ -1,73 +1,129 @@
-import { useContext, useMemo, useState } from "react";
+import { Fragment, useRef, type KeyboardEvent } from "react";
 import { MapPinned } from "lucide-react";
-import { BlocoTerritorial, SeloOrigem, SemDados } from "@/components/territorio/OrigemDado";
+import { BlocoTerritorial, SemDados } from "@/components/territorio/OrigemDado";
 import { NucleoNome } from "@/components/territorio/NucleoNome";
-import { Button } from "@/components/ui/button";
-import { MeuNucleoContext, type MeuNucleoState } from "@/context/meuNucleoBase";
+import { ResultadosDoNucleo } from "@/components/territorio/ResultadosNucleos";
+import { municipiosParaChips } from "@/data/municipiosNucleo";
 import { nomeNucleoExibicao, nucleoMap } from "@/data/nucleos";
 import {
   areasPerfilTerritorial,
-  categoriasDescoberta,
   referenciaDoNucleo,
   type AreaPerfilTerritorial,
 } from "@/data/territorios.config";
 import { cn } from "@/lib/utils";
 
-/** Perfil Territorial — território + conhecimento + descoberta. */
-export function PerfilTerritorial({ nucleoId }: { nucleoId: string }) {
-  const [area, setArea] = useState<AreaPerfilTerritorial>("visao-geral");
+/** Etiqueta das abas de referência: aparece uma vez, no selo de fonte do primeiro bloco do painel. */
+const ETIQUETA_CONTEXTO = "Contexto do território";
+
+/**
+ * Perfil Territorial — resultados reais do Núcleo (totais aprovados) e contexto de referência.
+ * A aba é controlada pela rota (search param ?aba=), para sobreviver a recarga e ao "voltar".
+ */
+export function PerfilTerritorial({
+  nucleoId,
+  aba,
+  aoSelecionarAba,
+}: {
+  nucleoId: string;
+  aba: AreaPerfilTerritorial;
+  aoSelecionarAba: (aba: AreaPerfilTerritorial) => void;
+}) {
+  const area = aba;
   const nucleo = nucleoMap[nucleoId];
   const referencia = referenciaDoNucleo(nucleoId);
-  const ctx = useContext(MeuNucleoContext);
-  const nomeNucleo = nomeNucleoExibicao(nucleoId, ctx?.nucleoId === nucleoId ? ctx.nomeNucleoBanco : null);
-  /** Dados do Caminhos só existem para o Núcleo vinculado ao Conector. */
-  const dadosDoCaminhos = ctx && ctx.nucleoId === nucleoId ? ctx : null;
+  const nomeNucleo = nomeNucleoExibicao(nucleoId);
+  const chipsMunicipios = municipiosParaChips(nomeNucleo, referencia.municipios);
+  const abas = useRef<Record<string, HTMLButtonElement | null>>({});
 
   if (!nucleo) {
     return <section className="panel rounded-lg p-5"><h2 className="text-xl font-semibold">Núcleo {nomeNucleo}</h2><SemDados texto="Detalhes territoriais não disponíveis" nota="Verifique o território selecionado no mapa." /></section>;
   }
 
+  const moverFoco = (evento: KeyboardEvent<HTMLButtonElement>) => {
+    const indice = areasPerfilTerritorial.findIndex(({ id }) => id === area);
+    const ultimo = areasPerfilTerritorial.length - 1;
+    const destino = {
+      ArrowRight: indice === ultimo ? 0 : indice + 1,
+      ArrowLeft: indice === 0 ? ultimo : indice - 1,
+      Home: 0,
+      End: ultimo,
+    }[evento.key];
+    if (destino === undefined) return;
+    evento.preventDefault();
+    const proxima = areasPerfilTerritorial[destino]!.id;
+    aoSelecionarAba(proxima);
+    abas.current[proxima]?.focus();
+  };
+
   return (
     <div className="space-y-5">
-      <header className="relative overflow-hidden rounded-lg bg-brand-dark px-5 py-8 text-primary-foreground sm:px-8">
+      <header className="relative overflow-hidden rounded-lg bg-brand-dark px-4 py-5 text-primary-foreground sm:px-8 sm:py-8">
         <div className="topo-lines absolute inset-0 opacity-35" />
-        <div className="relative max-w-2xl">
-          <p className="flex items-center gap-1.5 text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-energy">
-            <MapPinned aria-hidden="true" className="h-3.5 w-3.5" /> Perfil territorial · Região {nucleo.regiao}
+        <div className="relative min-w-0 max-w-2xl">
+          <p className="flex items-center gap-1.5 text-xs font-semibold tracking-[0.04em] text-energy">
+            <MapPinned aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /> Perfil territorial · Região {nucleo.regiao}
           </p>
-          <h2 className="mt-2 font-brand-condensed text-4xl font-semibold leading-tight sm:text-5xl">
-            <NucleoNome nucleoId={nucleoId} nomeBanco={nomeNucleo} />
+          <h2 className="mt-1.5 break-words font-brand-condensed text-3xl font-semibold leading-tight sm:mt-2 sm:text-5xl">
+            <NucleoNome nucleoId={nucleoId} />
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-primary-foreground/70 sm:text-base">
-            Conheça o território e acompanhe o que está sendo revelado pelos Conectores.
+          <p className="mt-2 text-sm leading-relaxed text-primary-foreground/70 sm:mt-3 sm:text-base">
+            Conheça o território e acompanhe os resultados aprovados do trabalho dos Conectores.
           </p>
-          <div className="mt-4">
-            <Municipios municipios={referencia.municipios} escuro />
+          {chipsMunicipios === null || chipsMunicipios.length ? (
+            <div className="mt-3 sm:mt-4" data-testid="municipios-nucleo">
+              <p className="mb-1.5 text-[0.65rem] font-semibold tracking-[0.08em] text-primary-foreground/70 sm:mb-2">Municípios do Núcleo</p>
+              <Municipios municipios={chipsMunicipios ?? []} escuro />
+            </div>
+          ) : null}
+          <div className="mt-3 text-xs leading-relaxed text-primary-foreground/70 sm:mt-4">
+            {referencia.apresentacao ? (
+              <p>{referencia.apresentacao}</p>
+            ) : (
+              <p>
+                <span className="font-medium text-primary-foreground">Apresentação territorial ainda não disponível.</span>{" "}
+                Será incorporada a partir dos estudos de referência do território.
+              </p>
+            )}
           </div>
         </div>
       </header>
 
-      <nav
+      <div
+        role="tablist"
         aria-label="Áreas do Perfil Territorial"
-        className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0"
+        className="grid grid-cols-2 gap-2 sm:flex sm:flex-nowrap sm:items-center"
       >
-        {areasPerfilTerritorial.map((a) => (
-          <Button
-            key={a.id}
-            variant={area === a.id ? "default" : "outline"}
-            size="sm"
-            onClick={() => setArea(a.id)}
-            aria-pressed={area === a.id}
-            className={cn("shrink-0 whitespace-nowrap text-xs", area === a.id ? "" : "bg-surface/70")}
-          >
-            {a.rotulo}
-          </Button>
-        ))}
-      </nav>
+        {areasPerfilTerritorial.map((a) => {
+          const ativa = area === a.id;
+          return (
+            <Fragment key={a.id}>
+              {a.id === "vocacoes" ? (
+                <span aria-hidden="true" data-separador-contexto className="hidden h-6 w-px shrink-0 self-center bg-border sm:block" />
+              ) : null}
+              <button
+                type="button"
+                role="tab"
+                id={`aba-perfil-${a.id}`}
+                aria-selected={ativa}
+                aria-controls={`painel-perfil-${a.id}`}
+                tabIndex={ativa ? 0 : -1}
+                ref={(elemento) => { abas.current[a.id] = elemento; }}
+                onClick={() => aoSelecionarAba(a.id)}
+                onKeyDown={moverFoco}
+                className={cn(
+                  "inline-flex min-h-11 w-full min-w-0 items-center justify-center rounded-md border px-3 py-1.5 text-center text-xs font-medium leading-tight transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-auto sm:shrink-0 sm:whitespace-nowrap",
+                  ativa ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm" : "border-input bg-surface text-foreground hover:bg-accent hover:text-accent-foreground",
+                )}
+              >
+                {a.rotulo}
+              </button>
+            </Fragment>
+          );
+        })}
+      </div>
 
-      {area === "visao-geral" ? (
-        <VisaoGeral nucleoNome={nomeNucleo} referencia={referencia} dados={dadosDoCaminhos} />
-      ) : null}
+      <div role="tabpanel" id={`painel-perfil-${area}`} aria-labelledby={`aba-perfil-${area}`} tabIndex={0} className="space-y-3 focus-visible:outline-none">
+      {area === "resultados" ? <ResultadosDoNucleo nucleoId={nucleoId} /> : null}
 
       {area === "vocacoes" ? (
         <BlocoTerritorial
@@ -75,6 +131,7 @@ export function PerfilTerritorial({ nucleoId }: { nucleoId: string }) {
           descricao="Vocações econômicas e territoriais previamente identificadas nos documentos de referência."
           origem="referencia"
           fonte={referencia.fonte}
+          etiqueta={ETIQUETA_CONTEXTO}
         >
           {referencia.vocacoes.length ? (
             <ul className="flex flex-wrap gap-2">
@@ -100,6 +157,7 @@ export function PerfilTerritorial({ nucleoId }: { nucleoId: string }) {
             descricao="Linha de base territorial já existente."
             origem="referencia"
             fonte={referencia.fonte}
+            etiqueta={ETIQUETA_CONTEXTO}
           >
             <ListaTerritorial itens={referencia.potencialidades} />
           </BlocoTerritorial>
@@ -120,6 +178,7 @@ export function PerfilTerritorial({ nucleoId }: { nucleoId: string }) {
           descricao="Leitura inicial proveniente dos estudos de referência, a ser aprofundada no trabalho de campo."
           origem="referencia"
           fonte={referencia.fonte}
+          etiqueta={ETIQUETA_CONTEXTO}
         >
           <div className="grid gap-4 lg:grid-cols-2">
             <div>
@@ -156,7 +215,7 @@ export function PerfilTerritorial({ nucleoId }: { nucleoId: string }) {
         </BlocoTerritorial>
       ) : null}
 
-      {area === "descobertas" ? <Descobertas dados={dadosDoCaminhos} /> : null}
+      </div>
     </div>
   );
 }
@@ -170,12 +229,12 @@ function Municipios({ municipios, escuro = false }: { municipios: string[]; escu
     );
   }
   return (
-    <ul className="flex flex-wrap gap-1.5">
+    <ul className="flex min-w-0 flex-wrap gap-1.5">
       {municipios.map((m) => (
         <li
           key={m}
           className={cn(
-            "rounded-full border px-2.5 py-1 text-xs",
+            "max-w-full break-words rounded-full border px-2.5 py-1 text-xs",
             escuro ? "border-primary-foreground/25 bg-primary-foreground/10" : "border-border/70 bg-surface/70",
           )}
         >
@@ -204,138 +263,5 @@ function ListaTerritorial({ itens, notaVazia }: { itens: string[]; notaVazia?: s
         </li>
       ))}
     </ul>
-  );
-}
-
-type Dados = MeuNucleoState;
-
-function VisaoGeral({
-  nucleoNome,
-  referencia,
-  dados,
-}: {
-  nucleoNome: string;
-  referencia: ReturnType<typeof referenciaDoNucleo>;
-  dados: Dados | null;
-}) {
-  const indicadores = dados?.indicadoresTerritoriais ?? [];
-  return (
-    <div className="space-y-4">
-      <BlocoTerritorial titulo={`Núcleo ${nucleoNome}`} origem="referencia" fonte={referencia.fonte}>
-        <Municipios municipios={referencia.municipios} />
-        <div className="mt-4">
-          {referencia.apresentacao ? (
-            <p className="text-sm leading-relaxed text-muted-foreground">{referencia.apresentacao}</p>
-          ) : (
-            <SemDados
-              texto="Apresentação territorial ainda não disponível"
-              nota="Será incorporada a partir dos estudos de referência do território."
-            />
-          )}
-        </div>
-      </BlocoTerritorial>
-
-      <BlocoTerritorial
-        titulo="O que o Caminhos está revelando"
-        descricao="Indicadores construídos progressivamente pelas atividades validadas dos Conectores."
-        origem="caminhos"
-      >
-        {!dados ? (
-          <SemDados
-            texto="Indicadores disponíveis apenas para o Núcleo vinculado ao seu acesso"
-            nota="Em construção a partir do trabalho de campo de cada território."
-          />
-        ) : indicadores.length ? (
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {indicadores.map((i) => (
-              <li key={i.id} className="rounded-md border border-border/70 bg-background/60 px-4 py-3">
-                <p className="text-xs text-muted-foreground">
-                  <span aria-hidden="true">{i.icone} </span>
-                  {i.rotulo}
-                </p>
-                <p className="mt-1 font-brand-condensed text-3xl font-semibold leading-none">
-                  {i.valor > 0 ? i.valor.toLocaleString("pt-BR") : "—"}
-                </p>
-                {i.valor === 0 ? (
-                  <p className="mt-1 text-[0.65rem] leading-4 text-muted-foreground">
-                    Em construção a partir do trabalho de campo
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <SemDados />
-        )}
-      </BlocoTerritorial>
-    </div>
-  );
-}
-
-function Descobertas({ dados }: { dados: Dados | null }) {
-  const aprovadas = useMemo(
-    () => (dados?.atividades ?? []).filter((a) => a.status === "aprovada" && !a.demonstrativo),
-    [dados],
-  );
-
-  return (
-    <div className="space-y-4">
-      <div className="rounded-lg border border-energy/35 bg-energy/8 p-5 sm:p-6">
-        <h3 className="font-brand-condensed text-2xl font-semibold leading-tight">
-          O que os Conectores estão descobrindo?
-        </h3>
-        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Resultados progressivos do trabalho de campo. Nada aqui é dado de referência.
-        </p>
-        <SeloOrigem origem="caminhos" className="mt-3" />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        {categoriasDescoberta.map((cat) => {
-          const itens = aprovadas.filter((a) =>
-            a.fonteContribuicao ? (cat.fontes as readonly string[]).includes(a.fonteContribuicao) : false,
-          );
-          return (
-            <section key={cat.id} className="rounded-lg border border-border/70 bg-surface/70 p-5 shadow-sm">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-[0.62rem] font-semibold uppercase tracking-[0.16em] text-lilac">
-                    <span aria-hidden="true">{cat.icone} </span>
-                    {cat.rotulo}
-                  </p>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{cat.descricao}</p>
-                </div>
-                {itens.length ? (
-                  <span className="shrink-0 font-brand-condensed text-2xl font-semibold leading-none">
-                    {itens.length}
-                  </span>
-                ) : null}
-              </div>
-              <div className="mt-3">
-                {!dados ? (
-                  <SemDados
-                    texto="Dados ainda não disponíveis"
-                    nota="As descobertas aparecem para o Núcleo vinculado ao seu acesso."
-                  />
-                ) : itens.length ? (
-                  <ul className="space-y-2">
-                    {itens.slice(0, 5).map((a) => (
-                      <li key={a.id} className="rounded-md border border-border/60 bg-background/60 px-3 py-2">
-                        <p className="text-sm font-medium leading-snug">{a.titulo}</p>
-                        <p className="mt-0.5 text-[0.68rem] text-muted-foreground">
-                          {[a.municipio, a.data].filter(Boolean).join(" · ")}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <SemDados texto="Nenhum registro validado até o momento" />
-                )}
-              </div>
-            </section>
-          );
-        })}
-      </div>
-    </div>
   );
 }

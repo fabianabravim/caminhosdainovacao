@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronDown, Lightbulb, MapPinned, Trophy } from "lucide-react";
+import { ChevronDown, MapPinned } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -64,13 +64,7 @@ export function MenuTerritoriosInovacao() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-52">
         <DropdownMenuItem asChild>
-          <Link to="/mapa"><MapPinned aria-hidden="true" />Mapa dos Núcleos</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/descobertas"><Lightbulb aria-hidden="true" />Descobertas</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link to="/indicadores-nucleos"><Trophy aria-hidden="true" />Movimento dos Territórios</Link>
+          <Link to="/mapa"><MapPinned aria-hidden="true" />Mapa e resultados dos Núcleos</Link>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

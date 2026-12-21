@@ -21,9 +21,8 @@ it("preserva as três seções da Jornada e permite navegar pelo novo menu", asy
   expect(aoSelecionarAba.mock.calls.map(([aba]) => aba)).toEqual(["visao", "atividades", "nucleo"]);
 
   await user.click(screen.getByRole("button", { name: /Territórios da Inovação/ }));
-  expect(screen.getByRole("link", { name: "Mapa dos Núcleos" }).getAttribute("href")).toBe("/mapa");
-  expect(screen.getByRole("link", { name: "Descobertas" }).getAttribute("href")).toBe("/descobertas");
-  expect(screen.getByRole("link", { name: "Movimento dos Territórios" }).getAttribute("href")).toBe("/indicadores-nucleos");
+  expect(screen.getByRole("link", { name: "Mapa e resultados dos Núcleos" }).getAttribute("href")).toBe("/mapa");
+  expect(screen.queryByRole("link", { name: "Movimento dos Territórios" })).toBeNull();
 });
 
 it.each(["CONECTOR", "COORDENACAO"])("expõe o submenu para o perfil %s", async () => {
@@ -31,18 +30,15 @@ it.each(["CONECTOR", "COORDENACAO"])("expõe o submenu para o perfil %s", async 
   render(<MenuTerritoriosInovacao />);
 
   await user.click(screen.getByRole("button", { name: /Territórios da Inovação/ }));
-  expect(screen.getByRole("link", { name: "Mapa dos Núcleos" }).getAttribute("href"))
+  expect(screen.getByRole("link", { name: "Mapa e resultados dos Núcleos" }).getAttribute("href"))
     .toBe("/mapa");
-  expect(screen.getByRole("link", { name: "Descobertas" }).getAttribute("href"))
-    .toBe("/descobertas");
-  expect(screen.getByRole("link", { name: "Movimento dos Territórios" }).getAttribute("href"))
-    .toBe("/indicadores-nucleos");
+  expect(screen.queryByRole("link", { name: "Movimento dos Territórios" })).toBeNull();
 });
 
 it.each([
   { dispositivo: "desktop", largura: 1440 },
   { dispositivo: "mobile", largura: 375 },
-])("mantém os três destinos acessíveis no menu em viewport $largura px", async ({ largura }) => {
+])("mantém o destino do mapa acessível no menu em viewport $largura px", async ({ largura }) => {
   window.innerWidth = largura;
   const user = userEvent.setup();
   render(<NavegacaoJornada aba="visao" aoSelecionarAba={vi.fn()} />);
@@ -50,9 +46,23 @@ it.each([
   const nav = screen.getByRole("navigation", { name: "Seções da Jornada" });
   expect(nav.querySelector("ul")?.className).toContain("overflow-x-auto");
   await user.click(screen.getByRole("button", { name: /Territórios da Inovação/ }));
-  expect(screen.getByRole("link", { name: "Mapa dos Núcleos" }).getAttribute("href")).toBe("/mapa");
-  expect(screen.getByRole("link", { name: "Descobertas" }).getAttribute("href")).toBe("/descobertas");
-  expect(screen.getByRole("link", { name: "Movimento dos Territórios" }).getAttribute("href")).toBe("/indicadores-nucleos");
+  expect(screen.getByRole("link", { name: "Mapa e resultados dos Núcleos" }).getAttribute("href")).toBe("/mapa");
+  expect(screen.queryByRole("link", { name: "Movimento dos Territórios" })).toBeNull();
+});
+
+it("não oferece mais Descobertas nem Movimento dos Territórios e não usa href=\"#\" no menu de Territórios", async () => {
+  const user = userEvent.setup();
+  render(<MenuTerritoriosInovacao />);
+
+  await user.click(screen.getByRole("button", { name: /Territórios da Inovação/ }));
+  expect(screen.queryByRole("link", { name: /Descobertas/ })).toBeNull();
+  expect(screen.queryByText("Descobertas")).toBeNull();
+  expect(screen.queryByText("Movimento dos Territórios")).toBeNull();
+  const links = screen.getAllByRole("link");
+  expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+    ["Mapa e resultados dos Núcleos", "/mapa"],
+  ]);
+  expect(document.querySelector('a[href="#"]')).toBeNull();
 });
 
 it("mantém o foco por teclado e destaca o submenu sem contorno retangular", async () => {

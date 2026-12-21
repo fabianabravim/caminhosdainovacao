@@ -19,7 +19,7 @@ afterEach(cleanup);
 
 describe("municípios vinculados aos Núcleos OUVIR", () => {
   it("usa somente a associação territorial oficial e rejeita municípios de outro Núcleo", () => {
-    expect(municipiosDoNucleo("serra")).toEqual(["Serra"]);
+    expect(municipiosDoNucleo("serra")).toEqual(["Fundão", "Serra"]);
     expect(municipioPertenceAoNucleo("Serra", "serra")).toBe(true);
     expect(municipioPertenceAoNucleo("Vitória", "serra")).toBe(false);
     expect(municipiosDoNucleo("nucleo-sem-cadastro")).toEqual([]);
@@ -30,7 +30,7 @@ describe("municípios vinculados aos Núcleos OUVIR", () => {
     const onChange = vi.fn();
     const { rerender } = render(createElement(MunicipioNucleoSelect, { id: "municipio", nucleoId: "serra", value: "Serra", onChange }));
     const select = screen.getByRole("combobox", { name: "Município" }) as HTMLSelectElement;
-    expect([...select.options].map(({ text }) => text)).toEqual(["Selecione o município", "Serra"]);
+    expect([...select.options].map(({ text }) => text)).toEqual(["Selecione o município", "Fundão", "Serra"]);
     expect(select.value).toBe("Serra");
 
     rerender(createElement(MunicipioNucleoSelect, { id: "municipio", nucleoId: "vitoria", value: "Serra", onChange }));
@@ -57,7 +57,7 @@ describe("municípios vinculados aos Núcleos OUVIR", () => {
     rerender(createElement(MunicipioNucleoSelect, { id: "municipio", nucleoId: "serra", value: "Município legado", onChange: vi.fn() }));
     expect(select.value).toBe("");
     expect(screen.getByText(/O dado foi preservado/)).toBeTruthy();
-    expect([...select.options].map(({ text }) => text)).toEqual(["Selecione o município", "Serra"]);
+    expect([...select.options].map(({ text }) => text)).toEqual(["Selecione o município", "Fundão", "Serra"]);
   });
 });
 
