@@ -132,13 +132,13 @@ export const referenciaTerritorial: Record<string, PerfilTerritorialReferencia> 
     fonte: PDUI,
   },
   serra: {
-    municipios: ["Serra"],
+    municipios: ["Serra", "Fundão"],
     apresentacao: NOTA_DIVISAO,
     vocacoes: [], potencialidades: [], desafios: [], inovacaoPontosFortes: [], inovacaoPontosAInvestigar: [],
     fonte: CONSOLIDACAO,
   },
   "viana-fundao-guarapari": {
-    municipios: ["Viana", "Fundão", "Guarapari"],
+    municipios: ["Guarapari", "Viana"],
     apresentacao: NOTA_DIVISAO,
     vocacoes: [], potencialidades: [], desafios: [], inovacaoPontosFortes: [], inovacaoPontosAInvestigar: [],
     fonte: CONSOLIDACAO,
@@ -155,20 +155,18 @@ export function referenciaDoNucleo(nucleoId: string): PerfilTerritorialReferenci
 export const FONTE_REFERENCIA_PADRAO = CONSOLIDACAO;
 export const FONTE_CAMINHOS = "Caminhos da Inovação — coleta de campo";
 
-export type AreaPerfilTerritorial = "visao-geral" | "vocacoes" | "potencialidades" | "inovacao" | "descobertas";
+export type AreaPerfilTerritorial = "resultados" | "vocacoes" | "potencialidades" | "inovacao";
+/** "Resultados" vem primeiro; as demais abas formam o Contexto do território (dados de referência). */
 export const areasPerfilTerritorial: { id: AreaPerfilTerritorial; rotulo: string; origem: OrigemDado }[] = [
-  { id: "visao-geral", rotulo: "Visão geral", origem: "referencia" },
+  { id: "resultados", rotulo: "Resultados", origem: "caminhos" },
   { id: "vocacoes", rotulo: "Vocações", origem: "referencia" },
   { id: "potencialidades", rotulo: "Potencialidades e desafios", origem: "referencia" },
   { id: "inovacao", rotulo: "Inovação", origem: "referencia" },
-  { id: "descobertas", rotulo: "Descobertas", origem: "caminhos" },
 ];
 
-/** Categorias de campo existentes: não derivar descobertas do conteúdo de referência. */
-export const categoriasDescoberta = [
-  { id: "atores", rotulo: "Atores", icone: "🤝", descricao: "Pessoas, grupos e instituições identificados no território.", fontes: ["conexoes_atores", "articulacoes"] },
-  { id: "ativos", rotulo: "Ativos", icone: "🧭", descricao: "Ativos e ambientes de inovação mapeados.", fontes: ["ativos_inovacao", "ambientes_inovacao"] },
-  { id: "iniciativas", rotulo: "Iniciativas", icone: "💡", descricao: "Inovações e práticas reveladas pelo trabalho de campo.", fontes: ["iniciativas_reveladas"] },
-  { id: "oportunidades", rotulo: "Oportunidades", icone: "🔎", descricao: "Caminhos possíveis percebidos pelos Conectores.", fontes: ["oportunidades_identificadas"] },
-  { id: "lacunas", rotulo: "Lacunas", icone: "🕳️", descricao: "Ausências percebidas em campo — registro qualitativo, em construção.", fontes: [] },
-] as const;
+export const AREA_PERFIL_TERRITORIAL_PADRAO: AreaPerfilTerritorial = "resultados";
+
+/** Lê a aba do search param; ausente ou inválida cai em "resultados". */
+export function areaPerfilTerritorial(valor: unknown): AreaPerfilTerritorial {
+  return areasPerfilTerritorial.find(({ id }) => id === valor)?.id ?? AREA_PERFIL_TERRITORIAL_PADRAO;
+}

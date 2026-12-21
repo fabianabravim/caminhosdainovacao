@@ -50,7 +50,7 @@ export function AppShell({
   /** Mantém a ação Voltar disponível apenas em telas móveis quando a página tem breadcrumb. */
   voltarSomenteMobile?: boolean;
   /** Destino de retorno quando a página foi aberta sem histórico anterior. */
-  rotaPaiVoltar?: "/coordenacao" | "/jornada" | undefined;
+  rotaPaiVoltar?: "/coordenacao" | "/jornada" | "/mapa" | undefined;
   /** Aplica a composição compacta da Coordenação somente abaixo do breakpoint sm da área. */
   cabecalhoCoordenacao?: boolean;
   /** Navegação local fornecida pela página, separada do menu principal. */

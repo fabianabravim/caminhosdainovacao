@@ -226,7 +226,7 @@ function MeuNucleo() {
       </div>
       <ProgressoNucleo />
       <section>
-        <CabecalhoSecao titulo="Atividades recentes do Núcleo" texto="Registros dos Conectores deste território." />
+        <CabecalhoSecao titulo="Atividades recentes do Núcleo" texto="Atividades registradas pelos Conectores deste território." />
         {recentes.length ? (
           <ul className="panel mt-3 divide-y divide-border rounded-lg">
             {recentes.map((atividade) => (

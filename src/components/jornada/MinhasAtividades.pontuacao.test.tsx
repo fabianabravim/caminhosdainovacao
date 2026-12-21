@@ -15,8 +15,8 @@ vi.mock("@/components/jornada/EvidenciasFotograficas", () => ({ ConsultarEvidenc
 vi.mock("@/components/jornada/ParticipantesAtividade", () => ({ DetalhesParticipantesAtividade: () => null }));
 vi.mock("@/components/jornada/FormularioMapeamentoOportunidadesLacunas", () => ({ RespostasMapeamentoOportunidadesLacunas: () => null }));
 vi.mock("@/components/jornada/FormularioArticulacoesRealizadas", () => ({ RespostasArticulacao: () => null }));
-vi.mock("@tanstack/react-start", () => ({ useServerFn: () => participacoesRpc }));
-vi.mock("@/lib/ouvir.functions", () => ({ listarMinhasParticipacoesOuvir: participacoesRpc }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/ouvir.functions", () => ({ listarMinhasParticipacoesOuvir: participacoesRpc, listarEntrevistasOuvir: vi.fn(async () => []) }));
 
 afterEach(() => {
   cleanup();
@@ -111,8 +111,11 @@ describe("participações OUVIR no histórico", () => {
   it("exibe a participação aprovada como informação sem ação de abrir e sem duplicar XP", async () => {
     estado.participacoes = [participacao("00000000-0000-4000-8000-000000000001", "aprovada", "2026-12-12T12:00:00.000Z")];
     renderHistorico();
-    const linha = await screen.findByText("Entrevista com Gestores Públicos, cadastrada por Ana Autora · +100 XP · 12/12/2026");
+    const linha = await screen.findByRole("heading", { name: "Entrevista com Gestores Públicos, cadastrada por Ana Autora" });
     const item = linha.closest("li");
+    const celula = (coluna: string) => item?.querySelector(`[data-coluna="${coluna}"]`)?.textContent;
+    expect(celula("data")).toBe("12/12/2026");
+    expect(celula("status")).toBe("Aprovada+100 XP");
     expect(item?.querySelectorAll("button, a")).toHaveLength(0);
     expect(item?.textContent?.match(/\+100 XP/g)).toHaveLength(1);
     expect(item?.textContent).toContain("Participação");
@@ -121,7 +124,10 @@ describe("participações OUVIR no histórico", () => {
   it("exibe participação pendente sem XP", async () => {
     estado.participacoes = [participacao("00000000-0000-4000-8000-000000000002", "pendente_validacao", "2026-12-12T12:00:00.000Z")];
     renderHistorico();
-    expect(await screen.findByText("Entrevista com Gestores Públicos, cadastrada por Ana Autora · aguardando validação da Coordenação · 12/12/2026")).toBeTruthy();
+    const linha = await screen.findByRole("heading", { name: "Entrevista com Gestores Públicos, cadastrada por Ana Autora" });
+    const item = linha.closest("li");
+    expect(item?.querySelector('[data-coluna="data"]')?.textContent).toBe("12/12/2026");
+    expect(item?.querySelector('[data-coluna="status"]')?.textContent).toBe("Em validação");
     expect(screen.queryByText("+100 XP")).toBeNull();
   });
 

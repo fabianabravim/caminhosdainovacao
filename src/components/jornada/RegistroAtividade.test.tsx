@@ -34,6 +34,7 @@ vi.mock("@/lib/rascunhos.functions", () => ({ cancelarRascunhoFormulario: vi.fn(
 vi.mock("@/lib/ouvir.functions", () => ({
   listarResponsaveisEntrevistaOuvir: vi.fn(async () => []),
   listarMinhasParticipacoesOuvir: vi.fn(async () => []),
+  listarEntrevistasOuvir: vi.fn(async () => []),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   rpc: diretorio,
