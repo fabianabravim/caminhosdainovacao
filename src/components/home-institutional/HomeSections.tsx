@@ -16,29 +16,16 @@ import {
 import { PublicHeaderAccessButton } from "@/components/PublicHeaderAccessButton";
 import { dimensoes } from "./dimensoes";
 import { MediaSection } from "./MediaSection";
+import { IndicacoesGeograficasSection } from "./IndicacoesGeograficasSection";
+import { COMO_FUNCIONA_ROTA } from "./comoFuncionaRota";
+import { CONCEITOS_INOVACAO, DEFINICAO_INOVACAO, LEGENDA_INOVACAO, TITULO_DESDOBRAMENTOS_INOVACAO } from "./conceitosInovacao";
 import comunidade from "@/assets/home-institutional/comunidade.jpg";
 import caparao from "@/assets/home-institutional/caparao.jpg";
 import rioDoce from "@/assets/home-institutional/rio-doce.jpg";
 
-const conceitos = [
-  {
-    titulo: "Novas soluções",
-    texto: "Ideias que resolvem problemas de novas maneiras.",
-    Icon: Lightbulb,
-  },
-  {
-    titulo: "Melhores processos",
-    texto: "Novas formas de produzir, organizar e prestar serviços.",
-    Icon: Sprout,
-  },
-  { titulo: "Conexões", texto: "Pessoas e organizações trabalhando juntas.", Icon: Network },
-  {
-    titulo: "Território",
-    texto: "Soluções conectadas às necessidades e oportunidades locais.",
-    Icon: Landmark,
-  },
-  { titulo: "Impacto", texto: "Conhecimento transformado em desenvolvimento.", Icon: Rocket },
-] as const;
+// Textos em conceitosInovacao.ts (também usados pela Wiki); aqui só os ícones, na mesma ordem.
+const ICONES_CONCEITOS = [Lightbulb, Sprout, Network, Landmark, Rocket] as const;
+const conceitos = CONCEITOS_INOVACAO.map((conceito, indice) => ({ ...conceito, Icon: ICONES_CONCEITOS[indice]! }));
 
 const atores = [
   { nome: "Universidades", Icon: GraduationCap },
@@ -119,9 +106,7 @@ export function HomeSections({ territorialSection }: { territorialSection: React
               </h2>
               <div className="mt-7 max-w-xl space-y-5 text-lg leading-relaxed text-muted-foreground">
                 <p className="home-description inovacao-copy">
-                  {
-                    "Para o Caminhos da Inovação, inovar é a implementação de práticas, soluções, métodos ou processos novos que respondem a desafios reais e geram valor tangível e intangível para o território. Vai além da tecnologia, focando na transformação de ideias em ações de impacto social, econômico e cultural por meio da conexão entre os atores locais."
-                  }
+                  {DEFINICAO_INOVACAO}
                 </p>
               </div>
             </div>
@@ -134,14 +119,14 @@ export function HomeSections({ territorialSection }: { territorialSection: React
               />
               <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,color-mix(in_oklab,var(--brand-dark)_88%,transparent))]" />
               <p className="absolute bottom-5 left-5 max-w-xs text-xl font-semibold leading-tight text-primary-foreground">
-                A inovação ganha forma quando pessoas e territórios trabalham juntos.
+                {LEGENDA_INOVACAO}
               </p>
             </div>
           </div>
 
           <div className="mt-14">
             <p className="text-[0.7rem] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-              Desdobramentos do conceito
+              {TITULO_DESDOBRAMENTOS_INOVACAO}
             </p>
             <div className="mt-4 grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-5">
               {conceitos.map(({ titulo, texto, Icon }) => (
@@ -163,52 +148,10 @@ export function HomeSections({ territorialSection }: { territorialSection: React
         </div>
       </section>
       {territorialSection}
-      <section
-        id="potencialidades"
-        aria-labelledby="home-potential-title"
-        className="home-section-space bg-[var(--surface-2)] text-foreground"
-      >
-        <div className="mx-auto max-w-7xl px-5">
-          <h2
-            id="home-potential-title"
-            className="font-brand-condensed text-5xl font-semibold leading-[0.98] sm:text-6xl"
-          >
-            Potencialidades
-          </h2>
-          <p className="home-description mt-7 max-w-4xl text-lg leading-relaxed text-muted-foreground">
-            {
-              "Cada território possui características, saberes e oportunidades que podem impulsionar a inovação. Conheça as potencialidades regionais e as Indicações Geográficas que valorizam a identidade e o desenvolvimento do Espírito Santo."
-            }
-          </p>
-          <div className="home-potential-grid mt-8 grid gap-6 lg:mt-10 lg:grid-cols-2">
-            <article className="home-potential-card">
-              <div className="home-potential-heading">
-                <Sprout aria-hidden="true" />
-                <h3 className="text-2xl font-semibold">Potencialidades Regionais</h3>
-              </div>
-              <p className="home-description mt-5 text-base leading-relaxed text-muted-foreground">
-                {
-                  "As regiões capixabas possuem vocações, conhecimentos e oportunidades próprias. Conhecer essas potencialidades ajuda a identificar caminhos para fortalecer a inovação e promover o desenvolvimento dos territórios."
-                }
-              </p>
-            </article>
-            <article className="home-potential-card">
-              <div className="home-potential-heading">
-                <MapPin aria-hidden="true" />
-                <h3 className="text-2xl font-semibold">Indicações Geográficas Registradas</h3>
-              </div>
-              <p className="home-description mt-5 text-base leading-relaxed text-muted-foreground">
-                {
-                  "As Indicações Geográficas valorizam produtos associados à origem e à identidade de um território. Esse reconhecimento contribui para preservar tradições, fortalecer produtores e ampliar oportunidades de desenvolvimento regional."
-                }
-              </p>
-            </article>
-          </div>
-        </div>
-      </section>
-      <section id="conectores" className="bg-[var(--paper)] text-[color:var(--paper-foreground)]">
-        <div className="home-section-space mx-auto grid max-w-7xl gap-12 px-5 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
-          <div>
+      <IndicacoesGeograficasSection />
+      <section id="ecossistema" className="bg-[var(--paper)] text-[color:var(--paper-foreground)]">
+        <div className="home-section-space home-ecossistema-espaco mx-auto grid max-w-7xl gap-8 px-5 lg:grid-cols-[1.05fr_0.95fr] lg:items-center">
+          <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[color:var(--violet-mid)]">
               Ecossistema capixaba
             </p>
@@ -220,35 +163,36 @@ export function HomeSections({ territorialSection }: { territorialSection: React
                 "A inovação surge quando diferentes atores compartilham conhecimento, identificam oportunidades e constroem soluções juntos."
               }
             </p>
-            <div className="mt-8 grid grid-cols-2 gap-x-5 sm:grid-cols-4 lg:grid-cols-2">
+            <ul className="home-ecossistema-atores" aria-label="Atores do ecossistema de inovação capixaba">
               {atores.map(({ nome, Icon }) => (
-                <div
-                  key={nome}
-                  className="grid min-w-0 grid-cols-[2.25rem_minmax(0,1fr)] items-center gap-2 border-t border-primary/15 py-3"
-                >
-                  <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary">
-                    <Icon className="h-4 w-4" />
-                  </span>
-                  <span className="text-sm font-medium leading-5">{nome}</span>
-                </div>
+                <li key={nome} className="home-ecossistema-ator">
+                  <Icon className="home-ecossistema-ator-icone" aria-hidden="true" focusable="false" />
+                  <span>{nome}</span>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
           <div className="home-territory-photos">
             <div className="home-photo-frame">
               <img
                 src={caparao}
                 alt="Paisagem do território capixaba"
+                width={1200}
+                height={800}
                 className="h-full w-full object-cover"
                 loading="lazy"
+                decoding="async"
               />
             </div>
             <div className="home-photo-frame">
               <img
                 src={rioDoce}
                 alt="Cidade e território no Espírito Santo"
+                width={1200}
+                height={800}
                 className="h-full w-full object-cover"
                 loading="lazy"
+                decoding="async"
               />
             </div>
           </div>
@@ -260,12 +204,12 @@ export function HomeSections({ territorialSection }: { territorialSection: React
         className="relative overflow-hidden bg-[var(--brand-dark)] text-primary-foreground"
       >
         <div className="home-rota-intro relative">
-          <div className="home-section-space mx-auto grid max-w-7xl gap-10 px-5 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:gap-16">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[color:var(--brand-dark)]">
+          <div className="home-section-space home-rota-grade mx-auto grid max-w-7xl gap-6 px-5">
+            <div className="home-rota-marca min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[color:var(--violet-mid)]">
                 Caminhos da Inovação
               </p>
-              <h2 id="home-rota-title" className="home-rota-brand mt-5">
+              <div className="home-rota-brand mt-5">
                 <img
                   src="/assets/Logo ROTA da Inovação em Roxo e Dourado.png"
                   alt="ROTA da Inovação"
@@ -274,19 +218,33 @@ export function HomeSections({ territorialSection }: { territorialSection: React
                   className="home-rota-logo"
                   loading="lazy"
                 />
-              </h2>
-              <p className="mt-5 text-xl font-semibold leading-relaxed text-[color:var(--brand-dark)]">
-                {"Reconhecer. Ouvir. Traduzir. Articular."}
-              </p>
+              </div>
             </div>
             <div className="home-rota-copy min-w-0">
-              <p className="home-description max-w-3xl text-lg leading-relaxed text-[color:var(--brand-dark)]">
+              <h2
+                id="home-rota-title"
+                className="home-rota-titulo font-brand-condensed font-semibold text-foreground"
+              >
+                {COMO_FUNCIONA_ROTA.titulo}
+              </h2>
+              <p className="home-description mt-7 max-w-3xl text-lg leading-relaxed text-muted-foreground">
                 {
                   "Entre na Jornada da Inovação Capixaba e ajude a revelar, fortalecer e transformar o ecossistema de inovação do seu território. O Conector reconhece o território, ouve seus atores, traduz suas percepções em conhecimento para o projeto e articula relações que contribuem para a inovação."
                 }
               </p>
+              <dl className="mt-8 grid max-w-3xl gap-5" data-rota-pontos>
+                {COMO_FUNCIONA_ROTA.pontos.map((ponto) => (
+                  <div key={ponto.id} className="min-w-0 border-t border-primary/15 pt-4" data-ponto-rota={ponto.id}>
+                    <dt className="text-base font-semibold leading-tight text-foreground">{ponto.termo}</dt>
+                    <dd className="mt-2 text-base leading-relaxed text-muted-foreground">{ponto.texto}</dd>
+                  </div>
+                ))}
+              </dl>
               <PublicHeaderAccessButton className="mt-7" />
             </div>
+            <p className="home-rota-lema min-w-0 text-xl font-semibold leading-relaxed text-[color:var(--brand-dark)]">
+              {"Reconhecer. Ouvir. Traduzir. Articular."}
+            </p>
           </div>
         </div>
         <div className="relative">
@@ -313,12 +271,6 @@ export function HomeSections({ territorialSection }: { territorialSection: React
                   </div>
                 </article>
               ))}
-            </div>
-            <div className="mt-12">
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary-foreground/75">
-                Uma jornada coletiva
-              </p>
-              <PublicHeaderAccessButton className="mt-5" />
             </div>
           </div>
         </div>

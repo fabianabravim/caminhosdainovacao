@@ -14,6 +14,7 @@ import appCss from "../styles.css?url";
 import { JornadaProvider } from "@/context/JornadaContext";
 import { supabase } from "@/integrations/supabase/client";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { COR_TEMA, LINKS_ICONES, META_COMPARTILHAMENTO } from "@/lib/metaCompartilhamento";
 
 function NotFoundComponent() {
   return (
@@ -87,9 +88,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           "Plataforma de inteligência territorial gamificada do IJSN e do Governo do Espírito Santo.",
       },
       { name: "author", content: "Instituto Jones dos Santos Neves (IJSN)" },
-      { name: "theme-color", content: "#463868" },
+      { name: "theme-color", content: COR_TEMA },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      ...META_COMPARTILHAMENTO,
     ],
     links: [
       {
@@ -103,7 +105,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         type: "font/ttf",
         crossOrigin: "anonymous",
       },
-      { rel: "icon", href: "/favicon.png", type: "image/png" },
+      ...LINKS_ICONES,
     ],
   }),
   shellComponent: RootShell,

@@ -36,8 +36,11 @@ import { Route as AuthenticatedRelatoriosRouteImport } from './routes/_authentic
 import { Route as ApiEvidenciasFotograficasRouteImport } from './routes/api/evidencias-fotograficas'
 import { Route as AuthenticatedCoordenacaoRankingRouteImport } from './routes/_authenticated/coordenacao.ranking'
 import { Route as AuthenticatedTerritorioNucleoIdRouteImport } from './routes/_authenticated/territorio.$nucleoId'
+import { Route as AuthenticatedWikiIndexRouteImport } from './routes/_authenticated/wiki.index'
 import { Route as AuthenticatedCoordenacaoConectorConectorIdRouteImport } from './routes/_authenticated/coordenacao.conector.$conectorId'
 import { Route as AuthenticatedCoordenacaoNucleoNucleoIdRouteImport } from './routes/_authenticated/coordenacao.nucleo.$nucleoId'
+import { Route as AuthenticatedWikiSecaoIndexRouteImport } from './routes/_authenticated/wiki.$secao.index'
+import { Route as AuthenticatedWikiSecaoArtigoRouteImport } from './routes/_authenticated/wiki.$secao.$artigo'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -185,6 +188,11 @@ const AuthenticatedTerritorioNucleoIdRoute =
     path: '/territorio/$nucleoId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedWikiIndexRoute = AuthenticatedWikiIndexRouteImport.update({
+  id: '/wiki/',
+  path: '/wiki/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCoordenacaoConectorConectorIdRoute =
   AuthenticatedCoordenacaoConectorConectorIdRouteImport.update({
     id: '/conector/$conectorId',
@@ -196,6 +204,18 @@ const AuthenticatedCoordenacaoNucleoNucleoIdRoute =
     id: '/nucleo/$nucleoId',
     path: '/nucleo/$nucleoId',
     getParentRoute: () => AuthenticatedCoordenacaoRoute,
+  } as any)
+const AuthenticatedWikiSecaoIndexRoute =
+  AuthenticatedWikiSecaoIndexRouteImport.update({
+    id: '/wiki/$secao/',
+    path: '/wiki/$secao/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedWikiSecaoArtigoRoute =
+  AuthenticatedWikiSecaoArtigoRouteImport.update({
+    id: '/wiki/$secao/$artigo',
+    path: '/wiki/$secao/$artigo',
+    getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -225,8 +245,11 @@ export interface FileRoutesByFullPath {
   '/api/evidencias-fotograficas': typeof ApiEvidenciasFotograficasRoute
   '/coordenacao/ranking': typeof AuthenticatedCoordenacaoRankingRoute
   '/territorio/$nucleoId': typeof AuthenticatedTerritorioNucleoIdRoute
+  '/wiki/': typeof AuthenticatedWikiIndexRoute
   '/coordenacao/conector/$conectorId': typeof AuthenticatedCoordenacaoConectorConectorIdRoute
   '/coordenacao/nucleo/$nucleoId': typeof AuthenticatedCoordenacaoNucleoNucleoIdRoute
+  '/wiki/$secao/$artigo': typeof AuthenticatedWikiSecaoArtigoRoute
+  '/wiki/$secao/': typeof AuthenticatedWikiSecaoIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -255,8 +278,11 @@ export interface FileRoutesByTo {
   '/api/evidencias-fotograficas': typeof ApiEvidenciasFotograficasRoute
   '/coordenacao/ranking': typeof AuthenticatedCoordenacaoRankingRoute
   '/territorio/$nucleoId': typeof AuthenticatedTerritorioNucleoIdRoute
+  '/wiki': typeof AuthenticatedWikiIndexRoute
   '/coordenacao/conector/$conectorId': typeof AuthenticatedCoordenacaoConectorConectorIdRoute
   '/coordenacao/nucleo/$nucleoId': typeof AuthenticatedCoordenacaoNucleoNucleoIdRoute
+  '/wiki/$secao/$artigo': typeof AuthenticatedWikiSecaoArtigoRoute
+  '/wiki/$secao': typeof AuthenticatedWikiSecaoIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -287,8 +313,11 @@ export interface FileRoutesById {
   '/api/evidencias-fotograficas': typeof ApiEvidenciasFotograficasRoute
   '/_authenticated/coordenacao/ranking': typeof AuthenticatedCoordenacaoRankingRoute
   '/_authenticated/territorio/$nucleoId': typeof AuthenticatedTerritorioNucleoIdRoute
+  '/_authenticated/wiki/': typeof AuthenticatedWikiIndexRoute
   '/_authenticated/coordenacao/conector/$conectorId': typeof AuthenticatedCoordenacaoConectorConectorIdRoute
   '/_authenticated/coordenacao/nucleo/$nucleoId': typeof AuthenticatedCoordenacaoNucleoNucleoIdRoute
+  '/_authenticated/wiki/$secao/$artigo': typeof AuthenticatedWikiSecaoArtigoRoute
+  '/_authenticated/wiki/$secao/': typeof AuthenticatedWikiSecaoIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -319,8 +348,11 @@ export interface FileRouteTypes {
     | '/api/evidencias-fotograficas'
     | '/coordenacao/ranking'
     | '/territorio/$nucleoId'
+    | '/wiki/'
     | '/coordenacao/conector/$conectorId'
     | '/coordenacao/nucleo/$nucleoId'
+    | '/wiki/$secao/$artigo'
+    | '/wiki/$secao/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -349,8 +381,11 @@ export interface FileRouteTypes {
     | '/api/evidencias-fotograficas'
     | '/coordenacao/ranking'
     | '/territorio/$nucleoId'
+    | '/wiki'
     | '/coordenacao/conector/$conectorId'
     | '/coordenacao/nucleo/$nucleoId'
+    | '/wiki/$secao/$artigo'
+    | '/wiki/$secao'
   id:
     | '__root__'
     | '/'
@@ -380,8 +415,11 @@ export interface FileRouteTypes {
     | '/api/evidencias-fotograficas'
     | '/_authenticated/coordenacao/ranking'
     | '/_authenticated/territorio/$nucleoId'
+    | '/_authenticated/wiki/'
     | '/_authenticated/coordenacao/conector/$conectorId'
     | '/_authenticated/coordenacao/nucleo/$nucleoId'
+    | '/_authenticated/wiki/$secao/$artigo'
+    | '/_authenticated/wiki/$secao/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -587,6 +625,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTerritorioNucleoIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/wiki/': {
+      id: '/_authenticated/wiki/'
+      path: '/wiki'
+      fullPath: '/wiki/'
+      preLoaderRoute: typeof AuthenticatedWikiIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/coordenacao/conector/$conectorId': {
       id: '/_authenticated/coordenacao/conector/$conectorId'
       path: '/conector/$conectorId'
@@ -600,6 +645,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/coordenacao/nucleo/$nucleoId'
       preLoaderRoute: typeof AuthenticatedCoordenacaoNucleoNucleoIdRouteImport
       parentRoute: typeof AuthenticatedCoordenacaoRoute
+    }
+    '/_authenticated/wiki/$secao/': {
+      id: '/_authenticated/wiki/$secao/'
+      path: '/wiki/$secao'
+      fullPath: '/wiki/$secao/'
+      preLoaderRoute: typeof AuthenticatedWikiSecaoIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/wiki/$secao/$artigo': {
+      id: '/_authenticated/wiki/$secao/$artigo'
+      path: '/wiki/$secao/$artigo'
+      fullPath: '/wiki/$secao/$artigo'
+      preLoaderRoute: typeof AuthenticatedWikiSecaoArtigoRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
   }
 }
@@ -642,6 +701,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedPerfilRoute: typeof AuthenticatedPerfilRoute
   AuthenticatedRelatoriosRoute: typeof AuthenticatedRelatoriosRoute
   AuthenticatedTerritorioNucleoIdRoute: typeof AuthenticatedTerritorioNucleoIdRoute
+  AuthenticatedWikiIndexRoute: typeof AuthenticatedWikiIndexRoute
+  AuthenticatedWikiSecaoArtigoRoute: typeof AuthenticatedWikiSecaoArtigoRoute
+  AuthenticatedWikiSecaoIndexRoute: typeof AuthenticatedWikiSecaoIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -664,6 +726,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedPerfilRoute: AuthenticatedPerfilRoute,
   AuthenticatedRelatoriosRoute: AuthenticatedRelatoriosRoute,
   AuthenticatedTerritorioNucleoIdRoute: AuthenticatedTerritorioNucleoIdRoute,
+  AuthenticatedWikiIndexRoute: AuthenticatedWikiIndexRoute,
+  AuthenticatedWikiSecaoArtigoRoute: AuthenticatedWikiSecaoArtigoRoute,
+  AuthenticatedWikiSecaoIndexRoute: AuthenticatedWikiSecaoIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

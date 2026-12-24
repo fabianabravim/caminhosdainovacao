@@ -173,3 +173,40 @@ it("hides the back action on the Coordination overview", async () => {
   const { container } = render(<QueryClientProvider client={queryClient}><AppShell titulo="Overview" mostrarPontos={false} cabecalhoCoordenacao><div /></AppShell></QueryClientProvider>);
   expect(container.querySelector("main > div")?.className).toBe("hidden");
 });
+it.each([
+  { perfil: "CONECTOR", mostrarPontos: true, cabecalhoCoordenacao: false },
+  { perfil: "COORDENACAO", mostrarPontos: false, cabecalhoCoordenacao: true },
+  { perfil: "ADMINISTRADOR", mostrarPontos: false, cabecalhoCoordenacao: true },
+])("mostra 'Wiki da Inovação' e 'Reportar problema' no menu do perfil para $perfil", async ({ perfil, mostrarPontos, cabecalhoCoordenacao }) => {
+  const { LINK_REPORTAR_PROBLEMA } = await import("@/config/feedback");
+  getSession.mockResolvedValue({ data: { session: { user: { id: perfil } } } });
+  onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
+  setMeuNucleo.mockReturnValue({ perfil: { perfil, nome: "Pessoa Teste", userId: perfil }, pontuacaoConector: 0 });
+  const queryClient = new QueryClient();
+  const { container } = render(
+    <QueryClientProvider client={queryClient}>
+      <AppShell titulo="Área" mostrarPontos={mostrarPontos} cabecalhoCoordenacao={cabecalhoCoordenacao}><div /></AppShell>
+    </QueryClientProvider>,
+  );
+
+  const usuario = userEvent.setup();
+  await usuario.click(await screen.findByRole("button", { name: "Menu do perfil" }));
+  const item = await screen.findByRole("menuitem", { name: "Reportar problema (abre em nova aba)" });
+  expect(item.tagName).toBe("A");
+  expect(item.getAttribute("href")).toBe(LINK_REPORTAR_PROBLEMA);
+  expect(item.getAttribute("target")).toBe("_blank");
+  expect(item.getAttribute("rel")).toBe("noopener noreferrer");
+  expect(item.className).toContain("min-h-11");
+  expect(item.className).toContain("focus-visible:ring-2");
+  expect(item.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  const itens = screen.getAllByRole("menuitem").map((el) => el.textContent?.trim());
+  expect(itens).toEqual(["Meu perfil", "Wiki da Inovação", "Reportar problema", "Sair"]);
+  const wiki = screen.getByRole("menuitem", { name: "Wiki da Inovação" });
+  expect(wiki.tagName).toBe("A");
+  expect(wiki.getAttribute("to")).toBe("/wiki");
+  expect(wiki.getAttribute("href")).not.toBe("#");
+  expect(wiki.className).toContain("min-h-11");
+  expect(wiki.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  expect(document.querySelectorAll('a[href="#"]')).toHaveLength(0);
+  expect(container.querySelectorAll('a[href="#"]')).toHaveLength(0);
+});

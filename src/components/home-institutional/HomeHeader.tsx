@@ -7,9 +7,9 @@ import { Button } from "@/components/ui/button";
 const sections = [
   ["#inicio", "Início"],
   ["#sobre", "Sobre o Projeto"],
-  ["#jornada", "Nossa ROTA"],
+  ["#jornada", "A ROTA"],
   ["#territorios", "Territórios"],
-  ["#conectores", "Inovação em Ação"],
+  ["#ecossistema", "Ecossistema"],
 ] as const;
 
 export function HomeHeader(_props: { onPresentation?: (() => void) | undefined }) {
@@ -73,7 +73,7 @@ export function HomeHeader(_props: { onPresentation?: (() => void) | undefined }
         ))}
         <Button asChild variant="outline" size="sm" className="home-menu-rota">
           <Link to="/rota-da-inovacao" onClick={() => setMenuAberto(false)}>
-            ROTA da Inovação
+            Guia do Conector
           </Link>
         </Button>
         <PublicHeaderAccessButton className="home-menu-jornada" />

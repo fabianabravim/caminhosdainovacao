@@ -32,9 +32,9 @@ export function InstitutionalFooter({ homeAnchors = false }: { homeAnchors?: boo
             </p>
             <ul className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 text-sm leading-6 sm:gap-x-10">
               {[
-                { hash: "sobre", label: "O Projeto" },
+                { hash: "sobre", label: "Sobre o Projeto" },
                 { hash: "inovacao", label: "O que é inovação?" },
-                { hash: "territorios", label: "Mapa da Inovação" },
+                { hash: "territorios", label: "Territórios" },
                 { hash: "na-midia", label: "Na Mídia" },
               ].map((n) => (
                 <li key={n.hash} className="min-w-0">
