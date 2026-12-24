@@ -354,7 +354,7 @@
   min-height: 40px;
   justify-content: flex-start;
 }
-.home-institutional :is(#sobre, #jornada, #territorios, #conectores) {
+.home-institutional :is(#sobre, #jornada, #territorios, #ecossistema) {
   scroll-margin-top: 88px;
 }
 @media (min-width: 1280px) {
@@ -488,7 +488,7 @@
 }
 
 /* Additional official Home sections use the same fixed-header anchor clearance. */
-.home-institutional :is(#inovacao, #potencialidades, #na-midia) {
+.home-institutional :is(#inovacao, #indicacoes-geograficas, #na-midia) {
   scroll-margin-top: 88px;
 }
 
@@ -528,12 +528,6 @@
   word-break: normal;
   white-space: normal;
 }
-.home-institutional #jornada .home-rota-copy > .home-description {
-  text-align: justify;
-  text-align-last: left;
-  -webkit-hyphens: none;
-  hyphens: none;
-}
 .home-institutional #inicio .home-description {
   text-align: left;
   -webkit-hyphens: none;
@@ -561,7 +555,7 @@
 }
 
 /* Short project summaries stay left aligned; justify only the wider introduction. */
-.home-institutional #sobre .home-description {
+.home-institutional :is(#sobre, #jornada) .home-description {
   text-align: left;
   text-align-last: left;
   -webkit-hyphens: none;
@@ -573,41 +567,328 @@
   hyphens: none;
 }
 @media (min-width: 768px) {
-  .home-institutional #sobre .home-description {
+  .home-institutional :is(#sobre, #jornada) .home-description {
     text-align: justify;
   }
 }
 
-/* Institutional cards and a continuous light introduction for the original ROTA logo. */
-.home-institutional #potencialidades .home-description {
+/* Indicações Geográficas (Radar INPI): cartão das IGs e selo de fonte. */
+.home-institutional #indicacoes-geograficas .home-description {
   text-align: left;
   text-align-last: left;
   -webkit-hyphens: none;
   hyphens: none;
 }
-.home-institutional #potencialidades .home-potential-card > p {
-  max-width: 65ch;
+@media (max-width: 639px) {
+  .home-institutional #indicacoes-geograficas #home-ig-title {
+    font-size: clamp(2rem, 11vw, 3rem);
+  }
 }
-.home-institutional #potencialidades .home-potential-heading h3 {
+/* Cartão das IGs. Abaixo de 1024px: coluna única. A partir de 1024px: faixa superior
+   (título + texto | indicadores) e faixa inferior com os minicartões em largura total. */
+.home-institutional .home-pi-ig {
+  min-width: 0;
+  margin-top: 32px;
+  padding: 20px;
+  border: 1px solid color-mix(in oklab, var(--brand-primary) 18%, white);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px color-mix(in oklab, var(--brand-dark) 4%, transparent),
+    0 18px 44px -34px color-mix(in oklab, var(--brand-dark) 28%, transparent);
+}
+@media (min-width: 640px) {
+  .home-institutional .home-pi-ig {
+    padding: 24px;
+  }
+}
+@media (min-width: 1024px) {
+  .home-institutional .home-pi-ig {
+    margin-top: 40px;
+    padding: 32px;
+  }
+}
+.home-institutional .home-pi-ig-corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+@media (min-width: 1024px) {
+  .home-institutional .home-pi-ig-corpo {
+    gap: 32px;
+  }
+}
+.home-institutional .home-pi-ig-intro {
+  min-width: 0;
+}
+.home-institutional :is(.home-pi-ig-apresentacao, .home-pi-ig-numeros) {
+  min-width: 0;
+}
+@media (min-width: 1024px) {
+  .home-institutional .home-pi-ig-intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 40px;
+    align-items: center;
+  }
+  .home-institutional .home-pi-ig-numeros .home-pi-ig-indicadores {
+    margin-top: 0;
+  }
+}
+.home-institutional .home-pi-ig-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.home-institutional .home-pi-ig-heading svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  margin-top: 4px;
+  color: var(--brand-secondary);
+}
+.home-institutional .home-pi-ig-heading h3 {
   font-size: 22px;
+  font-weight: 600;
   line-height: 1.3;
   text-wrap: balance;
 }
 @media (min-width: 640px) {
-  .home-institutional #potencialidades .home-potential-heading h3 {
+  .home-institutional .home-pi-ig-heading h3 {
     font-size: 24px;
   }
 }
-.home-institutional #potencialidades .home-potential-card {
-  padding: 24px;
-  border: 1px solid color-mix(in oklab, var(--brand-primary) 18%, white);
-  border-radius: 12px;
-  background: var(--surface);
+.home-institutional .home-pi-ig-texto {
+  max-width: 65ch;
+  margin-top: 16px;
+  font-size: 16px;
+  line-height: 1.625;
+  color: var(--muted-foreground);
 }
-@media (max-width: 639px) {
-  .home-institutional #potencialidades #home-potential-title {
-    font-size: clamp(2rem, 11vw, 3rem);
+/* Indicadores 11 / 9 / 2: coluna única no celular, 3 lado a lado a partir de 480px. */
+.home-institutional .home-pi-ig-indicadores {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 20px;
+}
+@media (min-width: 480px) {
+  .home-institutional .home-pi-ig-indicadores {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
   }
+}
+.home-institutional .home-pi-ig-indicador {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in oklab, var(--brand-primary) 14%, white);
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--surface) 96%, var(--brand-secondary));
+}
+@media (min-width: 480px) {
+  .home-institutional .home-pi-ig-indicador {
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px;
+  }
+}
+.home-institutional .home-pi-ig-indicador-valor {
+  flex-shrink: 0;
+  min-width: 2ch;
+  font-size: 36px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--brand-secondary);
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 1024px) {
+  .home-institutional .home-pi-ig-indicador-valor {
+    font-size: 44px;
+  }
+}
+.home-institutional .home-pi-ig-indicador-rotulo {
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--foreground);
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.home-institutional .home-pi-ig-alimentos {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+/* Lista das IGs: uma única <ul>. Abaixo de 768px só aparece expandida pelo botão;
+   a partir de 768px fica sempre visível e o botão some (só CSS, sem detectar largura em JS). */
+.home-institutional .home-pi-ig-colecao {
+  min-width: 0;
+}
+.home-institutional .home-pi-ig-alternar {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--brand-secondary);
+  cursor: pointer;
+}
+.home-institutional .home-pi-ig-alternar:focus-visible {
+  outline: 2px solid var(--brand-secondary);
+  outline-offset: 2px;
+}
+.home-institutional .home-pi-ig-chevron {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  transition: transform 150ms ease;
+}
+.home-institutional .home-pi-ig-alternar[aria-expanded="true"] .home-pi-ig-chevron {
+  transform: rotate(180deg);
+}
+.home-institutional .home-pi-ig-lista {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: 1fr; /* mesma altura nos 11 minicartões */
+  gap: 10px;
+  margin-top: 8px;
+}
+.home-institutional .home-pi-ig-lista[data-expandida="false"] {
+  display: none;
+}
+@media (min-width: 480px) {
+  .home-institutional .home-pi-ig-lista {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+@media (min-width: 768px) {
+  .home-institutional .home-pi-ig-alternar {
+    display: none;
+  }
+  .home-institutional .home-pi-ig-lista,
+  .home-institutional .home-pi-ig-lista[data-expandida="false"] {
+    display: grid;
+    margin-top: 0;
+  }
+}
+/* Faixa inferior: 3 colunas em ~1024-1279px e 4 a partir de ~1280px, pela largura do contêiner. */
+@media (min-width: 1024px) {
+  .home-institutional .home-pi-ig-lista {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+}
+.home-institutional .home-pi-ig-item {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in oklab, var(--brand-primary) 14%, white);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+/* Ícone ilustrativo (ou imagem local) em quadrado suave de 40px, ao lado do nome. */
+.home-institutional .home-pi-ig-visual {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--brand-secondary) 12%, white);
+  color: var(--brand-secondary);
+}
+.home-institutional .home-pi-ig-visual svg {
+  width: 22px;
+  height: 22px;
+}
+.home-institutional .home-pi-ig-visual--imagem img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.home-institutional .home-pi-ig-info {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+.home-institutional .home-pi-ig-credito {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+.home-institutional .home-pi-ig-nome {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--brand-dark);
+}
+.home-institutional .home-pi-ig-produto {
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--foreground);
+}
+/* Só o selo do tipo, alinhado à esquerda sob o produto (o ano não é exibido). */
+.home-institutional .home-pi-ig-meta {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 8px;
+}
+.home-institutional .home-pi-ig-selo {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.home-institutional .home-pi-ig-selo--procedencia {
+  border: 1px solid color-mix(in oklab, var(--brand-secondary) 45%, white);
+  color: var(--brand-secondary);
+  background: transparent;
+}
+.home-institutional .home-pi-ig-selo--origem {
+  border: 1px solid var(--brand-secondary);
+  color: var(--brand-dark);
+  background: color-mix(in oklab, var(--brand-secondary) 14%, white);
+}
+/* Fonte como rodapé do cartão. */
+.home-institutional .home-pi-ig-rodape {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid color-mix(in oklab, var(--brand-primary) 14%, white);
+}
+.home-institutional #indicacoes-geograficas .home-pi-source {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.home-institutional .home-pi-source-link {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.home-institutional .home-pi-source-link:focus-visible {
+  outline: 2px solid var(--brand-secondary);
+  outline-offset: 2px;
 }
 .home-institutional #jornada .home-rota-intro {
   background: var(--surface-2);
@@ -630,52 +911,106 @@
     width: 328px;
   }
 }
+/* "Como funciona a ROTA": celular em coluna única (logo, título, parágrafo, pontos, botão, lema);
+   desktop com o texto à direita do logo e o lema abaixo do logo. Tipografia vem das mesmas
+   classes de #sobre/#ecossistema. */
+/* Título explicativo: mesma família, peso e cor dos h2 de abertura, porém menor
+   (24px em 320px → 32px a partir de ~1440px), acima do parágrafo (18px). */
+.home-institutional #jornada .home-rota-titulo {
+  font-size: clamp(1.5rem, 1.35rem + 0.75vw, 2rem);
+  line-height: 1.2;
+  margin: 0;
+}
+.home-institutional #jornada .home-rota-titulo + .home-description {
+  margin-top: 16px;
+}
 @media (min-width: 1024px) {
-  .home-institutional #potencialidades .home-potential-card {
-    padding: 28px;
-    display: grid;
-    grid-row: span 2;
-    grid-template-rows: subgrid;
+  .home-institutional #jornada .home-rota-grade {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-areas:
+      "marca texto"
+      "lema texto";
+    grid-template-rows: auto 1fr;
+    column-gap: 64px;
     row-gap: 20px;
+    align-items: start;
   }
-  .home-institutional #potencialidades .home-potential-card > p {
-    margin-top: 0;
+  .home-institutional #jornada .home-rota-marca {
+    grid-area: marca;
+  }
+  .home-institutional #jornada .home-rota-copy {
+    grid-area: texto;
+  }
+  .home-institutional #jornada .home-rota-lema {
+    grid-area: lema;
   }
 }
-.home-institutional .home-potential-heading {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-.home-institutional .home-potential-heading svg {
-  width: 22px;
-  height: 22px;
-  flex-shrink: 0;
-  margin-top: 4px;
-  color: var(--brand-secondary);
-}
+/* Ecossistema (#ecossistema): fotos baixas, lado a lado a partir de 768px */
 .home-institutional .home-territory-photos {
   display: grid;
   align-items: start;
   gap: 16px;
+  min-width: 0;
 }
 .home-institutional .home-photo-frame {
-  aspect-ratio: 3 / 2;
+  aspect-ratio: 16 / 9;
+  max-height: 180px;
   overflow: hidden;
   border-radius: 8px;
 }
-@media (min-width: 640px) {
+@media (min-width: 768px) {
   .home-institutional .home-territory-photos {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .home-institutional .home-photo-frame {
-    aspect-ratio: 4 / 3;
+    aspect-ratio: 3 / 2;
+    max-height: 260px;
+  }
+}
+/* Espaçamento da seção um degrau abaixo de .home-section-space (40/48/64px). */
+.home-institutional .home-section-space.home-ecossistema-espaco {
+  padding-block: 40px;
+}
+@media (min-width: 640px) {
+  .home-institutional .home-section-space.home-ecossistema-espaco {
+    padding-block: 48px;
   }
 }
 @media (min-width: 1024px) {
-  .home-institutional .home-photo-frame + .home-photo-frame {
-    margin-top: 32px;
+  .home-institutional .home-section-space.home-ecossistema-espaco {
+    padding-block: 64px;
   }
+}
+/* Atores: fila de etiquetas que quebra linha */
+.home-institutional .home-ecossistema-atores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.home-institutional .home-ecossistema-ator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.home-institutional .home-ecossistema-ator-icone {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--primary);
 }
 .home-institutional #na-midia .social-instagram-embed iframe {
   min-width: 0 !important;
@@ -1004,5 +1339,55 @@
   .home-institutional #territorios .home-territory-map {
     width: 100%;
     max-width: 384px;
+  }
+}
+
+/* Glossário curto abaixo da faixa de números do herói */
+.home-institutional .home-glossario {
+  position: relative;
+  background: var(--brand-dark);
+  color: var(--primary-foreground);
+}
+.home-institutional .home-glossario-conteudo {
+  margin-inline: auto;
+  max-width: 80rem;
+  padding: 20px 20px 24px;
+}
+.home-institutional .home-glossario-titulo {
+  margin: 0 0 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--primary-foreground) 72%, var(--brand-dark));
+}
+.home-institutional .home-glossario-lista {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  margin: 0;
+}
+.home-institutional .home-glossario-item {
+  min-width: 0;
+}
+.home-institutional .home-glossario-termo {
+  font-weight: 700;
+  font-size: 1rem;
+  color: var(--energy);
+}
+.home-institutional .home-glossario-definicao {
+  margin: 2px 0 0;
+  font-size: 1rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color: color-mix(in oklab, var(--primary-foreground) 90%, var(--brand-dark));
+}
+@media (min-width: 768px) {
+  .home-institutional .home-glossario-lista {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px;
+  }
+  .home-institutional .home-glossario-definicao {
+    font-size: 0.9375rem;
   }
 }

@@ -55,7 +55,7 @@ export function SiteLayout({ children, headerVariant = "portal", onHomePresentat
               </a>
             ))}
             <Button asChild variant="outline" className="border-gold bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
-              <Link to="/rota-da-inovacao"><RouteIcon aria-hidden />ROTA da Inovação</Link>
+              <Link to="/rota-da-inovacao"><RouteIcon aria-hidden />Guia do Conector</Link>
             </Button>
             <RotaAccessButton />
             </>}
@@ -78,7 +78,7 @@ export function SiteLayout({ children, headerVariant = "portal", onHomePresentat
               </a>
             ))}
             <Button asChild variant="outline" className="self-start border-gold bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground">
-              <Link to="/rota-da-inovacao" onClick={() => setOpen(false)}><RouteIcon aria-hidden />ROTA da Inovação</Link>
+              <Link to="/rota-da-inovacao" onClick={() => setOpen(false)}><RouteIcon aria-hidden />Guia do Conector</Link>
             </Button>
             <RotaAccessButton className="mt-2 self-start" />
             </>}

@@ -1,10 +1,11 @@
 import { Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, ChevronDown, LogOut, UserRound } from "lucide-react";
+import { ArrowLeft, BookOpen, ChevronDown, LogOut, UserRound } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { BottomNav } from "@/components/BottomNav";
 import { LinkAdministracao } from "@/components/LinkAdministracao";
+import { ItemReportarProblema } from "@/components/ItemReportarProblema";
 import { Celebracao } from "@/components/Celebracao";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
@@ -183,6 +184,8 @@ export function AppShell({
                   <span className="mt-1 block font-normal text-muted-foreground">{pontos.toLocaleString("pt-BR")} pts</span>
                 </DropdownMenuLabel>
                 <DropdownMenuItem asChild><Link to="/perfil"><UserRound /> Meu perfil</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild className="min-h-11 sm:min-h-0"><Link to="/wiki"><BookOpen aria-hidden="true" /> Wiki da Inovação</Link></DropdownMenuItem>
+                <ItemReportarProblema />
                 <DropdownMenuSeparator />
                 <DropdownMenuItem disabled={saindo} className="text-destructive focus:text-destructive" onSelect={(evento) => { evento.preventDefault(); void encerrarSessao(); }}>
                   <LogOut /> {saindo ? "Saindo…" : "Sair"}

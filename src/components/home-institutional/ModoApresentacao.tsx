@@ -95,7 +95,7 @@ export function ModoApresentacao({ onSair }: { onSair: () => void }) {
       case 5:
         return { titulo: "Uma rede de inovação está sendo revelada.", sub: "" };
       case 6:
-        return { titulo: "", sub: "Núcleos territoriais" };
+        return { titulo: "", sub: "Núcleos Territoriais" };
       default:
         return {
           titulo: "RECONHECER. OUVIR. TRADUZIR. ARTICULAR.",

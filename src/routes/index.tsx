@@ -6,6 +6,8 @@ import { HomeSections } from "@/components/home-institutional/HomeSections";
 import { MapaVivo } from "@/components/home-institutional/MapaVivo";
 import { ModoApresentacao } from "@/components/home-institutional/ModoApresentacao";
 import { TerritoriosSection } from "@/components/home-institutional/TerritoriosSection";
+import { FaixaIndicadoresHero } from "@/components/home-institutional/FaixaIndicadoresHero";
+import { BlocoGlossarioHome } from "@/components/home-institutional/BlocoGlossarioHome";
 import { nucleoMap } from "@/components/home-institutional/nucleos";
 import { useHeroMapInteraction } from "@/components/home-institutional/useHeroMapInteraction";
 import { Button } from "@/components/ui/button";
@@ -26,6 +28,14 @@ export const Route = createFileRoute("/")({
       },
       {
         property: "og:description",
+        content: "Reconhecer. Ouvir. Traduzir. Articular.",
+      },
+      {
+        name: "twitter:title",
+        content: "Caminhos da Inovação — A inovação capixaba está em movimento",
+      },
+      {
+        name: "twitter:description",
         content: "Reconhecer. Ouvir. Traduzir. Articular.",
       },
       { property: "og:type", content: "website" },
@@ -70,7 +80,7 @@ function Home() {
 
   useEffect(() => {
     const sectionId = window.location.hash.slice(1);
-    if (!["sobre", "inovacao", "potencialidades", "territorios"].includes(sectionId)) return;
+    if (!["sobre", "inovacao", "indicacoes-geograficas", "territorios", "ecossistema"].includes(sectionId)) return;
 
     let cancelled = false;
     let frame = 0;
@@ -172,9 +182,6 @@ function Home() {
                 destaque="serra"
               />
             </div>
-            <p className="absolute bottom-2 right-2 text-[0.55rem] uppercase tracking-[0.12em] text-primary-foreground/55">
-              Fonte cartográfica: GEOBASES / IDAF
-            </p>
             {popup ? (
               <NucleoTooltip
                 nucleoId={popup}
@@ -183,33 +190,14 @@ function Home() {
             ) : null}
           </div>
         </div>
-        <div className="home-hero-stats relative border-y border-primary-foreground/15 bg-[var(--brand-dark)]/80 backdrop-blur-xl">
-          <div className="home-hero-stats-grid mx-auto grid max-w-7xl grid-cols-2 px-5 sm:grid-cols-4">
-            <Stat valor="14" label="Núcleos de Inovação" />
-            <Stat valor="28" label="Conectores" />
-            <Stat valor="ES" label="Espírito Santo" />
-            <Stat valor="+" label="Inteligência territorial" />
-          </div>
-        </div>
+        <FaixaIndicadoresHero />
+        <BlocoGlossarioHome />
       </section>
 
       <HomeSections territorialSection={<TerritoriosSection sectionRef={exploracaoRef} />} />
     </SiteLayout>
   );
 }
-function Stat({ valor, label }: { valor: string; label: string }) {
-  return (
-    <div className="border-primary-foreground/15 px-4 py-5 odd:border-r sm:border-r sm:last:border-r-0">
-      <strong className="font-brand-condensed text-3xl font-semibold text-primary-foreground">
-        {valor}
-      </strong>
-      <span className="mt-1 block text-[0.6rem] font-semibold uppercase leading-relaxed tracking-[0.12em] text-primary-foreground/65">
-        {label}
-      </span>
-    </div>
-  );
-}
-
 function NucleoTooltip({
   nucleoId,
   mapaRef,

@@ -192,7 +192,7 @@ export function TerritoriosSection({ sectionRef }: { sectionRef: Ref<HTMLElement
                   <div className="flex items-start justify-between gap-4">
                     <div className="min-w-0">
                       <p className="text-[0.65rem] font-semibold uppercase tracking-[0.24em] text-[color:var(--violet-mid)]">
-                        Núcleo territorial
+                        Núcleo Territorial
                       </p>
                       <DialogTitle className="mt-2 text-2xl font-semibold text-[color:var(--brand-dark)]">
                         {nucleo.nome}
